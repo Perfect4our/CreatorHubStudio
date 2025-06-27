@@ -12,6 +12,13 @@ export default class extends Controller {
   }
 
   connect() {
+    // Prevent duplicate initialization
+    if (this.element.dataset.analyticsInitialized) {
+      console.log("📊 Analytics controller already initialized, skipping")
+      return
+    }
+    this.element.dataset.analyticsInitialized = 'true'
+    
     console.log("📊 Analytics controller connected with RequestManager integration")
     
     // Get reference to RequestManager
@@ -39,6 +46,22 @@ export default class extends Controller {
       this.activeAnalyticsRequests.forEach(requestId => {
         this.requestManager.cancelRequest(requestId)
       })
+    }
+    
+    // Clean up event listeners
+    if (this.beforeUnloadHandler) {
+      window.removeEventListener('beforeunload', this.beforeUnloadHandler)
+    }
+    if (this.visibilityChangeHandler) {
+      document.removeEventListener('visibilitychange', this.visibilityChangeHandler)
+    }
+    if (this.scrollHandler) {
+      window.removeEventListener('scroll', this.scrollHandler)
+    }
+    
+    // Clean up initialization flag
+    if (this.element.dataset.analyticsInitialized) {
+      delete this.element.dataset.analyticsInitialized
     }
     
     console.log("📊 Analytics controller disconnected")
@@ -441,22 +464,21 @@ export default class extends Controller {
 
   // Setup page-level tracking
   setupPageTracking() {
-    // Track time on page when user leaves
-    window.addEventListener('beforeunload', () => {
+    // Store event handlers for cleanup
+    this.beforeUnloadHandler = () => {
       this.trackTimeOnPage()
-    })
+    }
 
-    // Track visibility changes (tab switching)
-    document.addEventListener('visibilitychange', () => {
+    this.visibilityChangeHandler = () => {
       this.trackEvent('page_visibility_changed', {
         visibility_state: document.visibilityState,
         page_path: window.location.pathname
       })
-    })
+    }
 
     // Track scroll depth
     let maxScrollDepth = 0
-    window.addEventListener('scroll', () => {
+    this.scrollHandler = () => {
       const scrollDepth = Math.round((window.scrollY / (document.body.scrollHeight - window.innerHeight)) * 100)
       if (scrollDepth > maxScrollDepth) {
         maxScrollDepth = scrollDepth
@@ -469,7 +491,12 @@ export default class extends Controller {
           })
         }
       }
-    })
+    }
+
+    // Add event listeners
+    window.addEventListener('beforeunload', this.beforeUnloadHandler)
+    document.addEventListener('visibilitychange', this.visibilityChangeHandler)
+    window.addEventListener('scroll', this.scrollHandler)
   }
 
   // Track time spent on page

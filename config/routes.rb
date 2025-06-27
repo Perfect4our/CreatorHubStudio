@@ -23,6 +23,9 @@ Rails.application.routes.draw do
   # Custom dashboard route
   get "/dashboard", to: "pages#dashboard"
   
+  # Revenue route
+  get "/revenue", to: "pages#revenue", as: :revenue
+  
   # AJAX endpoints for dashboard performance optimization
   get "/dashboard/load_analytics_data", to: "pages#load_analytics_data"
   get "/dashboard/load_yearly_history", to: "pages#load_yearly_history"

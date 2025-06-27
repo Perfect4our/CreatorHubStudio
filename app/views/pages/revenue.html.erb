@@ -1,0 +1,156 @@
+<%= render "shared/navbar" %>
+
+<div class="container-fluid p-0">
+  <div class="row g-0">
+    <!-- Sidebar -->
+    <%= render 'shared/sidebar' %>
+    
+    <!-- Sidebar backdrop for mobile -->
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+    
+    <!-- Main content -->
+    <div class="col-md-10 main-content" data-controller="navigation" data-section="revenue">
+      <div class="container-fluid">
+        <!-- Page Header -->
+        <div class="d-flex justify-content-between align-items-center pt-3 pb-2 mb-3 border-bottom">
+          <div>
+            <h1 class="h2 mb-0"><i class="fas fa-dollar-sign me-2"></i>Revenue</h1>
+            <p class="text-muted mb-0">Track your earnings and monetization across platforms</p>
+          </div>
+        </div>
+
+        <!-- Coming Soon Section -->
+        <div class="row">
+          <div class="col-12">
+            <div class="card h-100">
+              <div class="card-body text-center py-5">
+                <div class="empty-state">
+                  <div class="empty-state-icon">
+                    <i class="fas fa-chart-line fa-4x text-primary"></i>
+                  </div>
+                  <div class="empty-state-text">
+                    <h4>Revenue Tracking Coming Soon</h4>
+                    <p class="text-muted">
+                      We're working on comprehensive revenue tracking features that will help you:
+                    </p>
+                    <div class="row mt-4">
+                      <div class="col-md-4">
+                        <div class="feature-preview mb-3">
+                          <i class="fas fa-money-bill-wave fa-2x text-success mb-2"></i>
+                          <h6>Track Earnings</h6>
+                          <p class="small text-muted">Monitor your revenue across all connected platforms</p>
+                        </div>
+                      </div>
+                      <div class="col-md-4">
+                        <div class="feature-preview mb-3">
+                          <i class="fas fa-chart-pie fa-2x text-info mb-2"></i>
+                          <h6>Revenue Analytics</h6>
+                          <p class="small text-muted">Detailed breakdowns and performance insights</p>
+                        </div>
+                      </div>
+                      <div class="col-md-4">
+                        <div class="feature-preview mb-3">
+                          <i class="fas fa-calendar-alt fa-2x text-warning mb-2"></i>
+                          <h6>Historical Data</h6>
+                          <p class="small text-muted">Track revenue trends over time</p>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="mt-4">
+                      <a href="<%= dashboard_path %>" class="btn btn-primary">
+                        <i class="fas fa-arrow-left me-2"></i>Back to Dashboard
+                      </a>
+                      <a href="<%= settings_path %>" class="btn btn-outline-secondary ms-2">
+                        <i class="fas fa-bell me-2"></i>Notify Me When Available
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Future Features Preview -->
+        <div class="row mt-4">
+          <div class="col-12">
+            <div class="card">
+              <div class="card-header">
+                <h5 class="card-title mb-0">
+                  <i class="fas fa-rocket me-2"></i>Planned Features
+                </h5>
+              </div>
+              <div class="card-body">
+                <div class="row">
+                  <div class="col-lg-6">
+                    <ul class="list-unstyled">
+                      <li class="mb-2">
+                        <i class="fas fa-check-circle text-muted me-2"></i>
+                        <strong>Platform Revenue Integration:</strong> Direct API connections with YouTube, TikTok Creator Fund, and more
+                      </li>
+                      <li class="mb-2">
+                        <i class="fas fa-check-circle text-muted me-2"></i>
+                        <strong>Sponsorship Tracking:</strong> Log and track brand partnership earnings
+                      </li>
+                      <li class="mb-2">
+                        <i class="fas fa-check-circle text-muted me-2"></i>
+                        <strong>Merchandise Sales:</strong> Connect with e-commerce platforms
+                      </li>
+                    </ul>
+                  </div>
+                  <div class="col-lg-6">
+                    <ul class="list-unstyled">
+                      <li class="mb-2">
+                        <i class="fas fa-check-circle text-muted me-2"></i>
+                        <strong>Tax Reporting:</strong> Export earnings data for tax preparation
+                      </li>
+                      <li class="mb-2">
+                        <i class="fas fa-check-circle text-muted me-2"></i>
+                        <strong>Revenue Forecasting:</strong> AI-powered earnings predictions
+                      </li>
+                      <li class="mb-2">
+                        <i class="fas fa-check-circle text-muted me-2"></i>
+                        <strong>Goal Setting:</strong> Set and track revenue milestones
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+.feature-preview {
+  padding: 1rem;
+  border-radius: 0.5rem;
+  transition: all 0.3s ease;
+}
+
+.feature-preview:hover {
+  background-color: rgba(0, 123, 255, 0.05);
+  transform: translateY(-2px);
+}
+
+.empty-state {
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.empty-state-icon {
+  margin-bottom: 2rem;
+}
+
+.empty-state-text h4 {
+  color: var(--bs-body-color);
+  margin-bottom: 1rem;
+}
+
+.dark-mode .feature-preview:hover {
+  background-color: rgba(66, 153, 225, 0.1);
+}
+</style> 

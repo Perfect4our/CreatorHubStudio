@@ -29,13 +29,29 @@ Rails.application.configure do
                         "https://cdnjs.cloudflare.com"
       
       # Connection sources for API calls and analytics
-      policy.connect_src :self, :https,
+      policy.connect_src :self, :https, :data,
                         "https://us.i.posthog.com",
                         "https://eu.i.posthog.com", 
-                        "https://app.posthog.com"
+                        "https://app.posthog.com",
+                        "https://api.stripe.com",
+                        "https://*.googleapis.com",
+                        "https://*.youtube.com",
+                        "https://*.tiktok.com",
+                        "https://*.instagram.com",
+                        "https://*.facebook.com",
+                        "https://*.twitter.com",
+                        "https://*.linkedin.com",
+                        "https://*.twitch.tv"
       
-      # Frame sources for embedded content
-      policy.frame_src   :self, :https
+      # Frame sources for embedded content (YouTube, TikTok embeds, etc.)
+      policy.frame_src   :self, :https,
+                        "https://*.youtube.com",
+                        "https://*.tiktok.com",
+                        "https://*.instagram.com",
+                        "https://*.facebook.com",
+                        "https://*.twitter.com",
+                        "https://*.linkedin.com",
+                        "https://*.twitch.tv"
       
       # Media sources for video/audio
       policy.media_src   :self, :https, :data, :blob

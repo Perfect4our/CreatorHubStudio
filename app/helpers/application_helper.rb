@@ -4,12 +4,12 @@ module ApplicationHelper
   end
   
   def posthog_api_key
-    Rails.application.credentials.dig(:posthog, :public_key) || 'YOUR_PUBLIC_POSTHOG_API_KEY'
+    Rails.application.credentials.dig(:posthog, :public_key) || ENV['POSTHOG_API_KEY'] || 'YOUR_PUBLIC_POSTHOG_API_KEY'
   end
   
   def posthog_configured?
-    Rails.application.credentials.dig(:posthog, :public_key).present? && 
-    !Rails.application.credentials.dig(:posthog, :public_key).to_s.include?('placeholder')
+    key = Rails.application.credentials.dig(:posthog, :public_key) || ENV['POSTHOG_API_KEY']
+    key.present? && !key.to_s.include?('placeholder') && !key.to_s.include?('YOUR_PUBLIC_POSTHOG_API_KEY')
   end
   
   def format_large_number(number)

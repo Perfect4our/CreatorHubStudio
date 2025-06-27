@@ -34,6 +34,11 @@ export default class extends Controller {
   initializeButtons() {
     // Fix any stuck dropdowns
     this.element.querySelectorAll('.dropdown-toggle').forEach(toggle => {
+      // Skip navbar dropdown - let Bootstrap handle it natively
+      if (toggle.id === 'navbarDropdown' || toggle.closest('.navbar')) {
+        return
+      }
+      
       // Reset any stuck states
       if (this.requestManager) {
         this.requestManager.setLoading(toggle, false)
@@ -44,8 +49,13 @@ export default class extends Controller {
       toggle.style.cursor = 'pointer'
     })
 
-    // Ensure all dropdowns work with enhanced click prevention
+    // Ensure all dropdowns work with enhanced click prevention (except navbar)
     this.element.querySelectorAll('.dropdown').forEach(dropdown => {
+      // Skip navbar dropdown - let Bootstrap handle it natively
+      if (dropdown.closest('.navbar')) {
+        return
+      }
+      
       const toggle = dropdown.querySelector('.dropdown-toggle')
       const menu = dropdown.querySelector('.dropdown-menu')
       
@@ -80,7 +90,7 @@ export default class extends Controller {
       })
     })
 
-    // Add click outside to close dropdowns - enhanced version
+    // Add click outside to close dropdowns - enhanced version (except navbar)
     document.addEventListener('click', (e) => {
       if (!e.target.closest('.dropdown')) {
         this.closeAllDropdowns()
@@ -158,12 +168,19 @@ export default class extends Controller {
 
   // Fix dropdown functionality with enhanced state checks
   fixDropdowns() {
-    // Remove any stuck classes
+    // Remove any stuck classes (except navbar dropdown)
     this.element.querySelectorAll('.dropdown-menu').forEach(menu => {
-      menu.classList.remove('show')
+      if (!menu.closest('.navbar')) {
+        menu.classList.remove('show')
+      }
     })
     
     this.element.querySelectorAll('.dropdown-toggle').forEach(toggle => {
+      // Skip navbar dropdown - let Bootstrap handle it natively
+      if (toggle.id === 'navbarDropdown' || toggle.closest('.navbar')) {
+        return
+      }
+      
       toggle.setAttribute('aria-expanded', 'false')
       
       // Reset any stuck loading states
@@ -193,14 +210,18 @@ export default class extends Controller {
     }
   }
 
-  // Close all dropdowns
+  // Close all dropdowns (except navbar dropdown)
   closeAllDropdowns() {
     this.element.querySelectorAll('.dropdown-menu').forEach(menu => {
-      menu.classList.remove('show')
+      if (!menu.closest('.navbar')) {
+        menu.classList.remove('show')
+      }
     })
     
     this.element.querySelectorAll('.dropdown-toggle').forEach(toggle => {
-      toggle.setAttribute('aria-expanded', 'false')
+      if (toggle.id !== 'navbarDropdown' && !toggle.closest('.navbar')) {
+        toggle.setAttribute('aria-expanded', 'false')
+      }
     })
   }
 
@@ -426,26 +447,35 @@ export default class extends Controller {
 
   // Switch platform with enhanced state management
   switchPlatform(event) {
-    event.preventDefault()
-    
+    // Don't prevent default - let normal navigation happen for instant response
     const button = event.currentTarget
     const platform = button.dataset.platform
     
-    // Prevent double-clicks
-    if (this.requestManager && this.requestManager.isButtonLoading(button)) {
-      return
-    }
+    // For immediate UX, just let the browser handle the navigation normally
+    // The href should already be correct from the Rails helper
     
-    if (platform) {
-      // Set loading state
+    // Only prevent default if we really need to modify the URL
+    if (platform && !button.href) {
+      event.preventDefault()
+      
+      // Prevent double-clicks
+      if (this.requestManager && this.requestManager.isButtonLoading(button)) {
+        return
+      }
+      
+      // Set loading state briefly
       if (this.requestManager) {
         this.requestManager.setLoading(button, true)
       }
       
       const url = new URL(window.location.href)
       url.searchParams.set('platform', platform)
-      this.trackPendingOperation(button)
       window.location.href = url.toString()
+    }
+    
+    // For normal links with href, just track but don't interfere
+    if (this.requestManager && button.href) {
+      this.requestManager.setLoading(button, true)
     }
   }
 

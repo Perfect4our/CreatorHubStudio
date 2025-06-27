@@ -55,10 +55,14 @@ class PagesController < ApplicationController
     @selected_platform = params[:platform]
     @selected_time_window = params[:time_window] || '28'
     
-    # Handle custom date range
+    # Guard: Only allow 'custom' if both dates are present
     if @selected_time_window == 'custom'
-      @start_date = Date.parse(params[:start_date]) rescue 30.days.ago.to_date
-      @end_date = Date.parse(params[:end_date]) rescue Date.current
+      if params[:start_date].blank? || params[:end_date].blank?
+        @selected_time_window = '28'
+      else
+        @start_date = Date.parse(params[:start_date]) rescue 30.days.ago.to_date
+        @end_date = Date.parse(params[:end_date]) rescue Date.current
+      end
     end
     
     @subscriptions = current_user.subscriptions.active.includes(:daily_stats, :daily_view_trackings)
@@ -107,6 +111,12 @@ class PagesController < ApplicationController
     # Button management test page - accessible to signed-in users and visitors
   end
 
+  def revenue
+    # Revenue page - placeholder for future revenue tracking features
+    @page_title = "Revenue"
+    @revenue_enabled = false # Feature flag for future revenue tracking
+  end
+
   private
   
   def load_dashboard_data
@@ -115,10 +125,14 @@ class PagesController < ApplicationController
     @selected_time_window = params[:time_window] || '28'
     @has_permanent_access = current_user.has_permanent_subscription?
     
-    # Handle custom date range
+    # Guard: Only allow 'custom' if both dates are present
     if @selected_time_window == 'custom'
-      @start_date = Date.parse(params[:start_date]) rescue 30.days.ago.to_date
-      @end_date = Date.parse(params[:end_date]) rescue Date.current
+      if params[:start_date].blank? || params[:end_date].blank?
+        @selected_time_window = '28'
+      else
+        @start_date = Date.parse(params[:start_date]) rescue 30.days.ago.to_date
+        @end_date = Date.parse(params[:end_date]) rescue Date.current
+      end
     end
     
     # Filter subscriptions by platform if specified

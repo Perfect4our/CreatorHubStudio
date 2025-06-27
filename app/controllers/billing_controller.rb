@@ -172,6 +172,12 @@ class BillingController < ApplicationController
       return
     end
     
+    # Check if user is authenticated
+    unless user_signed_in?
+      render json: { success: false, message: 'Please sign in first to use development bypass', requires_auth: true }, status: 401
+      return
+    end
+    
     code = params[:code]
     
     if code == 'dev2025'

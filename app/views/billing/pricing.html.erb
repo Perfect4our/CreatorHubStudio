@@ -31,26 +31,37 @@
             <i class="fas fa-code me-2"></i>
             Development Bypass
           </h6>
-          <p class="text-muted mb-3">For testing purposes, enter the bypass code to simulate a subscription:</p>
-          
-          <div class="row justify-content-center">
-            <div class="col-md-6">
-              <div class="input-group">
-                <input type="text" 
-                       class="form-control" 
-                       id="bypassCode" 
-                       placeholder="Enter bypass code..."
-                       style="border-radius: 8px 0 0 8px;">
-                <button class="btn btn-info" 
-                        type="button" 
-                        id="applyBypass"
-                        style="border-radius: 0 8px 8px 0;">
-                  <i class="fas fa-unlock me-1"></i>
-                  Apply
-                </button>
+          <% if user_signed_in? %>
+            <p class="text-muted mb-3">For testing purposes, enter the bypass code to simulate a subscription:</p>
+            
+            <div class="row justify-content-center">
+              <div class="col-md-6">
+                <div class="input-group">
+                  <input type="text" 
+                         class="form-control" 
+                         id="bypassCode" 
+                         placeholder="Enter bypass code..."
+                         style="border-radius: 8px 0 0 8px;">
+                  <button class="btn btn-info" 
+                          type="button" 
+                          id="applyBypass"
+                          style="border-radius: 0 8px 8px 0;">
+                    <i class="fas fa-unlock me-1"></i>
+                    Apply
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
+          <% else %>
+            <p class="text-muted mb-3">
+              <i class="fas fa-info-circle me-1"></i>
+              Development bypass is available after signing in.
+            </p>
+            <a href="<%= new_user_session_path %>" class="btn btn-outline-info">
+              <i class="fas fa-sign-in-alt me-1"></i>
+              Sign In to Use Bypass
+            </a>
+          <% end %>
         </div>
       </div>
     <% end %>
@@ -494,75 +505,132 @@
   </style>
   
   <script>
-    document.addEventListener('DOMContentLoaded', function() {
-      const bypassInput = document.getElementById('bypassCode');
-      const applyBtn = document.getElementById('applyBypass');
+    // Prevent duplicate initialization
+    if (!window.bypassInitialized) {
+      window.bypassInitialized = true;
       
-      if (bypassInput && applyBtn) {
-        // Handle Enter key in input
-        bypassInput.addEventListener('keypress', function(e) {
-          if (e.key === 'Enter') {
-            applyBypass();
-          }
-        });
+      document.addEventListener('DOMContentLoaded', function() {
+        const bypassInput = document.getElementById('bypassCode');
+        const applyBtn = document.getElementById('applyBypass');
         
-        // Handle button click
-        applyBtn.addEventListener('click', applyBypass);
-        
-        function applyBypass() {
-          const code = bypassInput.value.trim();
+        if (bypassInput && applyBtn && !applyBtn.dataset.initialized) {
+          applyBtn.dataset.initialized = 'true';
           
-          if (code === 'dev2025') {
-            // Show loading state
-            applyBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Applying...';
-            applyBtn.disabled = true;
+          // Handle Enter key in input
+          bypassInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              applyBypass();
+            }
+          });
+          
+          // Handle button click
+          applyBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            applyBypass();
+          });
+          
+          function applyBypass() {
+            // Prevent multiple clicks
+            if (applyBtn.disabled) return;
             
-            // Send request to bypass endpoint
-            fetch('/billing/dev_bypass', {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content
-              },
-              body: JSON.stringify({ code: code })
-            })
-            .then(response => response.json())
-            .then(data => {
-              if (data.success) {
-                // Show success and redirect
-                applyBtn.innerHTML = '<i class="fas fa-check me-1"></i>Success!';
-                applyBtn.className = 'btn btn-success';
-                
-                setTimeout(() => {
-                  window.location.href = '/dashboard';
-                }, 1500);
-              } else {
-                throw new Error(data.message || 'Invalid code');
+            const code = bypassInput.value.trim();
+            console.log('🔧 Applying bypass code:', code);
+            
+            if (code === 'dev2025') {
+              // Show loading state
+              applyBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Applying...';
+              applyBtn.disabled = true;
+              
+              // Get CSRF token
+              const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+              if (!csrfToken) {
+                console.error('❌ CSRF token not found');
+                showError('Security token missing. Please refresh the page.');
+                return;
               }
-            })
-            .catch(error => {
-              // Show error
-              applyBtn.innerHTML = '<i class="fas fa-times me-1"></i>Error';
-              applyBtn.className = 'btn btn-danger';
+              
+              // Send request to bypass endpoint
+              fetch('/billing/dev_bypass', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'X-CSRF-Token': csrfToken,
+                  'Accept': 'application/json'
+                },
+                body: JSON.stringify({ code: code })
+              })
+              .then(response => {
+                console.log('🔧 Response status:', response.status);
+                if (!response.ok) {
+                  throw new Error(`HTTP ${response.status}`);
+                }
+                return response.json();
+              })
+              .then(data => {
+                console.log('🔧 Response data:', data);
+                if (data.success) {
+                  // Show success and redirect
+                  applyBtn.innerHTML = '<i class="fas fa-check me-1"></i>Success!';
+                  applyBtn.className = 'btn btn-success';
+                  
+                  setTimeout(() => {
+                    window.location.href = '/dashboard';
+                  }, 1500);
+                } else if (data.requires_auth) {
+                  // User needs to sign in first
+                  applyBtn.innerHTML = '<i class="fas fa-sign-in-alt me-1"></i>Sign In Required';
+                  applyBtn.className = 'btn btn-warning';
+                  
+                  setTimeout(() => {
+                    window.location.href = '/users/sign_in?redirect_to=' + encodeURIComponent('/pricing');
+                  }, 1500);
+                } else {
+                  throw new Error(data.message || 'Invalid code');
+                }
+              })
+              .catch(error => {
+                console.error('❌ Bypass error:', error);
+                // Check if it's an authentication error
+                if (error.message.includes('401') || error.message.includes('Please sign in')) {
+                  applyBtn.innerHTML = '<i class="fas fa-sign-in-alt me-1"></i>Sign In Required';
+                  applyBtn.className = 'btn btn-warning';
+                  
+                  setTimeout(() => {
+                    window.location.href = '/users/sign_in?redirect_to=' + encodeURIComponent('/pricing');
+                  }, 1500);
+                } else {
+                  showError(error.message || 'Request failed');
+                }
+              });
+            } else {
+              // Invalid code
+              bypassInput.style.borderColor = '#dc3545';
+              bypassInput.focus();
               
               setTimeout(() => {
-                applyBtn.innerHTML = '<i class="fas fa-unlock me-1"></i>Apply';
-                applyBtn.className = 'btn btn-info';
-                applyBtn.disabled = false;
+                bypassInput.style.borderColor = '';
               }, 2000);
-            });
-          } else {
-            // Invalid code
-            bypassInput.style.borderColor = '#dc3545';
-            bypassInput.focus();
+            }
+          }
+          
+          function showError(message) {
+            // Show error
+            applyBtn.innerHTML = '<i class="fas fa-times me-1"></i>Error';
+            applyBtn.className = 'btn btn-danger';
+            
+            // Optional: Show error message to user
+            console.error('Dev bypass error:', message);
             
             setTimeout(() => {
-              bypassInput.style.borderColor = '';
+              applyBtn.innerHTML = '<i class="fas fa-unlock me-1"></i>Apply';
+              applyBtn.className = 'btn btn-info';
+              applyBtn.disabled = false;
             }, 2000);
           }
         }
-      }
-    });
+      });
+    }
     
     // PostHog Analytics - Track pricing page interaction
     if (window.posthog) {

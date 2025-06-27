@@ -578,9 +578,9 @@
         event.target.classList.add('active');
         
         // Reload page with new time window
-        const url = new URL(window.location);
-        url.searchParams.set('time_window', days);
-        window.location.href = url.toString();
+        const urlForTimeWindow = new URL(window.location);
+        urlForTimeWindow.searchParams.set('time_window', days);
+        window.location.href = urlForTimeWindow.toString();
       };
       
       document.querySelectorAll('[data-chart-period]').forEach(button => {
@@ -609,14 +609,14 @@
       }
       
       // Mobile sidebar toggle
-      const sidebar = document.getElementById('sidebar');
-      const sidebarBackdrop = document.getElementById('sidebarBackdrop');
+      window.dashboardSidebar = document.getElementById('sidebar');
+      window.dashboardSidebarBackdrop = document.getElementById('sidebarBackdrop');
       const mobileSidebarToggle = document.getElementById('mobileSidebarToggle');
       
       function toggleSidebar() {
-        if (sidebar && sidebarBackdrop) {
-          sidebar.classList.toggle('show');
-          sidebarBackdrop.classList.toggle('show');
+        if (window.dashboardSidebar && window.dashboardSidebarBackdrop) {
+          window.dashboardSidebar.classList.toggle('show');
+          window.dashboardSidebarBackdrop.classList.toggle('show');
         }
       }
       
@@ -625,23 +625,19 @@
       }
       
       // Close sidebar when backdrop is clicked
-      if (sidebarBackdrop) {
-        sidebarBackdrop.addEventListener('click', function() {
-          sidebar.classList.remove('show');
-          sidebarBackdrop.classList.remove('show');
+      if (window.dashboardSidebarBackdrop) {
+        window.dashboardSidebarBackdrop.addEventListener('click', function() {
+          window.dashboardSidebar.classList.remove('show');
+          window.dashboardSidebarBackdrop.classList.remove('show');
         });
-      }
-      
-      if (sidebarBackdrop) {
-        sidebarBackdrop.addEventListener('click', toggleSidebar);
       }
       
       // Close sidebar on window resize if in desktop mode
       window.addEventListener('resize', function() {
-        if (window.innerWidth >= 768 && sidebar && sidebar.classList.contains('show')) {
-          sidebar.classList.remove('show');
-          if (sidebarBackdrop) {
-          sidebarBackdrop.classList.remove('show');
+        if (window.innerWidth >= 768 && window.dashboardSidebar && window.dashboardSidebar.classList.contains('show')) {
+          window.dashboardSidebar.classList.remove('show');
+          if (window.dashboardSidebarBackdrop) {
+            window.dashboardSidebarBackdrop.classList.remove('show');
           }
         }
       });
@@ -688,18 +684,19 @@
         });
         
         function showSearchResults(results, query) {
-          let searchDropdown = document.getElementById('videoSearchDropdown');
-          if (!searchDropdown) {
-            searchDropdown = document.createElement('div');
-            searchDropdown.id = 'videoSearchDropdown';
-            searchDropdown.className = 'search-dropdown';
-            videoSearchInput.parentNode.appendChild(searchDropdown);
+          // Use global window object to avoid variable redeclaration
+          window.videoSearchDropdown = document.getElementById('videoSearchDropdown');
+          if (!window.videoSearchDropdown) {
+            window.videoSearchDropdown = document.createElement('div');
+            window.videoSearchDropdown.id = 'videoSearchDropdown';
+            window.videoSearchDropdown.className = 'search-dropdown';
+            videoSearchInput.parentNode.appendChild(window.videoSearchDropdown);
           }
           
           if (results.length === 0) {
-            searchDropdown.innerHTML = '<div class="search-dropdown-item text-muted">No videos found</div>';
+            window.videoSearchDropdown.innerHTML = '<div class="search-dropdown-item text-muted">No videos found</div>';
           } else {
-            searchDropdown.innerHTML = results.map(video => `
+            window.videoSearchDropdown.innerHTML = results.map(video => `
               <div class="search-dropdown-item" data-video-id="${video.video_id}" data-platform="${video.platform}">
                 <img src="${video.thumbnail}" alt="Thumbnail" class="search-thumbnail">
                 <div class="search-info">
@@ -713,10 +710,10 @@
             `).join('');
           }
           
-          searchDropdown.style.display = 'block';
+          window.videoSearchDropdown.style.display = 'block';
           
           // Add click handlers
-          searchDropdown.querySelectorAll('.search-dropdown-item[data-video-id]').forEach(item => {
+          window.videoSearchDropdown.querySelectorAll('.search-dropdown-item[data-video-id]').forEach(item => {
             item.addEventListener('click', function() {
               const platform = this.dataset.platform;
               const videoId = this.dataset.videoId;
@@ -744,9 +741,8 @@
         }
         
         function hideSearchResults() {
-          const searchDropdown = document.getElementById('videoSearchDropdown');
-          if (searchDropdown) {
-            searchDropdown.style.display = 'none';
+          if (window.videoSearchDropdown) {
+            window.videoSearchDropdown.style.display = 'none';
           }
         }
         
@@ -789,30 +785,30 @@
     function rebuildStuckDropdown() {
       console.log('Rebuilding stuck dropdown from scratch...');
       
-      const dropdownContainer = document.querySelector('.btn-toolbar .dropdown');
-      const currentTimeWindow = '<%= @selected_time_window || "28" %>';
-      const currentPlatform = '<%= @selected_platform %>';
+      window.dashboardDropdownContainer = document.querySelector('.btn-toolbar .dropdown');
+      window.dashboardCurrentTimeWindow = '<%= @selected_time_window || "28" %>';
+      window.dashboardCurrentPlatform = '<%= @selected_platform %>';
       
-      if (dropdownContainer) {
+      if (window.dashboardDropdownContainer) {
         // Store current selection text
         const currentText = document.getElementById('selectedTimeWindowText')?.textContent || 'Last 28 Days';
         
         // Completely rebuild the dropdown HTML
-        dropdownContainer.innerHTML = `
+        window.dashboardDropdownContainer.innerHTML = `
           <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" 
                   id="timeWindowDropdown" data-bs-toggle="dropdown" aria-expanded="false">
             <span id="selectedTimeWindowText">${currentText}</span>
             <i class="fas fa-chevron-down ms-1"></i>
           </button>
           <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="timeWindowDropdown">
-            <li><a class="dropdown-item ${currentTimeWindow === '7' ? 'active' : ''}" 
-                   href="/dashboard${currentPlatform ? '?platform=' + currentPlatform + '&time_window=7' : '?time_window=7'}">
-              ${currentTimeWindow === '7' ? '<i class="fas fa-check me-2 text-primary"></i>' : ''}
+            <li><a class="dropdown-item ${window.dashboardCurrentTimeWindow === '7' ? 'active' : ''}" 
+                   href="/dashboard${window.dashboardCurrentPlatform ? '?platform=' + window.dashboardCurrentPlatform + '&time_window=7' : '?time_window=7'}">
+              ${window.dashboardCurrentTimeWindow === '7' ? '<i class="fas fa-check me-2 text-primary"></i>' : ''}
               Last 7 Days
             </a></li>
-            <li><a class="dropdown-item ${currentTimeWindow === '28' ? 'active' : ''}" 
-                   href="/dashboard${currentPlatform ? '?platform=' + currentPlatform + '&time_window=28' : '?time_window=28'}">
-              ${currentTimeWindow === '28' ? '<i class="fas fa-check me-2 text-primary"></i>' : ''}
+            <li><a class="dropdown-item ${window.dashboardCurrentTimeWindow === '28' ? 'active' : ''}" 
+                   href="/dashboard${window.dashboardCurrentPlatform ? '?platform=' + window.dashboardCurrentPlatform + '&time_window=28' : '?time_window=28'}">
+              ${window.dashboardCurrentTimeWindow === '28' ? '<i class="fas fa-check me-2 text-primary"></i>' : ''}
               Last 28 Days
             </a></li>
             <li><a class="dropdown-item ${currentTimeWindow === '90' ? 'active' : ''}" 
@@ -891,30 +887,30 @@
     function createManualDropdown() {
       console.log('Creating manual dropdown as fallback...');
       
-      const dropdownContainer = document.querySelector('.btn-toolbar .dropdown');
-      if (!dropdownContainer) return;
+      window.manualDropdownContainer = document.querySelector('.btn-toolbar .dropdown');
+      if (!window.manualDropdownContainer) return;
       
-      const currentTimeWindow = '<%= @selected_time_window || "28" %>';
-      const currentPlatform = '<%= @selected_platform %>';
+      window.manualCurrentTimeWindow = '<%= @selected_time_window || "28" %>';
+      window.manualCurrentPlatform = '<%= @selected_platform %>';
       
-      function getTimeWindowText(timeWindow) {
-        switch(timeWindow) {
-          case '7': return 'Last 7 Days';
-          case '28': return 'Last 28 Days';
-          case '90': return 'Last 90 Days';
-          case '365': return 'Last 365 Days';
-          case '2025': return 'Year 2025';
-          case '2024': return 'Year 2024';
-          case 'custom': return 'Custom Range';
-          default: return 'Last 28 Days';
+              function getTimeWindowText(timeWindow) {
+          switch(timeWindow) {
+            case '7': return 'Last 7 Days';
+            case '28': return 'Last 28 Days';
+            case '90': return 'Last 90 Days';
+            case '365': return 'Last 365 Days';
+            case '2025': return 'Year 2025';
+            case '2024': return 'Year 2024';
+            case 'custom': return 'Custom Range';
+            default: return 'Last 28 Days';
+          }
         }
-      }
-      
-      // Create manual dropdown HTML
-      dropdownContainer.innerHTML = `
-        <div class="position-relative">
-          <button type="button" class="btn btn-sm btn-outline-secondary manual-dropdown-toggle" id="manualTimeDropdown">
-            <span>${getTimeWindowText(currentTimeWindow)}</span>
+        
+        // Create manual dropdown HTML
+        window.manualDropdownContainer.innerHTML = `
+          <div class="position-relative">
+            <button type="button" class="btn btn-sm btn-outline-secondary manual-dropdown-toggle" id="manualTimeDropdown">
+              <span>${getTimeWindowText(window.manualCurrentTimeWindow)}</span>
             <i class="fas fa-chevron-down ms-1"></i>
           </button>
           <div class="manual-dropdown-menu bg-white border rounded shadow position-absolute" id="manualDropdownMenu" style="display: none; top: 100%; right: 0; min-width: 200px; z-index: 1000;">
@@ -968,7 +964,7 @@
         
         // Close on outside click
         document.addEventListener('click', function(e) {
-          if (!dropdownContainer.contains(e.target)) {
+          if (!window.manualDropdownContainer.contains(e.target)) {
             dropdownMenu.style.display = 'none';
           }
         });

@@ -1,39 +1,51 @@
 <!-- Shared Sidebar Component -->
-<div class="col-md-2 d-md-block bg-light sidebar" id="sidebar">
+<div class="col-md-2 d-md-block bg-light sidebar" id="sidebar" data-controller="navigation">
   <div class="sidebar-sticky">
     <ul class="nav flex-column">
       <li class="nav-item">
-        <a class="nav-link <%= 'active' if current_page?(dashboard_path) || request.path == "/dashboard" || request.path == "/" %>" href="<%= dashboard_path %>">
+        <a class="nav-link <%= 'active' if current_page?(dashboard_path) || request.path == "/dashboard" || request.path == "/" %>" 
+           href="<%= dashboard_path %>" 
+           data-navigation-target="link">
           <i class="fas fa-tachometer-alt"></i>
           Dashboard
         </a>
       </li>
       <li class="nav-item">
-        <a class="nav-link <%= 'active' if current_page?(subscriptions_path) %>" href="<%= subscriptions_path %>">
+        <a class="nav-link <%= 'active' if current_page?(subscriptions_path) %>" 
+           href="<%= subscriptions_path %>" 
+           data-navigation-target="link">
           <i class="fas fa-link"></i>
           Linked Accounts
         </a>
       </li>
       <li class="nav-item">
-        <a class="nav-link <%= 'active' if request.path.start_with?('/videos') %>" href="<%= videos_path %>">
+        <a class="nav-link <%= 'active' if request.path.start_with?('/videos') %>" 
+           href="<%= videos_path %>" 
+           data-navigation-target="link">
           <i class="fas fa-video"></i>
           Videos
         </a>
       </li>
       <li class="nav-item">
-        <a class="nav-link <%= 'active' if request.path.start_with?('/analytics') %>" href="<%= analytics_demographics_path %>">
+        <a class="nav-link <%= 'active' if request.path.start_with?('/analytics') %>" 
+           href="<%= analytics_demographics_path %>" 
+           data-navigation-target="link">
           <i class="fas fa-chart-bar"></i>
           Analytics
         </a>
       </li>
       <li class="nav-item">
-        <a class="nav-link" href="#" onclick="showComingSoon('Revenue'); return false;">
+        <a class="nav-link <%= 'active' if request.path == '/revenue' %>" 
+           href="<%= revenue_path %>" 
+           data-navigation-target="link">
           <i class="fas fa-dollar-sign"></i>
           Revenue
         </a>
       </li>
       <li class="nav-item">
-        <a class="nav-link <%= 'active' if current_page?(settings_path) %>" href="<%= settings_path %>">
+        <a class="nav-link <%= 'active' if current_page?(settings_path) %>" 
+           href="<%= settings_path %>" 
+           data-navigation-target="link">
           <i class="fas fa-cog"></i>
           Settings
         </a>
@@ -49,28 +61,31 @@
       <!-- All Platforms option -->
       <li class="nav-item">
         <% if current_page?(dashboard_path) || request.path == "/dashboard" || request.path == "/" %>
-          <!-- Dashboard specific platform links with AJAX and time window support -->
-          <a class="nav-link <%= defined?(@selected_platform) && @selected_platform.blank? ? 'active' : '' %>" 
-             href="<%= dashboard_path(time_window: defined?(@selected_time_window) ? @selected_time_window : nil) %>" 
+          <!-- For dashboard: All Platforms redirects to plain dashboard -->
+          <a class="nav-link" 
+             href="<%= dashboard_path %>" 
              data-platform="all" 
-             data-action="click->button#switchPlatform">
+             data-navigation-target="link">
             <i class="fas fa-globe"></i>
             All Platforms
           </a>
         <% elsif request.path.start_with?('/analytics') %>
           <a class="nav-link <%= defined?(@selected_platform) && @selected_platform == 'all' ? 'active' : '' %>" 
-             href="<%= analytics_demographics_path(platform: 'all') %>">
+             href="<%= analytics_demographics_path(platform: 'all') %>" 
+             data-navigation-target="link">
             <i class="fas fa-layer-group"></i>
             All Platforms
           </a>
         <% elsif request.path.start_with?('/videos') %>
           <a class="nav-link <%= defined?(@selected_platform) && @selected_platform == 'all' ? 'active' : '' %>" 
-             href="<%= videos_path(platform: 'all') %>">
+             href="<%= videos_path(platform: 'all') %>" 
+             data-navigation-target="link">
             <i class="fas fa-layer-group"></i>
             All Platforms
           </a>
         <% else %>
-          <a class="nav-link" href="<%= dashboard_path %>">
+          <a class="nav-link" href="<%= dashboard_path %>" 
+             data-navigation-target="link">
             <i class="fas fa-layer-group"></i>
             All Platforms
           </a>
@@ -93,19 +108,22 @@
         <% platforms.each do |platform| %>
           <li class="nav-item">
             <% if current_page?(dashboard_path) || request.path == "/dashboard" || request.path == "/" %>
-              <!-- Dashboard specific platform links with AJAX and time window support -->
+              <!-- Dashboard specific platform links with instant navigation -->
               <a class="nav-link <%= defined?(@selected_platform) && @selected_platform == platform ? 'active' : '' %>" 
                  href="<%= dashboard_path(platform: platform, time_window: defined?(@selected_time_window) ? @selected_time_window : nil) %>" 
                  data-platform="<%= platform %>" 
-                 data-action="click->button#switchPlatform">
+                 data-navigation-target="link">
             <% elsif request.path.start_with?('/analytics') %>
               <a class="nav-link <%= defined?(@selected_platform) && @selected_platform == platform ? 'active' : '' %>" 
-                 href="<%= analytics_demographics_path(platform: platform) %>">
+                 href="<%= analytics_demographics_path(platform: platform) %>" 
+                 data-navigation-target="link">
             <% elsif request.path.start_with?('/videos') %>
               <a class="nav-link <%= defined?(@selected_platform) && @selected_platform == platform ? 'active' : '' %>" 
-                 href="<%= videos_path(platform: platform) %>">
+                 href="<%= videos_path(platform: platform) %>" 
+                 data-navigation-target="link">
             <% else %>
-              <a class="nav-link" href="<%= dashboard_path(platform: platform) %>">
+              <a class="nav-link" href="<%= dashboard_path(platform: platform) %>" 
+                 data-navigation-target="link">
             <% end %>
               <% case platform %>
               <% when 'tiktok' %>
@@ -258,14 +276,6 @@
 
 <script>
   // Helper functions for sidebar interactions
-  function showComingSoon(feature) {
-    if (window.notificationController) {
-      window.notificationController.showNotification(`${feature} feature coming soon!`, 'info');
-    } else {
-      alert(`${feature} feature coming soon!`);
-    }
-  }
-  
   function showConnectPrompt(platform) {
     if (window.notificationController) {
       window.notificationController.showNotification(`Connect your ${platform} account to view platform-specific data.`, 'info');

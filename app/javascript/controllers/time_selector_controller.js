@@ -724,6 +724,11 @@ export default class extends Controller {
 
   closeOtherDropdowns() {
     document.querySelectorAll('.dropdown-menu.show').forEach(menu => {
+      // Skip navbar dropdown - let Bootstrap handle it natively
+      if (menu.closest('.navbar')) {
+        return
+      }
+      
       if (this.hasMenuTarget && menu !== this.menuTarget) {
         menu.classList.remove('show')
       }
@@ -754,7 +759,7 @@ export default class extends Controller {
       console.log('Fallback dropdown toggled:', !isVisible)
     })
 
-    // Close on outside click
+    // Close on outside click (only for this time selector dropdown)
     document.addEventListener('click', (e) => {
       if (this.hasMenuTarget && !this.element.contains(e.target)) {
         this.menuTarget.classList.remove('show')

@@ -316,7 +316,22 @@
     updateSystemStatus();
     
     // Update status every second
-    setInterval(updateSystemStatus, 1000);
+    window.buttonTestInterval = setInterval(updateSystemStatus, 1000);
+    
+    // Clear interval when page is hidden or unloaded to prevent memory leaks
+    document.addEventListener('visibilitychange', function() {
+      if (document.hidden && window.buttonTestInterval) {
+        clearInterval(window.buttonTestInterval);
+      } else if (!document.hidden && !window.buttonTestInterval) {
+        window.buttonTestInterval = setInterval(updateSystemStatus, 1000);
+      }
+    });
+    
+    window.addEventListener('beforeunload', function() {
+      if (window.buttonTestInterval) {
+        clearInterval(window.buttonTestInterval);
+      }
+    });
     
     // Monitor button clicks for logging
     document.addEventListener('click', function(event) {

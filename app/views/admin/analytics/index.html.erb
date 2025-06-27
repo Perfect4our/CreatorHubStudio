@@ -947,7 +947,22 @@ document.addEventListener('DOMContentLoaded', function() {
   }
   
   // Update every 30 seconds for real-time feel without overwhelming server
-  setInterval(updateRealtimeCount, 30000);
+  window.adminAnalyticsInterval = setInterval(updateRealtimeCount, 30000);
+  
+  // Clear interval when page is hidden or unloaded to prevent memory leaks
+  document.addEventListener('visibilitychange', function() {
+    if (document.hidden && window.adminAnalyticsInterval) {
+      clearInterval(window.adminAnalyticsInterval);
+    } else if (!document.hidden && !window.adminAnalyticsInterval) {
+      window.adminAnalyticsInterval = setInterval(updateRealtimeCount, 30000);
+    }
+  });
+  
+  window.addEventListener('beforeunload', function() {
+    if (window.adminAnalyticsInterval) {
+      clearInterval(window.adminAnalyticsInterval);
+    }
+  });
 
   // Subscription cancellation functionality
   document.querySelectorAll('.cancel-subscription-btn').forEach(button => {

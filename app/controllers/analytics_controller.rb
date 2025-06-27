@@ -158,7 +158,7 @@ class AnalyticsController < ApplicationController
       
       # Track user activity for real-time "online now" counter
       if current_user
-        track_user_activity(current_user.id)
+        track_analytics_user_activity(current_user.id)
       end
       
       # Log the event (in production you might send to a proper analytics service)
@@ -220,7 +220,7 @@ class AnalyticsController < ApplicationController
 
   private
 
-  def track_user_activity(user_id)
+  def track_analytics_user_activity(user_id)
     # Update the real-time active users cache
     begin
       cache_key = "active_users"

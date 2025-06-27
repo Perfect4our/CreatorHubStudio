@@ -10,6 +10,7 @@ import ButtonController from "controllers/button_controller"
 import DemographicsController from "controllers/demographics_controller"  
 import HelloController from "controllers/hello_controller"
 import LoadingController from "controllers/loading_controller"
+import NavigationController from "controllers/navigation_controller"
 import NotificationController from "controllers/notification_controller"
 import PlatformController from "controllers/platform_controller"
 import RequestManagerController from "controllers/request_manager_controller"
@@ -27,6 +28,7 @@ application.register("button", ButtonController)
 application.register("demographics", DemographicsController)
 application.register("hello", HelloController)
 application.register("loading", LoadingController)
+application.register("navigation", NavigationController)
 application.register("notification", NotificationController)
 application.register("platform", PlatformController)
 application.register("request-manager", RequestManagerController)
