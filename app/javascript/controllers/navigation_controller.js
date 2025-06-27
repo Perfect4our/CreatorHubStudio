@@ -10,8 +10,14 @@ export default class extends Controller {
   connect() {
     console.log('🧭 Navigation controller connected')
     
+    // Bind handlers to maintain context
+    this.boundHandleLinkClick = this.handleLinkClick.bind(this)
+    
     // Initialize page load handlers
     this.initializePageLoadHandlers()
+    
+    // Add click handlers for instant feedback
+    this.setupClickHandlers()
   }
 
   disconnect() {
@@ -36,6 +42,13 @@ export default class extends Controller {
   cleanupEventListeners() {
     if (this.handlePageLoad) {
       document.removeEventListener('turbo:load', this.handlePageLoad)
+    }
+    
+    // Clean up click handlers
+    if (this.linkTargets && this.boundHandleLinkClick) {
+      this.linkTargets.forEach(link => {
+        link.removeEventListener('click', this.boundHandleLinkClick)
+      })
     }
   }
 
@@ -66,30 +79,64 @@ export default class extends Controller {
     const linkPath = new URL(link.href).pathname
     const linkParams = new URLSearchParams(new URL(link.href).search)
     
-    // Exact path match for simple pages
-    if (linkPath === currentPath) {
-      // For dashboard, check if it's a platform-specific view
-      if (currentPath === '/dashboard') {
-        const currentPlatform = currentParams.get('platform')
-        const linkPlatform = linkParams.get('platform')
-        
-        // Special case: "All Platforms" on dashboard should never be highlighted
-        const isAllPlatformsLink = link.textContent.trim().includes('All Platforms')
-        if (isAllPlatformsLink) {
-          return false
-        }
-        
-        // Only highlight platform links when on exact matching platform
-        if (linkPlatform) {
-          return linkPlatform === currentPlatform
-        }
-        
-        // Highlight "Dashboard" only when no platform is selected
-        const isDashboardLink = link.textContent.trim() === 'Dashboard'
-        return isDashboardLink && !currentPlatform
+    // Get link text to determine what type of link this is
+    const linkText = link.textContent.trim()
+    const currentPlatform = currentParams.get('platform')
+    const linkPlatform = linkParams.get('platform')
+    
+    // Main navigation links (Dashboard, Videos, Analytics, etc.)
+    const isMainNavLink = ['Dashboard', 'Videos', 'Analytics', 'Settings', 'Revenue', 'Linked Accounts'].includes(linkText)
+    
+    // Platform links in sidebar (YouTube, TikTok, All Platforms)
+    const isPlatformLink = ['YouTube', 'TikTok', 'All Platforms'].includes(linkText) || linkPlatform
+    
+    // Handle main navigation links
+    if (isMainNavLink) {
+      // Must be on the same base path
+      if (linkPath !== currentPath) {
+        return false
       }
       
+      // For pages that support platforms (Dashboard, Videos, Analytics)
+      if (['/dashboard', '/videos', '/analytics'].includes(currentPath)) {
+        // Main nav should be active when no platform is selected OR when link has no platform
+        return !linkPlatform && !currentPlatform
+      }
+      
+      // For other pages, just match the path
       return true
+    }
+    
+    // Handle platform links
+    if (isPlatformLink) {
+      // Platform links only work on platform-supported pages
+      if (!['/dashboard', '/videos', '/analytics'].includes(currentPath)) {
+        return false
+      }
+      
+      // Must be on the same base path
+      if (linkPath !== currentPath) {
+        return false
+      }
+      
+      // Special case: "All Platforms" should never be highlighted
+      // (it redirects to the main page without platform params)
+      if (linkText.includes('All Platforms')) {
+        return false
+      }
+      
+      // Platform-specific links (YouTube, TikTok)
+      if (linkPlatform) {
+        return linkPlatform === currentPlatform
+      }
+      
+      // If it's a platform link but no platform in URL, check by text
+      if (linkText === 'YouTube') {
+        return currentPlatform === 'youtube'
+      }
+      if (linkText === 'TikTok') {
+        return currentPlatform === 'tiktok'
+      }
     }
     
     return false
@@ -218,6 +265,13 @@ export default class extends Controller {
     if (keys1.length !== keys2.length) return false
     
     return keys1.every(key => params1.get(key) === params2.get(key))
+  }
+
+  setupClickHandlers() {
+    // Add click handlers to all navigation links
+    this.linkTargets.forEach(link => {
+      link.addEventListener('click', this.boundHandleLinkClick)
+    })
   }
 }
 
