@@ -316,16 +316,10 @@ class BillingController < ApplicationController
   end
   
   def set_stripe_key
-    @stripe_publishable_key = if Rails.env.development?
-      Rails.application.credentials.dig(:stripe, :publishable_key) ||
-      Rails.application.credentials.dig(:stripe, :test_publishable_key) ||
-      ENV['STRIPE_PUBLISHABLE_KEY'] || 
-      'pk_test_placeholder_key'
-    else
-      Rails.application.credentials.dig(:stripe, :publishable_key) ||
-      Rails.application.credentials.dig(:stripe, :test_publishable_key) ||
-      'pk_test_placeholder_key'
-    end
+    @stripe_publishable_key = ENV['STRIPE_PUBLISHABLE_KEY'] ||
+                               Rails.application.credentials.dig(:stripe, :publishable_key) ||
+                               Rails.application.credentials.dig(:stripe, :test_publishable_key) ||
+                               'pk_test_placeholder_key'
   end
   
   def valid_plan?(plan)
@@ -335,23 +329,17 @@ class BillingController < ApplicationController
   def price_id_for_plan(plan)
     case plan
     when 'monthly'
-      if Rails.env.production?
-        Rails.application.credentials.dig(:stripe, :live_monthly_price_id) ||
-        Rails.application.credentials.dig(:stripe, :monthly_price_id)
-      else
-        Rails.application.credentials.dig(:stripe, :monthly_price_id) ||
-        ENV['STRIPE_MONTHLY_PRICE_ID'] || 
-        'price_placeholder_monthly'
-      end
+      # Priority: ENV vars -> credentials -> fallback
+      ENV['STRIPE_MONTHLY_PRICE_ID'] ||
+      Rails.application.credentials.dig(:stripe, :monthly_price_id) ||
+      Rails.application.credentials.dig(:stripe, :live_monthly_price_id) ||
+      'price_placeholder_monthly'
     when 'yearly'
-      if Rails.env.production?
-        Rails.application.credentials.dig(:stripe, :live_yearly_price_id) ||
-        Rails.application.credentials.dig(:stripe, :yearly_price_id)
-      else
-        Rails.application.credentials.dig(:stripe, :yearly_price_id) ||
-        ENV['STRIPE_YEARLY_PRICE_ID'] || 
-        'price_placeholder_yearly'
-      end
+      # Priority: ENV vars -> credentials -> fallback
+      ENV['STRIPE_YEARLY_PRICE_ID'] ||
+      Rails.application.credentials.dig(:stripe, :yearly_price_id) ||
+      Rails.application.credentials.dig(:stripe, :live_yearly_price_id) ||
+      'price_placeholder_yearly'
     end
   end
 end 
