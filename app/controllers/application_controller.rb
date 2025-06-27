@@ -22,6 +22,11 @@ class ApplicationController < ActionController::Base
     head :ok
   end
 
+  # Dark mode styles partial endpoint
+  def dark_mode_styles
+    render partial: 'shared/dark_mode_styles', layout: false
+  end
+
   protected
   
   def configure_permitted_parameters

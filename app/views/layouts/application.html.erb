@@ -240,36 +240,6 @@
       // Configure Turbo for optimized performance
       document.addEventListener('DOMContentLoaded', function() {
         try {
-          // Initialize theme based on user preference or default to light
-          // This ensures theme is applied even before Stimulus controllers load
-          const savedTheme = localStorage.getItem('theme') || 'light';
-          
-          if (savedTheme === 'dark') {
-            document.body.classList.add('dark-mode');
-            document.documentElement.classList.add('dark-mode');
-            document.documentElement.setAttribute('data-theme', 'dark');
-          } else {
-            document.body.classList.remove('dark-mode');
-            document.documentElement.classList.remove('dark-mode');
-            document.documentElement.setAttribute('data-theme', 'light');
-            localStorage.setItem('theme', 'light');
-          }
-          
-          // Set theme toggle switch based on current theme
-          const updateThemeToggles = () => {
-            const themeToggles = document.querySelectorAll('#darkModeSwitch, [data-theme-target="toggle"]');
-            themeToggles.forEach(toggle => {
-              if (toggle) {
-                toggle.checked = savedTheme === 'dark';
-              }
-            });
-          };
-          
-          updateThemeToggles();
-          
-          // Re-run theme toggle update after a short delay to catch dynamically loaded elements
-          setTimeout(updateThemeToggles, 100);
-          
           // Configure Turbo Drive for faster navigation
           if (window.Turbo) {
             // Disable default progress bar (we have custom one)
@@ -284,13 +254,13 @@
             };
           }
         } catch (error) {
-          console.log('Theme initialization error:', error);
+          console.log('Turbo initialization error:', error);
         }
       });
     </script>
   </head>
 
-  <body <% unless request.path.include?('/subscriptions') %>data-controller="loading analytics request-manager"<% end %> 
+  <body <% unless request.path.include?('/subscriptions') %>data-controller="loading analytics request-manager theme"<% else %>data-controller="theme"<% end %> 
         <% if user_signed_in? %>
         data-analytics-user-id-value="<%= current_user.id %>"
         data-analytics-user-role-value="<%= admin_user? ? 'admin' : 'user' %>"

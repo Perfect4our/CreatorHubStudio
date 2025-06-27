@@ -50,6 +50,9 @@ Rails.application.routes.draw do
   # CSP violation reporting for production security monitoring
   post '/csp-violation-report-endpoint', to: 'application#csp_report'
   
+  # Dark mode styles partial route
+  get '/shared/dark_mode_styles', to: 'application#dark_mode_styles'
+  
   # OAuth start routes (redirect to provider)
   get "/auth/youtube", to: "subscriptions#youtube_oauth_start", as: :auth_youtube
   

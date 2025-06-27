@@ -10,6 +10,9 @@ export default class extends Controller {
   connect() {
     console.log('🧭 Navigation controller connected')
     
+    // Immediately clear any stuck loading overlays
+    this.clearAnyStuckOverlays()
+    
     // Bind handlers to maintain context
     this.boundHandleLinkClick = this.handleLinkClick.bind(this)
     
@@ -54,6 +57,11 @@ export default class extends Controller {
 
   handlePageLoad() {
     console.log('📄 Navigation: Page loaded, updating active states')
+    
+    // Clear any stuck loading states immediately
+    this.clearTemporaryStates()
+    
+    // Update active states
     this.updateActiveStates()
   }
 
@@ -171,17 +179,15 @@ export default class extends Controller {
   }
 
   showInstantFeedback(link) {
-    // Clear any existing temporary states
+    // Clear any existing temporary states first
     this.clearTemporaryStates()
     
-    // Add temporary loading state
+    // Add temporary loading state to the specific link only
     link.style.opacity = '0.7'
     link.classList.add('temp-loading')
     
-    // Add loading spinner if we detect slow navigation
-    this.loadingTimeout = setTimeout(() => {
-      this.showLoadingOverlay()
-    }, 150) // Only show if taking longer than 150ms
+    // DON'T show global loading overlay for navigation - it's too intrusive
+    // Just use the link-specific feedback
   }
 
   clearTemporaryStates() {
@@ -197,32 +203,18 @@ export default class extends Controller {
       link.classList.remove('temp-loading')
     })
     
+    // Always hide any loading overlays
     this.hideLoadingOverlay()
   }
 
-  showLoadingOverlay() {
-    let overlay = document.getElementById('nav-loading-overlay')
-    if (!overlay) {
-      overlay = document.createElement('div')
-      overlay.id = 'nav-loading-overlay'
-      overlay.innerHTML = `
-        <div class="loading-content">
-          <div class="spinner-border text-primary" role="status">
-            <span class="visually-hidden">Loading...</span>
-          </div>
-          <p class="mt-2 text-muted">Loading page...</p>
-        </div>
-      `
-      document.body.appendChild(overlay)
-    }
-    overlay.style.display = 'flex'
-  }
-
   hideLoadingOverlay() {
-    const overlay = document.getElementById('nav-loading-overlay')
-    if (overlay) {
+    // Remove any existing loading overlays
+    const overlays = document.querySelectorAll('#nav-loading-overlay, #global-loading-overlay')
+    overlays.forEach(overlay => {
       overlay.style.display = 'none'
-    }
+      // Remove from DOM to prevent accumulation
+      overlay.remove()
+    })
   }
 
   trackNavigation(link) {
@@ -271,6 +263,21 @@ export default class extends Controller {
     // Add click handlers to all navigation links
     this.linkTargets.forEach(link => {
       link.addEventListener('click', this.boundHandleLinkClick)
+    })
+  }
+
+  clearAnyStuckOverlays() {
+    // Remove any stuck loading overlays immediately
+    const stuckOverlays = document.querySelectorAll('#nav-loading-overlay, #global-loading-overlay, [id*="loading-overlay"]')
+    stuckOverlays.forEach(overlay => {
+      overlay.style.display = 'none'
+      overlay.remove()
+    })
+    
+    // Clear any stuck loading states on links
+    document.querySelectorAll('.temp-loading').forEach(element => {
+      element.classList.remove('temp-loading')
+      element.style.opacity = ''
     })
   }
 }
