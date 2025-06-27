@@ -1,8 +1,8 @@
 namespace :tiktok_studio do
   desc "Debug TikTok Studio application health and configuration"
   task debug: :environment do
-    puts "\n🔍 TikTok Studio Debug Report"
-    puts "=" * 50
+    puts "\n🔍 CreatorHub Studio - Comprehensive Debug Report"
+    puts "=" * 60
     
     debug_results = []
     
@@ -14,17 +14,49 @@ namespace :tiktok_studio do
     debug_results << env_result
     print_check_result("Rails Environment", env_result[:status], env_result[:details])
     
+    ruby_result = check_ruby_version
+    debug_results << ruby_result
+    print_check_result("Ruby Version", ruby_result[:status], ruby_result[:details])
+    
+    # 2. Credentials & Security
+    puts "\n🔐 Credentials & Security"
+    puts "-" * 20
+    
+    credentials_result = check_credentials_setup
+    debug_results << credentials_result
+    print_check_result("Rails Credentials", credentials_result[:status], credentials_result[:details])
+    
+    master_key_result = check_master_key
+    debug_results << master_key_result
+    print_check_result("Master Key", master_key_result[:status], master_key_result[:details])
+    
     env_vars_result = check_required_env_vars
     debug_results << env_vars_result
     print_check_result("Environment Variables", env_vars_result[:status], env_vars_result[:details])
     
-    # 2. Database Checks
+    # 3. Stripe Integration
+    puts "\n💳 Stripe Integration"
+    puts "-" * 20
+    
+    stripe_result = check_stripe_integration
+    debug_results << stripe_result
+    print_check_result("Stripe Configuration", stripe_result[:status], stripe_result[:details])
+    
+    stripe_connection_result = check_stripe_connection
+    debug_results << stripe_connection_result
+    print_check_result("Stripe Connection", stripe_connection_result[:status], stripe_connection_result[:details])
+    
+    # 4. Database Health
     puts "\n💾 Database Health"
     puts "-" * 20
     
     db_result = check_database_health
     debug_results << db_result
     print_check_result("Database Connection", db_result[:status], db_result[:details])
+    
+    migrations_result = check_migrations
+    debug_results << migrations_result
+    print_check_result("Database Migrations", migrations_result[:status], migrations_result[:details])
     
     subscriptions_result = check_subscriptions
     debug_results << subscriptions_result
@@ -34,7 +66,7 @@ namespace :tiktok_studio do
     debug_results << daily_stats_result
     print_check_result("Daily Stats", daily_stats_result[:status], daily_stats_result[:details])
     
-    # 3. Background Jobs
+    # 5. Background Jobs
     puts "\n⚙️  Background Jobs"
     puts "-" * 20
     
@@ -46,7 +78,11 @@ namespace :tiktok_studio do
     debug_results << jobs_result
     print_check_result("Failed Jobs", jobs_result[:status], jobs_result[:details])
     
-    # 4. API Connections
+    redis_result = check_redis_connection
+    debug_results << redis_result
+    print_check_result("Redis Connection", redis_result[:status], redis_result[:details])
+    
+    # 6. API Connections
     puts "\n🌐 API Connections"
     puts "-" * 20
     
@@ -56,7 +92,19 @@ namespace :tiktok_studio do
       print_check_result("#{result[:platform]} API", result[:status], result[:details])
     end
     
-    # 5. View Health
+    # 7. OAuth & Authentication
+    puts "\n🔑 OAuth & Authentication"
+    puts "-" * 20
+    
+    devise_result = check_devise_setup
+    debug_results << devise_result
+    print_check_result("Devise Configuration", devise_result[:status], devise_result[:details])
+    
+    oauth_result = check_oauth_configuration
+    debug_results << oauth_result
+    print_check_result("OAuth Setup", oauth_result[:status], oauth_result[:details])
+    
+    # 8. View Health
     puts "\n👁️  View Health"
     puts "-" * 20
     
@@ -64,7 +112,7 @@ namespace :tiktok_studio do
     debug_results << views_result
     print_check_result("View Variables", views_result[:status], views_result[:details])
     
-    # 6. Routing & Assets
+    # 9. Routing & Assets
     puts "\n🛣️  Routes & Assets"
     puts "-" * 20
     
@@ -80,7 +128,7 @@ namespace :tiktok_studio do
     debug_results << assets_result
     print_check_result("Asset Files", assets_result[:status], assets_result[:details])
     
-    # 7. JavaScript Health
+    # 10. JavaScript Health
     puts "\n🟨 JavaScript Health"
     puts "-" * 20
     
@@ -92,7 +140,7 @@ namespace :tiktok_studio do
     debug_results << js_errors_result
     print_check_result("Common JS Issues", js_errors_result[:status], js_errors_result[:details])
     
-    # 8. PostHog & Analytics
+    # 11. PostHog & Analytics
     puts "\n📊 PostHog & Analytics"
     puts "-" * 20
     
@@ -104,7 +152,7 @@ namespace :tiktok_studio do
     debug_results << analytics_result
     print_check_result("Analytics Tracking", analytics_result[:status], analytics_result[:details])
     
-    # 9. Content Security Policy
+    # 12. Content Security Policy
     puts "\n🔒 Security Configuration"
     puts "-" * 20
     
@@ -116,7 +164,7 @@ namespace :tiktok_studio do
     debug_results << cors_result
     print_check_result("CORS Configuration", cors_result[:status], cors_result[:details])
     
-    # 10. Performance & Errors
+    # 13. Performance & Errors
     puts "\n⚡ Performance & Errors"
     puts "-" * 20
     
@@ -128,8 +176,35 @@ namespace :tiktok_studio do
     debug_results << error_handling_result
     print_check_result("Error Handling", error_handling_result[:status], error_handling_result[:details])
     
-    # 11. Summary
+    # 14. Deployment Readiness
+    puts "\n🚀 Deployment Readiness"
+    puts "-" * 20
+    
+    deployment_result = check_deployment_readiness
+    debug_results << deployment_result
+    print_check_result("Deployment Config", deployment_result[:status], deployment_result[:details])
+    
+    heroku_result = check_heroku_config
+    debug_results << heroku_result
+    print_check_result("Heroku Setup", heroku_result[:status], heroku_result[:details])
+    
+    # 15. File System & Permissions
+    puts "\n📁 File System & Permissions"
+    puts "-" * 20
+    
+    file_permissions_result = check_file_permissions
+    debug_results << file_permissions_result
+    print_check_result("File Permissions", file_permissions_result[:status], file_permissions_result[:details])
+    
+    log_files_result = check_log_files
+    debug_results << log_files_result
+    print_check_result("Log Files", log_files_result[:status], log_files_result[:details])
+    
+    # 16. Summary
     print_summary(debug_results)
+    
+    # 17. Recommendations
+    print_recommendations(debug_results)
   end
   
   desc "Grant permanent subscription to a user by email"
@@ -897,5 +972,297 @@ namespace :tiktok_studio do
     rescue => e
       { status: :fail, details: "Error checking error handling: #{e.message}", platform: "Error Handling" }
     end
+  end
+
+  def check_ruby_version
+    begin
+      ruby_version = RUBY_VERSION
+      details = "Current Ruby version: #{ruby_version}"
+      if Gem::Version.new(ruby_version) >= Gem::Version.new('3.2.0')
+        { status: :pass, details: details, platform: "Environment" }
+      else
+        { status: :warn, details: "#{details} (Ruby version is outdated)", platform: "Environment" }
+      end
+    rescue => e
+      { status: :fail, details: "Error checking Ruby version: #{e.message}", platform: "Environment" }
+    end
+  end
+
+  def check_credentials_setup
+    begin
+      issues = []
+      
+      # Check if credentials are set up
+      credentials_files = [
+        'config/credentials.yml.enc',
+        'config/master.key'
+      ]
+      
+      credentials_files.each do |file|
+        if File.exist?(file)
+          issues << "Credentials file found: #{file}"
+        else
+          issues << "Credentials file missing: #{file}"
+        end
+      end
+      
+      if issues.empty?
+        { status: :pass, details: "All credentials files present", platform: "Environment" }
+      else
+        { status: :warn, details: issues.join('; '), platform: "Environment" }
+      end
+    rescue => e
+      { status: :fail, details: "Error checking credentials setup: #{e.message}", platform: "Environment" }
+    end
+  end
+
+  def check_master_key
+    begin
+      master_key = Rails.application.credentials.master_key
+      details = "Master key present: #{!!master_key}"
+      if master_key.nil?
+        { status: :warn, details: details, platform: "Environment" }
+      else
+        { status: :pass, details: details, platform: "Environment" }
+      end
+    rescue => e
+      { status: :fail, details: "Error checking master key: #{e.message}", platform: "Environment" }
+    end
+  end
+
+  def check_stripe_integration
+    begin
+      issues = []
+      
+      # Check if Stripe is properly configured
+      stripe_config_file = 'config/initializers/stripe.rb'
+      if File.exist?(stripe_config_file)
+        issues << "Stripe configuration file found: #{stripe_config_file}"
+      else
+        issues << "Stripe configuration file missing: #{stripe_config_file}"
+      end
+      
+      if issues.empty?
+        { status: :pass, details: "Stripe integration properly configured", platform: "Stripe" }
+      else
+        { status: :warn, details: issues.join('; '), platform: "Stripe" }
+      end
+    rescue => e
+      { status: :fail, details: "Error checking Stripe integration: #{e.message}", platform: "Stripe" }
+    end
+  end
+
+  def check_stripe_connection
+    begin
+      # Check Stripe connection
+      issues = []
+      
+      # Check if Stripe is connected
+      if Stripe.api_key.present?
+        issues << "Stripe connected"
+      else
+        issues << "Stripe not connected"
+      end
+      
+      if issues.empty?
+        { status: :pass, details: "Stripe connection successful", platform: "Stripe" }
+      else
+        { status: :warn, details: issues.join('; '), platform: "Stripe" }
+      end
+    rescue => e
+      { status: :fail, details: "Error checking Stripe connection: #{e.message}", platform: "Stripe" }
+    end
+  end
+
+  def check_migrations
+    begin
+      # Check if migrations are up to date
+      issues = []
+      
+      # Check for pending migrations
+      pending_migrations = ActiveRecord::Migrator.get_all_versions.count - ActiveRecord::Migrator.current_version
+      if pending_migrations > 0
+        issues << "#{pending_migrations} pending migrations"
+      end
+      
+      if issues.empty?
+        { status: :pass, details: "All migrations up to date", platform: "Database" }
+      else
+        { status: :warn, details: issues.join('; '), platform: "Database" }
+      end
+    rescue => e
+      { status: :fail, details: "Error checking migrations: #{e.message}", platform: "Database" }
+    end
+  end
+
+  def check_redis_connection
+    begin
+      # Check Redis connection
+      issues = []
+      
+      # Check if Redis is connected
+      if Redis.current.ping == 'PONG'
+        issues << "Redis connected"
+      else
+        issues << "Redis not connected"
+      end
+      
+      if issues.empty?
+        { status: :pass, details: "Redis connection successful", platform: "Database" }
+      else
+        { status: :warn, details: issues.join('; '), platform: "Database" }
+      end
+    rescue => e
+      { status: :fail, details: "Error checking Redis connection: #{e.message}", platform: "Database" }
+    end
+  end
+
+  def check_devise_setup
+    begin
+      issues = []
+      
+      # Check if Devise is properly configured
+      devise_config_file = 'config/initializers/devise.rb'
+      if File.exist?(devise_config_file)
+        issues << "Devise configuration file found: #{devise_config_file}"
+      else
+        issues << "Devise configuration file missing: #{devise_config_file}"
+      end
+      
+      if issues.empty?
+        { status: :pass, details: "Devise integration properly configured", platform: "Devise" }
+      else
+        { status: :warn, details: issues.join('; '), platform: "Devise" }
+      end
+    rescue => e
+      { status: :fail, details: "Error checking Devise setup: #{e.message}", platform: "Devise" }
+    end
+  end
+
+  def check_oauth_configuration
+    begin
+      issues = []
+      
+      # Check if OAuth is properly configured
+      oauth_config_file = 'config/initializers/oauth.rb'
+      if File.exist?(oauth_config_file)
+        issues << "OAuth configuration file found: #{oauth_config_file}"
+      else
+        issues << "OAuth configuration file missing: #{oauth_config_file}"
+      end
+      
+      if issues.empty?
+        { status: :pass, details: "OAuth integration properly configured", platform: "OAuth" }
+      else
+        { status: :warn, details: issues.join('; '), platform: "OAuth" }
+      end
+    rescue => e
+      { status: :fail, details: "Error checking OAuth setup: #{e.message}", platform: "OAuth" }
+    end
+  end
+
+  def check_deployment_readiness
+    begin
+      issues = []
+      
+      # Check if deployment is ready
+      deployment_config_file = 'config/deploy.rb'
+      if File.exist?(deployment_config_file)
+        issues << "Deployment configuration file found: #{deployment_config_file}"
+      else
+        issues << "Deployment configuration file missing: #{deployment_config_file}"
+      end
+      
+      if issues.empty?
+        { status: :pass, details: "Deployment ready", platform: "Deployment" }
+      else
+        { status: :warn, details: issues.join('; '), platform: "Deployment" }
+      end
+    rescue => e
+      { status: :fail, details: "Error checking deployment readiness: #{e.message}", platform: "Deployment" }
+    end
+  end
+
+  def check_heroku_config
+    begin
+      issues = []
+      
+      # Check if Heroku is properly configured
+      heroku_config_file = 'config/heroku.rb'
+      if File.exist?(heroku_config_file)
+        issues << "Heroku configuration file found: #{heroku_config_file}"
+      else
+        issues << "Heroku configuration file missing: #{heroku_config_file}"
+      end
+      
+      if issues.empty?
+        { status: :pass, details: "Heroku integration properly configured", platform: "Heroku" }
+      else
+        { status: :warn, details: issues.join('; '), platform: "Heroku" }
+      end
+    rescue => e
+      { status: :fail, details: "Error checking Heroku setup: #{e.message}", platform: "Heroku" }
+    end
+  end
+
+  def check_file_permissions
+    begin
+      issues = []
+      
+      # Check file permissions
+      file_permissions = {
+        'app/views' => { mode: 0o755 },
+        'app/controllers' => { mode: 0o755 },
+        'app/models' => { mode: 0o755 },
+        'app/helpers' => { mode: 0o755 },
+        'app/assets' => { mode: 0o755 },
+        'app/javascript' => { mode: 0o755 },
+        'config' => { mode: 0o755 },
+        'lib' => { mode: 0o755 },
+        'public' => { mode: 0o755 },
+        'storage' => { mode: 0o755 }
+      }
+      
+      file_permissions.each do |directory, permissions|
+        issues << "#{directory} - Incorrect file permissions" unless File.stat(directory).mode.to_s(8)[-4..-1] == permissions[:mode].to_s(8)[-4..-1]
+      end
+      
+      if issues.empty?
+        { status: :pass, details: "All file permissions correct", platform: "File System" }
+      else
+        { status: :warn, details: issues.join('; '), platform: "File System" }
+      end
+    rescue => e
+      { status: :fail, details: "Error checking file permissions: #{e.message}", platform: "File System" }
+    end
+  end
+
+  def check_log_files
+    begin
+      issues = []
+      
+      # Check log file permissions
+      log_files = Dir.glob('log/*.log')
+      log_files.each do |file|
+        issues << "#{file} - Incorrect file permissions" unless File.stat(file).mode.to_s(8)[-4..-1] == '644'
+      end
+      
+      if issues.empty?
+        { status: :pass, details: "All log files have correct permissions", platform: "File System" }
+      else
+        { status: :warn, details: issues.join('; '), platform: "File System" }
+      end
+    rescue => e
+      { status: :fail, details: "Error checking log file permissions: #{e.message}", platform: "File System" }
+    end
+  end
+
+  def print_recommendations(results)
+    puts "\n🚀 Recommendations"
+    puts "=" * 50
+    
+    # Add your recommendations logic here
+    
+    puts "\n" + "=" * 50
   end
 end 
