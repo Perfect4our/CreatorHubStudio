@@ -4,6 +4,9 @@ class ApplicationController < ActionController::Base
 
   # CSRF protection
   protect_from_forgery with: :exception
+  
+  # Skip CSRF for CSP violation reports (they come from browser, not user forms)
+  skip_before_action :verify_authenticity_token, only: [:csp_report]
 
   # Devise helpers
   before_action :configure_permitted_parameters, if: :devise_controller?
