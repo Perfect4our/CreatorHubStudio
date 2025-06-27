@@ -287,11 +287,11 @@
                       <div class="col-md-3 col-sm-6 mb-3">
                         <div class="summary-metric">
                           <div class="metric-value">
-                            <h3 data-stat="views"><%= format_large_number(@stats[:views] || 0) %></h3>
-                            <% if @stats[:views_growth].present? %>
-                              <div class="metric-change <%= @stats[:views_growth] >= 0 ? 'positive' : 'negative' %>">
-                                <i class="fas fa-arrow-<%= @stats[:views_growth] >= 0 ? 'up' : 'down' %>"></i>
-                                <span><%= @stats[:views_growth] >= 0 ? '+' : '' %><%= @stats[:views_growth].round(1) %>%</span>
+                            <h3 data-stat="views"><%= format_large_number(@stats&.dig(:views) || 0) %></h3>
+                            <% if @stats&.dig(:views_growth).present? %>
+                              <div class="metric-change <%= @stats&.dig(:views_growth) >= 0 ? 'positive' : 'negative' %>">
+                                <i class="fas fa-arrow-<%= @stats&.dig(:views_growth) >= 0 ? 'up' : 'down' %>"></i>
+                                <span><%= @stats&.dig(:views_growth) >= 0 ? '+' : '' %><%= @stats&.dig(:views_growth).round(1) %>%</span>
                               </div>
                             <% else %>
                               <div class="metric-change coming-soon">
@@ -320,11 +320,11 @@
                       <div class="col-md-3 col-sm-6 mb-3">
                         <div class="summary-metric">
                           <div class="metric-value">
-                            <h3 data-stat="followers"><%= format_large_number(@stats[:followers] || 0) %></h3>
-                            <% if @stats[:followers_growth].present? %>
-                              <div class="metric-change <%= @stats[:followers_growth] >= 0 ? 'positive' : 'negative' %>">
-                                <i class="fas fa-arrow-<%= @stats[:followers_growth] >= 0 ? 'up' : 'down' %>"></i>
-                                <span><%= @stats[:followers_growth] >= 0 ? '+' : '' %><%= @stats[:followers_growth].round(1) %>%</span>
+                            <h3 data-stat="followers"><%= format_large_number(@stats&.dig(:followers) || 0) %></h3>
+                            <% if @stats&.dig(:followers_growth).present? %>
+                              <div class="metric-change <%= @stats&.dig(:followers_growth) >= 0 ? 'positive' : 'negative' %>">
+                                <i class="fas fa-arrow-<%= @stats&.dig(:followers_growth) >= 0 ? 'up' : 'down' %>"></i>
+                                <span><%= @stats&.dig(:followers_growth) >= 0 ? '+' : '' %><%= @stats&.dig(:followers_growth).round(1) %>%</span>
                               </div>
                             <% else %>
                               <div class="metric-change coming-soon">
@@ -364,7 +364,7 @@
                     <h5 class="mb-0">Views Over Time (<span data-chart-title><%= summary_title.gsub(' Summary', '') %></span>)</h5>
                   </div>
                   <div class="card-body">
-                    <% has_enough_data = @platform_data&.values&.any? { |data| data[:has_enough_data] } %>
+                    <% has_enough_data = @platform_data&.values&.any? { |data| data&.dig(:has_enough_data) } %>
                     <% if has_enough_data %>
                       <div class="chart-container">
                         <canvas id="mainViewsChart" height="300"></canvas>
@@ -654,11 +654,11 @@
           <% @platform_videos.each do |platform, videos| %>
             <% videos.each do |video| %>
               allVideos.push({
-                title: '<%= j((video.respond_to?(:title) ? video.title : video[:title]) || "Untitled Video") %>',
+                title: '<%= j((video.respond_to?(:title) ? video.title : video&.dig(:title)) || "Untitled Video") %>',
                 platform: '<%= platform %>',
-                thumbnail: '<%= j((video.respond_to?(:thumbnail_url) ? video.thumbnail_url : video[:thumbnail_url]) || "/icon.png") %>',
-                views: '<%= format_large_number((video.respond_to?(:view_count) ? video.view_count : video[:view_count]) || 0) %>',
-                video_id: '<%= j(video.respond_to?(:video_id) ? video.video_id : video[:video_id]) %>',
+                thumbnail: '<%= j((video.respond_to?(:thumbnail_url) ? video.thumbnail_url : video&.dig(:thumbnail_url)) || "/icon.png") %>',
+                views: '<%= format_large_number((video.respond_to?(:view_count) ? video.view_count : video&.dig(:view_count)) || 0) %>',
+                video_id: '<%= j(video.respond_to?(:video_id) ? video.video_id : video&.dig(:video_id)) %>',
                 id: '<%= video.respond_to?(:id) ? video.id : nil %>'
               });
             <% end %>

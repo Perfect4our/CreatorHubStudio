@@ -83,17 +83,17 @@
                 <div class="video-card">
                   <% 
                     # Determine the correct link based on video source
-                    if video[:id].present?
+                    if video&.dig(:id).present?
                       # Database video - use Rails route
-                      video_link = video_path(video[:id])
+                      video_link = video_path(video&.dig(:id))
                       link_target = "_self"
-                    elsif video[:video_id].present?
+                    elsif video&.dig(:video_id).present?
                       # API video - link to platform
-                      case video[:platform]
+                      case video&.dig(:platform)
                       when 'youtube'
-                        video_link = "https://www.youtube.com/watch?v=#{video[:video_id]}"
+                        video_link = "https://www.youtube.com/watch?v=#{video&.dig(:video_id)}"
                       when 'tiktok'
-                        video_link = "https://www.tiktok.com/@username/video/#{video[:video_id]}"
+                        video_link = "https://www.tiktok.com/@username/video/#{video&.dig(:video_id)}"
                       else
                         video_link = "#"
                       end
@@ -105,35 +105,35 @@
                   %>
                   <a href="<%= video_link %>" target="<%= link_target %>" class="text-decoration-none">
                     <div class="video-thumbnail-container">
-                      <img src="<%= video[:thumbnail_url] || '/icon.png' %>" class="video-thumbnail" alt="Video thumbnail">
+                      <img src="<%= video&.dig(:thumbnail_url) || '/icon.png' %>" class="video-thumbnail" alt="Video thumbnail">
                       <span class="video-duration">0:<%= rand(30..59) %></span>
                       <div class="platform-badge">
-                        <i class="fab fa-<%= video[:platform] %>"></i>
+                        <i class="fab fa-<%= video&.dig(:platform) %>"></i>
                       </div>
                     </div>
                     <div class="p-3">
-                      <h6 class="mb-2 text-dark video-title"><%= truncate(video[:title] || 'Untitled Video', length: 50) %></h6>
+                      <h6 class="mb-2 text-dark video-title"><%= truncate(video&.dig(:title) || 'Untitled Video', length: 50) %></h6>
                       <div class="video-stats">
                         <div class="video-stats-item">
                           <i class="fas fa-eye"></i>
-                          <%= format_large_number(video[:view_count] || 0) %>
+                          <%= format_large_number(video&.dig(:view_count) || 0) %>
                         </div>
                         <div class="video-stats-item">
                           <i class="fas fa-heart"></i>
-                          <%= format_large_number(video[:like_count] || 0) %>
+                          <%= format_large_number(video&.dig(:like_count) || 0) %>
                         </div>
                         <div class="video-stats-item">
                           <i class="fas fa-calendar-alt"></i>
-                          <%= video[:created_at_tiktok] ? time_ago_in_words(video[:created_at_tiktok]) : 'Unknown' %>
+                          <%= video&.dig(:created_at_tiktok) ? time_ago_in_words(video&.dig(:created_at_tiktok)) : 'Unknown' %>
                         </div>
                       </div>
                       <div class="mt-2">
                         <div class="progress" style="height: 6px;">
-                          <div class="progress-bar bg-success" role="progressbar" style="width: <%= [video[:engagement_rate] || 0, 100].min %>%;" aria-valuenow="<%= video[:engagement_rate] || 0 %>" aria-valuemin="0" aria-valuemax="100"></div>
+                          <div class="progress-bar bg-success" role="progressbar" style="width: <%= [video&.dig(:engagement_rate) || 0, 100].min %>%;" aria-valuenow="<%= video&.dig(:engagement_rate) || 0 %>" aria-valuemin="0" aria-valuemax="100"></div>
                         </div>
                         <div class="d-flex justify-content-between mt-1">
                           <small class="text-muted">Engagement rate</small>
-                          <small class="text-muted"><%= video[:engagement_rate] || 0 %>%</small>
+                          <small class="text-muted"><%= video&.dig(:engagement_rate) || 0 %>%</small>
                         </div>
                       </div>
                     </div>

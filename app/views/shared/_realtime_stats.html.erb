@@ -15,7 +15,7 @@
     </div>
     <div class="card-body text-center">
       <h3 class="mb-0 counter-pulse" id="liveSubscriberCount">
-        <%= format_large_number(stats[:followers] || 0) %>
+                  <%= format_large_number(stats&.dig(:followers) || 0) %>
       </h3>
       <small class="text-muted">Total across all platforms</small>
     </div>
@@ -69,8 +69,8 @@
                       <%= platform&.capitalize || 'Unknown' %>
                     </div>
                   </td>
-                  <td><%= format_large_number(data[:views] || 0) %></td>
-                  <td><%= format_large_number(data[:followers] || 0) %></td>
+                                <td><%= format_large_number(data&.dig(:views) || 0) %></td>
+              <td><%= format_large_number(data&.dig(:followers) || 0) %></td>
                 </tr>
               <% end %>
             </tbody>

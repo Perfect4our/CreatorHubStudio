@@ -73,14 +73,14 @@
                         <i class="fab fa-<%= platform %> me-2"></i>
                         <%= platform.capitalize %> Analytics
                       </h5>
-                      <% if data[:has_real_data] %>
+                      <% if data&.dig(:has_real_data) %>
                         <span class="badge bg-success">Live Data</span>
                       <% else %>
                         <span class="badge bg-warning">Coming Soon</span>
                       <% end %>
                     </div>
                     <div class="card-body">
-                      <% if data[:has_real_data] %>
+                      <% if data&.dig(:has_real_data) %>
                         <p class="text-success">
                           <i class="fas fa-check-circle me-1"></i>
                           Real analytics data available
@@ -89,7 +89,7 @@
                         <div class="text-center py-4">
                           <i class="fas fa-chart-line text-muted mb-3" style="font-size: 2rem;"></i>
                           <h6 class="text-muted">Advanced Analytics</h6>
-                          <p class="text-muted small mb-0"><%= data[:error] %></p>
+                          <p class="text-muted small mb-0"><%= data&.dig(:error) %></p>
                         </div>
                       <% end %>
                     </div>
@@ -101,7 +101,7 @@
             <!-- Single Platform View -->
             <% platform_data = @platform_analytics[@selected_platform] %>
             <% if platform_data %>
-              <% if platform_data[:has_real_data] %>
+              <% if platform_data&.dig(:has_real_data) %>
                 <!-- Real data charts would go here -->
                 <div class="row">
                   <div class="col-md-6">
@@ -140,7 +140,7 @@
                         <div class="text-center py-5">
                           <i class="fas fa-chart-bar text-muted mb-3" style="font-size: 3rem;"></i>
                           <h6 class="text-muted">Advanced Analytics</h6>
-                          <p class="text-muted small"><%= platform_data[:error] %></p>
+                          <p class="text-muted small"><%= platform_data&.dig(:error) %></p>
                         </div>
                       </div>
                     </div>
@@ -155,7 +155,7 @@
                         <div class="text-center py-5">
                           <i class="fas fa-chart-pie text-muted mb-3" style="font-size: 3rem;"></i>
                           <h6 class="text-muted">Advanced Analytics</h6>
-                          <p class="text-muted small"><%= platform_data[:error] %></p>
+                          <p class="text-muted small"><%= platform_data&.dig(:error) %></p>
                         </div>
                       </div>
                     </div>

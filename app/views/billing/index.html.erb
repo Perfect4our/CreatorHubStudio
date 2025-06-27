@@ -86,19 +86,19 @@
                     <div class="col-md-8">
                       <div class="d-flex align-items-center mb-3">
                         <div class="subscription-icon me-3">
-                          <% if @subscription_details[:plan_name] == 'Development Plan' %>
-                            <i class="fas fa-code text-warning" style="font-size: 2rem;"></i>
-                          <% else %>
-                            <i class="fas fa-crown text-warning" style="font-size: 2rem;"></i>
-                          <% end %>
-                        </div>
-                        <div>
-                          <h4 class="mb-1"><%= @subscription_details[:plan_name] %></h4>
-                          <% if @subscription_details[:plan_name] != 'Development Plan' %>
-                            <p class="text-muted mb-0">
-                              <%= @subscription_details[:currency] %> $<%= number_with_precision(@subscription_details[:amount], precision: 2) %>
-                              per <%= @subscription_details[:interval] %>
-                            </p>
+                                                  <% if @subscription_details&.dig(:plan_name) == 'Development Plan' %>
+                          <i class="fas fa-code text-warning" style="font-size: 2rem;"></i>
+                        <% else %>
+                          <i class="fas fa-crown text-warning" style="font-size: 2rem;"></i>
+                        <% end %>
+                      </div>
+                      <div>
+                        <h4 class="mb-1"><%= @subscription_details&.dig(:plan_name) %></h4>
+                        <% if @subscription_details&.dig(:plan_name) != 'Development Plan' %>
+                          <p class="text-muted mb-0">
+                            <%= @subscription_details&.dig(:currency) %> $<%= number_with_precision(@subscription_details&.dig(:amount), precision: 2) %>
+                            per <%= @subscription_details&.dig(:interval) %>
+                          </p>
                           <% else %>
                             <p class="text-muted mb-0">Development access - Free</p>
                           <% end %>
@@ -106,11 +106,11 @@
                       </div>
                       
                       <div class="subscription-status mb-3">
-                        <span class="badge bg-<%= @subscription_details[:status] == 'active' ? 'success' : 'warning' %> me-2">
-                          <i class="fas fa-<%= @subscription_details[:status] == 'active' ? 'check' : 'clock' %> me-1"></i>
-                          <%= @subscription_details[:status].capitalize %>
+                        <span class="badge bg-<%= @subscription_details&.dig(:status) == 'active' ? 'success' : 'warning' %> me-2">
+                          <i class="fas fa-<%= @subscription_details&.dig(:status) == 'active' ? 'check' : 'clock' %> me-1"></i>
+                          <%= @subscription_details&.dig(:status)&.capitalize %>
                         </span>
-                        <% if @subscription_details[:cancel_at_period_end] %>
+                        <% if @subscription_details&.dig(:cancel_at_period_end) %>
                           <span class="badge bg-warning">
                             <i class="fas fa-exclamation-triangle me-1"></i>
                             Cancelling at period end
@@ -122,13 +122,13 @@
                         <div class="row">
                           <div class="col-sm-6">
                             <small class="text-muted d-block">Current Period</small>
-                            <strong><%= @subscription_details[:current_period_start].strftime('%B %d, %Y') %></strong>
+                            <strong><%= @subscription_details&.dig(:current_period_start)&.strftime('%B %d, %Y') %></strong>
                           </div>
                           <div class="col-sm-6">
                             <small class="text-muted d-block">
-                              <%= @subscription_details[:cancel_at_period_end] ? 'Ends' : 'Renews' %>
+                              <%= @subscription_details&.dig(:cancel_at_period_end) ? 'Ends' : 'Renews' %>
                             </small>
-                            <strong><%= @subscription_details[:current_period_end].strftime('%B %d, %Y') %></strong>
+                            <strong><%= @subscription_details&.dig(:current_period_end)&.strftime('%B %d, %Y') %></strong>
                           </div>
                         </div>
                       </div>
@@ -136,8 +136,8 @@
 
                     <div class="col-md-4">
                       <div class="text-md-end">
-                        <% if @subscription_details[:plan_name] != 'Development Plan' %>
-                          <% unless @subscription_details[:cancel_at_period_end] %>
+                        <% if @subscription_details&.dig(:plan_name) != 'Development Plan' %>
+                          <% unless @subscription_details&.dig(:cancel_at_period_end) %>
                             <button type="button" class="btn btn-outline-danger btn-sm mb-2" data-bs-toggle="modal" data-bs-target="#cancelSubscriptionModal">
                               <i class="fas fa-times me-1"></i>
                               Cancel Subscription
@@ -155,7 +155,7 @@
                   </div>
 
                   <!-- Payment Method -->
-                  <% if @subscription_details[:payment_method] %>
+                  <% if @subscription_details&.dig(:payment_method) %>
                     <hr>
                     <div class="payment-method">
                       <h6 class="mb-2">
@@ -163,11 +163,11 @@
                         Payment Method
                       </h6>
                       <div class="d-flex align-items-center">
-                        <i class="fab fa-cc-<%= @subscription_details[:payment_method][:brand].downcase %> me-2 text-muted" style="font-size: 1.5rem;"></i>
+                        <i class="fab fa-cc-<%= @subscription_details&.dig(:payment_method, :brand)&.downcase %> me-2 text-muted" style="font-size: 1.5rem;"></i>
                         <div>
-                          <strong><%= @subscription_details[:payment_method][:brand] %> •••• <%= @subscription_details[:payment_method][:last4] %></strong>
+                          <strong><%= @subscription_details&.dig(:payment_method, :brand) %> •••• <%= @subscription_details&.dig(:payment_method, :last4) %></strong>
                           <small class="text-muted d-block">
-                            Expires <%= @subscription_details[:payment_method][:exp_month] %>/<%= @subscription_details[:payment_method][:exp_year] %>
+                            Expires <%= @subscription_details&.dig(:payment_method, :exp_month) %>/<%= @subscription_details&.dig(:payment_method, :exp_year) %>
                           </small>
                         </div>
                       </div>
@@ -209,34 +209,34 @@
                         <% @billing_history.each do |invoice| %>
                           <tr>
                             <td>
-                              <strong><%= invoice[:created].strftime('%b %d, %Y') %></strong>
-                              <small class="text-muted d-block"><%= invoice[:created].strftime('%I:%M %p') %></small>
+                              <strong><%= invoice&.dig(:created)&.strftime('%b %d, %Y') %></strong>
+                              <small class="text-muted d-block"><%= invoice&.dig(:created)&.strftime('%I:%M %p') %></small>
                             </td>
                             <td>
                               CreatorHub Studio Pro
-                              <% if invoice[:period_start] && invoice[:period_end] %>
+                              <% if invoice&.dig(:period_start) && invoice&.dig(:period_end) %>
                                 <small class="text-muted d-block">
-                                  <%= invoice[:period_start].strftime('%b %d') %> - <%= invoice[:period_end].strftime('%b %d, %Y') %>
+                                  <%= invoice&.dig(:period_start)&.strftime('%b %d') %> - <%= invoice&.dig(:period_end)&.strftime('%b %d, %Y') %>
                                 </small>
                               <% end %>
                             </td>
                             <td>
-                              <strong><%= invoice[:currency] %> $<%= number_with_precision(invoice[:amount_paid], precision: 2) %></strong>
+                              <strong><%= invoice&.dig(:currency) %> $<%= number_with_precision(invoice&.dig(:amount_paid), precision: 2) %></strong>
                             </td>
                             <td>
-                              <span class="badge bg-<%= invoice[:status] == 'paid' ? 'success' : 'warning' %>">
-                                <%= invoice[:status].capitalize %>
+                              <span class="badge bg-<%= invoice&.dig(:status) == 'paid' ? 'success' : 'warning' %>">
+                                <%= invoice&.dig(:status)&.capitalize %>
                               </span>
                             </td>
                             <td>
-                              <% if invoice[:hosted_invoice_url] %>
-                                <a href="<%= invoice[:hosted_invoice_url] %>" target="_blank" class="btn btn-outline-primary btn-sm">
+                              <% if invoice&.dig(:hosted_invoice_url) %>
+                                <a href="<%= invoice&.dig(:hosted_invoice_url) %>" target="_blank" class="btn btn-outline-primary btn-sm">
                                   <i class="fas fa-external-link-alt me-1"></i>
                                   View
                                 </a>
                               <% end %>
-                              <% if invoice[:invoice_pdf] %>
-                                <a href="<%= invoice[:invoice_pdf] %>" target="_blank" class="btn btn-outline-secondary btn-sm">
+                              <% if invoice&.dig(:invoice_pdf) %>
+                                <a href="<%= invoice&.dig(:invoice_pdf) %>" target="_blank" class="btn btn-outline-secondary btn-sm">
                                   <i class="fas fa-download me-1"></i>
                                   PDF
                                 </a>
@@ -275,7 +275,7 @@
                         <i class="fas fa-link text-primary me-2"></i>
                         <span>Connected Accounts</span>
                       </div>
-                      <strong class="text-primary"><%= @usage_stats[:connected_accounts] %></strong>
+                      <strong class="text-primary"><%= @usage_stats&.dig(:connected_accounts) %></strong>
                     </div>
                   </div>
 
@@ -285,7 +285,7 @@
                         <i class="fas fa-eye text-success me-2"></i>
                         <span>Total Views Tracked</span>
                       </div>
-                      <strong class="text-success"><%= number_with_delimiter(@usage_stats[:total_views]) %></strong>
+                      <strong class="text-success"><%= number_with_delimiter(@usage_stats&.dig(:total_views)) %></strong>
                     </div>
                   </div>
 
@@ -295,7 +295,7 @@
                         <i class="fas fa-calendar text-info me-2"></i>
                         <span>Days Used</span>
                       </div>
-                      <strong class="text-info"><%= @usage_stats[:days_used] %></strong>
+                      <strong class="text-info"><%= @usage_stats&.dig(:days_used) %></strong>
                     </div>
                   </div>
 
@@ -305,7 +305,7 @@
                         <i class="fas fa-clock text-warning me-2"></i>
                         <span>Days Remaining</span>
                       </div>
-                      <strong class="text-warning"><%= @usage_stats[:days_remaining] %></strong>
+                      <strong class="text-warning"><%= @usage_stats&.dig(:days_remaining) %></strong>
                     </div>
                   </div>
 
@@ -313,8 +313,8 @@
                   
                   <small class="text-muted">
                     <strong>Billing Period:</strong><br>
-                    <%= @usage_stats[:period_start].strftime('%B %d, %Y') %> to<br>
-                    <%= @usage_stats[:period_end].strftime('%B %d, %Y') %>
+                    <%= @usage_stats&.dig(:period_start)&.strftime('%B %d, %Y') %> to<br>
+                    <%= @usage_stats&.dig(:period_end)&.strftime('%B %d, %Y') %>
                   </small>
                 <% else %>
                   <div class="text-center py-4">

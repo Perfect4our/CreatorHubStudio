@@ -4,7 +4,7 @@
       <div class="card stat-card">
         <div class="card-body text-center">
           <h5 class="card-title">Views</h5>
-          <h2 class="card-text counter-pulse" id="<%= platform %>-views"><%= number_with_delimiter(platform_data[:stats][:views]) %></h2>
+          <h2 class="card-text counter-pulse" id="<%= platform %>-views"><%= number_with_delimiter(platform_data&.dig(:stats, :views)) %></h2>
           <p class="text-muted"><%= platform.capitalize %> video views</p>
         </div>
       </div>
@@ -13,7 +13,7 @@
       <div class="card stat-card">
         <div class="card-body text-center">
           <h5 class="card-title">Followers</h5>
-          <h2 class="card-text counter-pulse" id="<%= platform %>-followers"><%= number_with_delimiter(platform_data[:stats][:followers]) %></h2>
+          <h2 class="card-text counter-pulse" id="<%= platform %>-followers"><%= number_with_delimiter(platform_data&.dig(:stats, :followers)) %></h2>
           <p class="text-muted"><%= platform.capitalize %> followers</p>
         </div>
       </div>
@@ -22,7 +22,7 @@
       <div class="card stat-card">
         <div class="card-body text-center">
           <h5 class="card-title">Revenue</h5>
-          <h2 class="card-text" id="<%= platform %>-revenue">$<%= number_with_delimiter(platform_data[:stats][:revenue]) %></h2>
+          <h2 class="card-text" id="<%= platform %>-revenue">$<%= number_with_delimiter(platform_data&.dig(:stats, :revenue)) %></h2>
           <p class="text-muted"><%= platform.capitalize %> earnings</p>
         </div>
       </div>

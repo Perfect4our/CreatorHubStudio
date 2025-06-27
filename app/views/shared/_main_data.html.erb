@@ -3,7 +3,7 @@
     <div class="card stat-card">
       <div class="card-body text-center">
         <h5 class="card-title">Views</h5>
-        <h2 class="card-text" id="total-views"><%= number_with_delimiter(stats[:views]) %></h2>
+        <h2 class="card-text" id="total-views"><%= number_with_delimiter(stats&.dig(:views)) %></h2>
         <p class="text-muted">Total video views</p>
       </div>
     </div>
@@ -12,7 +12,7 @@
     <div class="card stat-card">
       <div class="card-body text-center">
         <h5 class="card-title">Followers</h5>
-        <h2 class="card-text" id="total-followers"><%= number_with_delimiter(stats[:followers]) %></h2>
+        <h2 class="card-text" id="total-followers"><%= number_with_delimiter(stats&.dig(:followers)) %></h2>
         <p class="text-muted">Total followers</p>
       </div>
     </div>
@@ -21,7 +21,7 @@
     <div class="card stat-card">
       <div class="card-body text-center">
         <h5 class="card-title">Revenue</h5>
-        <h2 class="card-text" id="total-revenue">$<%= number_with_delimiter(stats[:revenue]) %></h2>
+        <h2 class="card-text" id="total-revenue">$<%= number_with_delimiter(stats&.dig(:revenue)) %></h2>
         <p class="text-muted">Total earnings</p>
       </div>
     </div>
@@ -55,9 +55,9 @@
                         <%= platform&.capitalize || 'Unknown' %>
                       </div>
                     </td>
-                    <td><%= number_with_delimiter(data[:views]) %></td>
-                    <td><%= number_with_delimiter(data[:followers]) %></td>
-                    <td>$<%= number_with_delimiter(data[:revenue]) %></td>
+                                  <td><%= number_with_delimiter(data&.dig(:views)) %></td>
+              <td><%= number_with_delimiter(data&.dig(:followers)) %></td>
+              <td>$<%= number_with_delimiter(data&.dig(:revenue)) %></td>
                   </tr>
                 <% end %>
               </tbody>
