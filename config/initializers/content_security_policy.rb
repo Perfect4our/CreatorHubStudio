@@ -9,10 +9,12 @@ Rails.application.configure do
   if Rails.env.production?
     config.content_security_policy do |policy|
       policy.default_src :self, :https
-      policy.script_src  :self, :https, 'https://cdn.jsdelivr.net', 'https://d3js.org', 'https://cdnjs.cloudflare.com', 'https://app.posthog.com'
+      # Allow PostHog inline scripts with unsafe-inline for production analytics
+      policy.script_src  :self, :https, :unsafe_inline, 'https://cdn.jsdelivr.net', 'https://d3js.org', 'https://cdnjs.cloudflare.com', 'https://app.posthog.com', 'https://us-assets.i.posthog.com'
       policy.style_src   :self, :https, :unsafe_inline
       policy.img_src     :self, :https, :data
-      policy.connect_src :self, :https, 'https://app.posthog.com'
+      # PostHog connects to multiple endpoints
+      policy.connect_src :self, :https, 'https://app.posthog.com', 'https://us.i.posthog.com', 'https://us-assets.i.posthog.com'
       
       policy.font_src    :self, :https, :data
       policy.object_src  :none
@@ -40,11 +42,11 @@ Rails.application.configure do
       policy.report_uri "/csp-violation-report-endpoint"
     end
 
-    # Use nonces for inline scripts in production for better security
-    config.content_security_policy_nonce_generator = ->(request) { 
-      SecureRandom.base64(32) 
-    }
-    config.content_security_policy_nonce_directives = %w(script-src style-src)
+    # Disable nonce generation for now to allow PostHog inline scripts
+    # config.content_security_policy_nonce_generator = ->(request) { 
+    #   SecureRandom.base64(32) 
+    # }
+    # config.content_security_policy_nonce_directives = %w(script-src style-src)
     
     # Enforce CSP in production
     config.content_security_policy_report_only = false

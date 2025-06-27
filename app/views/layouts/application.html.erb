@@ -34,12 +34,12 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
     <!-- PostHog Analytics - Full Production Support -->
-    <script nonce="<%= content_security_policy_nonce %>">
+    <script>
       // PostHog SDK Loader - Production Ready
       !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]);t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.async=!0,p.src=s.api_host+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="capture identify alias people.set people.set_once set_config register register_once unregister opt_out_capturing has_opted_out_capturing opt_in_capturing reset isFeatureEnabled onFeatureFlags getFeatureFlag getFeatureFlagPayload reloadFeatureFlags group updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures getActiveMatchingSurveys getSurveys".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
     </script>
 
-    <script nonce="<%= content_security_policy_nonce %>">
+    <script>
       // PostHog Production Configuration
       document.addEventListener('turbo:load', function() {
         // Skip PostHog tracking on subscriptions pages to avoid interference
@@ -144,7 +144,7 @@
 
     <!-- Production Test Event -->
     <% if Rails.env.production? %>
-      <script nonce="<%= content_security_policy_nonce %>">
+      <script>
         document.addEventListener("turbo:load", function () {
           // Wait for PostHog to be fully loaded
           setTimeout(function() {
@@ -173,7 +173,7 @@
     <% end %>
     <%= javascript_importmap_tags %>
     
-    <script nonce="<%= content_security_policy_nonce %>">
+    <script>
       // Configure Turbo for optimized performance
       document.addEventListener('DOMContentLoaded', function() {
         try {
