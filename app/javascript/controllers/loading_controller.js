@@ -1,172 +1,246 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
-  static targets = ["bar"]
-  
+  static targets = ["indicator", "button"]
+  static values = { 
+    showOverlay: Boolean,
+    timeout: Number 
+  }
+
   connect() {
-    this.setupLoadingBar()
-    this.interceptTurboEvents()
-  }
-
-  setupLoadingBar() {
-    // Create a custom loading bar that syncs with actual performance
-    if (!document.getElementById('custom-loading-bar')) {
-      const loadingBar = document.createElement('div')
-      loadingBar.id = 'custom-loading-bar'
-      loadingBar.innerHTML = `
-        <div class="loading-bar-container">
-          <div class="loading-bar-progress"></div>
-        </div>
-      `
-      document.body.appendChild(loadingBar)
-      
-      this.loadingBar = loadingBar.querySelector('.loading-bar-progress')
-      this.container = loadingBar.querySelector('.loading-bar-container')
-    }
-  }
-
-  interceptTurboEvents() {
-    // Override default Turbo progress bar with error handling
-    try {
-      if (window.Turbo && window.Turbo.session && window.Turbo.session.progressBar) {
-        window.Turbo.session.progressBar.hide()
-      }
-    } catch (error) {
-      console.log('Turbo progress bar not available, using custom loading bar only')
-    }
-    
-    // Listen for Turbo navigation events
-    document.addEventListener('turbo:load', this.handleTurboLoad.bind(this))
-    document.addEventListener('turbo:visit', this.handleTurboVisit.bind(this))
-    document.addEventListener('turbo:before-cache', this.handleBeforeCache.bind(this))
-
-    // Listen for regular page loads
-    if (document.readyState === 'loading') {
-      this.startLoading()
-    }
-  }
-
-  handleTurboVisit(event) {
-    this.startLoading()
-  }
-
-  handleTurboLoad(event) {
-    // Fast completion for our optimized pages
-    this.completeLoading(200) // Complete in 200ms for optimized pages
-  }
-
-  handleBeforeCache(event) {
-    this.hideLoadingBar()
-  }
-
-  startLoading() {
-    if (!this.container || !this.loadingBar) return
-    
-    // Show loading bar
-    this.container.style.display = 'block'
-    this.container.style.opacity = '1'
-    this.loadingBar.style.width = '0%'
-    this.loadingBar.style.transition = 'none'
-    
-    // Start progress simulation
-    this.startTime = Date.now()
-    this.simulateProgress()
-  }
-
-  simulateProgress() {
-    if (!this.loadingBar) return
-    
-    const elapsed = Date.now() - this.startTime
-    
-    // Faster progress for our optimized dashboard
-    let progress = 0
-    
-    if (elapsed < 100) {
-      // Quick initial progress (0-40% in first 100ms)
-      progress = (elapsed / 100) * 40
-    } else if (elapsed < 300) {
-      // Steady progress (40-80% in next 200ms)
-      progress = 40 + ((elapsed - 100) / 200) * 40
-    } else if (elapsed < 600) {
-      // Slow down near completion (80-95% in next 300ms)
-      progress = 80 + ((elapsed - 300) / 300) * 15
-    } else {
-      // Stay at 95% until completion
-      progress = 95
-    }
-    
-    this.loadingBar.style.transition = 'width 0.1s ease'
-    this.loadingBar.style.width = Math.min(progress, 95) + '%'
-    
-    // Continue if not completed
-    if (progress < 95) {
-      requestAnimationFrame(() => this.simulateProgress())
-    }
-  }
-
-  completeLoading(delay = 100) {
-    if (!this.loadingBar) return
-    
-    setTimeout(() => {
-      // Complete the loading bar
-      this.loadingBar.style.transition = 'width 0.2s ease'
-      this.loadingBar.style.width = '100%'
-      
-      // Hide after completion
-      setTimeout(() => {
-        this.hideLoadingBar()
-      }, 200)
-    }, delay)
-  }
-
-  hideLoadingBar() {
-    if (!this.container) return
-    
-    this.container.style.transition = 'opacity 0.3s ease'
-    this.container.style.opacity = '0'
-    
-    setTimeout(() => {
-      this.container.style.display = 'none'
-    }, 300)
-  }
-
-  // Handle AJAX loading for dashboard updates
-  showAjaxLoading() {
-    this.startLoading()
-  }
-
-  hideAjaxLoading() {
-    this.completeLoading(50) // Very fast completion for AJAX
+    this.loadingStates = new Map()
+    this.overlayVisible = false
+    this.setupEventListeners()
+    console.log("⏳ Loading controller connected")
   }
 
   disconnect() {
-    if (this.container) {
-      this.container.remove()
+    this.cleanupEventListeners()
+    this.hideGlobalOverlay()
+  }
+
+  setupEventListeners() {
+    // Bind handlers to maintain context
+    this.handleTurboLoad = this.handleTurboLoad.bind(this)
+    this.handlePageLoad = this.handlePageLoad.bind(this)
+    
+    // Use turbo:load for production compatibility
+    document.addEventListener('turbo:load', this.handleTurboLoad)
+    
+    // Fallback page load listener
+    if (document.readyState === 'loading') {
+      window.addEventListener('load', this.handlePageLoad)
     }
+  }
+
+  cleanupEventListeners() {
+    if (this.handleTurboLoad) {
+      document.removeEventListener('turbo:load', this.handleTurboLoad)
+    }
+    if (this.handlePageLoad) {
+      window.removeEventListener('load', this.handlePageLoad)
+    }
+  }
+
+  handleTurboLoad() {
+    // Reset loading states on page load
+    this.hideAllLoadingStates()
+    this.hideGlobalOverlay()
+  }
+
+  handlePageLoad() {
+    // Handle traditional page loads
+    this.hideAllLoadingStates()
+    this.hideGlobalOverlay()
+  }
+
+  showLoading(event) {
+    const element = event.currentTarget
+    const elementId = this.getElementId(element)
+    
+    // Store original content
+    this.loadingStates.set(elementId, {
+      originalContent: element.innerHTML,
+      originalDisabled: element.disabled
+    })
+    
+    // Apply loading state
+    this.applyLoadingState(element)
+    
+    // Show global overlay if configured
+    if (this.showOverlayValue) {
+      this.showGlobalOverlay()
+    }
+    
+    console.log("⏳ Loading state applied to:", elementId)
+  }
+
+  hideLoading(event) {
+    const element = event.currentTarget
+    this.restoreOriginalState(element)
+    this.hideGlobalOverlay()
+  }
+
+  applyLoadingState(element) {
+    // Disable the element
+    element.disabled = true
+    
+    // Add loading class
+    element.classList.add('loading')
+    
+    // Update content with spinner
+    const originalText = element.textContent.trim()
+    element.innerHTML = `
+      <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+      Loading...
+    `
+  }
+
+  restoreOriginalState(element) {
+    const elementId = this.getElementId(element)
+    const state = this.loadingStates.get(elementId)
+    
+    if (state) {
+      element.innerHTML = state.originalContent
+      element.disabled = state.originalDisabled
+      element.classList.remove('loading')
+      this.loadingStates.delete(elementId)
+    }
+  }
+
+  hideAllLoadingStates() {
+    // Restore all elements that are in loading state
+    this.loadingStates.forEach((state, elementId) => {
+      const element = document.getElementById(elementId) || 
+                     document.querySelector(`[data-loading-id="${elementId}"]`)
+      if (element) {
+        this.restoreOriginalState(element)
+      }
+    })
+    this.loadingStates.clear()
+  }
+
+  showGlobalOverlay() {
+    if (this.overlayVisible) return
+    
+    let overlay = document.getElementById('global-loading-overlay')
+    if (!overlay) {
+      overlay = this.createLoadingOverlay()
+      document.body.appendChild(overlay)
+    }
+    
+    overlay.style.display = 'flex'
+    this.overlayVisible = true
+    
+    // Auto-hide after timeout if specified
+    if (this.timeoutValue) {
+      setTimeout(() => {
+        this.hideGlobalOverlay()
+      }, this.timeoutValue)
+    }
+  }
+
+  hideGlobalOverlay() {
+    const overlay = document.getElementById('global-loading-overlay')
+    if (overlay) {
+      overlay.style.display = 'none'
+    }
+    this.overlayVisible = false
+  }
+
+  createLoadingOverlay() {
+    const overlay = document.createElement('div')
+    overlay.id = 'global-loading-overlay'
+    overlay.innerHTML = `
+      <div class="loading-content">
+        <div class="spinner-border text-primary" role="status">
+          <span class="visually-hidden">Loading...</span>
+        </div>
+        <p class="mt-3 mb-0">Please wait...</p>
+      </div>
+    `
+    overlay.style.cssText = `
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(2px);
+      z-index: 9999;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.3s ease;
+    `
+    
+    // Add dark theme support
+    overlay.querySelector('.loading-content').style.cssText = `
+      background: white;
+      padding: 2rem;
+      border-radius: 1rem;
+      text-align: center;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    `
+    
+    return overlay
+  }
+
+  getElementId(element) {
+    if (element.id) return element.id
+    
+    // Generate a unique ID for the element
+    const uniqueId = `loading-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
+    element.setAttribute('data-loading-id', uniqueId)
+    return uniqueId
+  }
+
+  // Public methods for external use
+  static showButtonLoading(buttonSelector) {
+    const button = document.querySelector(buttonSelector)
+    if (button) {
+      const controller = this.controllerForElement(button)
+      if (controller) {
+        controller.showLoading({ currentTarget: button })
+      }
+    }
+  }
+
+  static hideButtonLoading(buttonSelector) {
+    const button = document.querySelector(buttonSelector)
+    if (button) {
+      const controller = this.controllerForElement(button)
+      if (controller) {
+        controller.hideLoading({ currentTarget: button })
+      }
+    }
+  }
+
+  static controllerForElement(element) {
+    return this.application?.getControllerForElementAndIdentifier(element, 'loading')
   }
 }
 
-// Make loading controller globally available for sidebar and other components  
-window.addEventListener('DOMContentLoaded', function() {
-  // Store reference to loading controller for global access via sidebar
-  window.loadingController = {
-    showLoading: () => {
-      const loadingElement = document.querySelector('[data-controller*="loading"]')
-      if (loadingElement && window.Stimulus) {
-        const controller = window.Stimulus.getControllerForElementAndIdentifier(loadingElement, 'loading')
-        if (controller && controller.startLoading) {
-          controller.startLoading()
-        }
-      }
-    },
-    hideLoading: () => {
-      const loadingElement = document.querySelector('[data-controller*="loading"]')
-      if (loadingElement && window.Stimulus) {
-        const controller = window.Stimulus.getControllerForElementAndIdentifier(loadingElement, 'loading')
-        if (controller && controller.completeLoading) {
-          controller.completeLoading(50)
-        }
-      }
-    }
+// Global loading utility functions for production
+// Use turbo:load instead of DOMContentLoaded
+document.addEventListener('turbo:load', function() {
+  // Initialize any existing loading states
+  const loadingElements = document.querySelectorAll('.loading')
+  loadingElements.forEach(element => {
+    // Clear any stuck loading states
+    element.classList.remove('loading')
+    element.disabled = false
+  })
+  
+  // Hide any existing overlays
+  const overlay = document.getElementById('global-loading-overlay')
+  if (overlay) {
+    overlay.style.display = 'none'
   }
-}) 
+})
+
+// Export utility functions for global use
+window.TiktokStudioLoading = {
+  show: (selector) => LoadingController.showButtonLoading(selector),
+  hide: (selector) => LoadingController.hideButtonLoading(selector)
+} 

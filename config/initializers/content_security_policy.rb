@@ -9,39 +9,13 @@ Rails.application.configure do
   if Rails.env.production?
     config.content_security_policy do |policy|
       policy.default_src :self, :https
+      policy.script_src  :self, :https, 'https://cdn.jsdelivr.net', 'https://d3js.org', 'https://cdnjs.cloudflare.com', 'https://app.posthog.com'
+      policy.style_src   :self, :https, :unsafe_inline
+      policy.img_src     :self, :https, :data
+      policy.connect_src :self, :https, 'https://app.posthog.com'
+      
       policy.font_src    :self, :https, :data
-      policy.img_src     :self, :https, :data, :blob
       policy.object_src  :none
-      
-      # Production script sources with PostHog domains
-      policy.script_src  :self, :https, 
-                        "'unsafe-inline'", 
-                        "'unsafe-eval'",
-                        "https://cdn.jsdelivr.net",
-                        "https://d3js.org", 
-                        "https://cdnjs.cloudflare.com",
-                        "https://app.posthog.com"
-      
-      # Style sources for external CSS libraries
-      policy.style_src   :self, :https, 
-                        "'unsafe-inline'",
-                        "https://cdn.jsdelivr.net",
-                        "https://cdnjs.cloudflare.com"
-      
-      # Connection sources for API calls and analytics
-      policy.connect_src :self, :https, :data,
-                        "https://us.i.posthog.com",
-                        "https://eu.i.posthog.com", 
-                        "https://app.posthog.com",
-                        "https://api.stripe.com",
-                        "https://*.googleapis.com",
-                        "https://*.youtube.com",
-                        "https://*.tiktok.com",
-                        "https://*.instagram.com",
-                        "https://*.facebook.com",
-                        "https://*.twitter.com",
-                        "https://*.linkedin.com",
-                        "https://*.twitch.tv"
       
       # Frame sources for embedded content (YouTube, TikTok embeds, etc.)
       policy.frame_src   :self, :https,

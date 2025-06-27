@@ -48,7 +48,7 @@ Rails.application.routes.draw do
   post "/webhooks/stripe", to: "stripe_webhooks#create"
   
   # CSP violation reporting for production security monitoring
-  post "/csp-violation-report-endpoint", to: "application#csp_violation_report"
+  post '/csp-violation-report-endpoint', to: 'application#csp_report'
   
   # OAuth start routes (redirect to provider)
   get "/auth/youtube", to: "subscriptions#youtube_oauth_start", as: :auth_youtube

@@ -5,127 +5,86 @@ export default class extends Controller {
   static targets = ["toggle"]
   
   connect() {
-    this.loadTheme()
-    this.setupTurboHandlers()
+    this.initializeTheme()
+    this.setupEventListeners()
+    console.log("🎨 Theme controller connected")
   }
   
   disconnect() {
-    this.cleanupTurboHandlers()
+    this.cleanupEventListeners()
   }
   
-  setupTurboHandlers() {
-    // Handle Turbo navigation events to ensure theme persists
-    this.turboLoadHandler = this.handleTurboLoad.bind(this)
-    this.turboRenderHandler = this.handleTurboRender.bind(this)
+  setupEventListeners() {
+    // Bind the function to maintain context
+    this.turboLoadHandler = this.initializeTheme.bind(this)
     
+    // Use turbo:load for production compatibility instead of DOMContentLoaded
     document.addEventListener('turbo:load', this.turboLoadHandler)
-    document.addEventListener('turbo:render', this.turboRenderHandler)
-    
-    // Also handle traditional page loads for fallback
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', this.turboLoadHandler)
+  }
+  
+  cleanupEventListeners() {
+    if (this.turboLoadHandler) {
+      document.removeEventListener('turbo:load', this.turboLoadHandler)
     }
   }
   
-  cleanupTurboHandlers() {
-    document.removeEventListener('turbo:load', this.turboLoadHandler)
-    document.removeEventListener('turbo:render', this.turboRenderHandler)
-    document.removeEventListener('DOMContentLoaded', this.turboLoadHandler)
+  initializeTheme() {
+    // Get saved theme or default to light
+    const savedTheme = localStorage.getItem('theme') || 'light'
+    this.setTheme(savedTheme)
+    this.updateToggleState()
   }
   
-  handleTurboLoad() {
-    // Ensure theme is applied after any Turbo navigation
-    this.loadTheme()
+  toggle() {
+    const currentTheme = document.documentElement.getAttribute('data-theme') || 'light'
+    const newTheme = currentTheme === 'light' ? 'dark' : 'light'
+    
+    this.setTheme(newTheme)
+    this.updateToggleState()
+    
+    // Save preference
+    localStorage.setItem('theme', newTheme)
+    
+    console.log(`🎨 Theme switched to: ${newTheme}`)
   }
   
-  handleTurboRender() {
-    // Ensure theme classes are maintained during Turbo rendering
-    const currentTheme = localStorage.getItem('theme') || 'light'
-    this.applyTheme(currentTheme, { skipToggleUpdate: true })
-  }
-  
-  loadTheme() {
-    // Load saved theme preference or default to light mode
-    const theme = localStorage.getItem('theme') || 'light'
+  setTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme)
     
-    // Apply the saved or default theme
-    this.applyTheme(theme)
+    // Update body class for compatibility
+    document.body.classList.toggle('dark-theme', theme === 'dark')
     
-    // Set toggle state based on current theme
-    this.updateToggleState(theme)
-  }
-  
-  updateToggleState(theme) {
-    if (this.hasToggleTarget) {
-      this.toggleTarget.checked = theme === 'dark'
-    }
-    
-    // Also check for any other toggle elements that might exist
-    const allToggles = document.querySelectorAll('[data-theme-target="toggle"]')
-    allToggles.forEach(toggle => {
-      toggle.checked = theme === 'dark'
-    })
-  }
-  
-  toggle(event) {
-    const isDark = event.target.checked
-    const theme = isDark ? 'dark' : 'light'
-    
-    this.applyTheme(theme)
-    localStorage.setItem('theme', theme)
-    
-    // Dispatch custom event for other components that might need to know
-    document.dispatchEvent(new CustomEvent('theme:changed', { 
-      detail: { theme, isDark } 
+    // Dispatch custom event for other components
+    document.dispatchEvent(new CustomEvent('theme-changed', { 
+      detail: { theme } 
     }))
   }
   
-  applyTheme(theme, options = {}) {
-    const { skipToggleUpdate = false } = options
+  updateToggleState() {
+    const currentTheme = document.documentElement.getAttribute('data-theme') || 'light'
     
-    // Use requestAnimationFrame to ensure DOM is ready
-    requestAnimationFrame(() => {
-      if (theme === 'dark') {
-        document.body.classList.add('dark-mode')
-        document.documentElement.setAttribute('data-theme', 'dark')
-        document.documentElement.classList.add('dark-mode')
-      } else {
-        document.body.classList.remove('dark-mode')
-        document.documentElement.setAttribute('data-theme', 'light')
-        document.documentElement.classList.remove('dark-mode')
+    this.toggleTargets.forEach(toggle => {
+      const icon = toggle.querySelector('i')
+      if (icon) {
+        if (currentTheme === 'dark') {
+          icon.className = 'fas fa-sun'
+          toggle.setAttribute('title', 'Switch to light mode')
+        } else {
+          icon.className = 'fas fa-moon'
+          toggle.setAttribute('title', 'Switch to dark mode')
+        }
       }
-      
-      // Update toggle state unless explicitly skipped
-      if (!skipToggleUpdate) {
-        this.updateToggleState(theme)
-      }
-      
-      // Force a style recalculation to ensure CSS changes take effect
-      document.body.offsetHeight
     })
   }
 }
 
-// Global theme initialization for immediate application
-// This runs before Stimulus controllers are connected
-(function() {
-  const theme = localStorage.getItem('theme') || 'light'
-  
-  if (theme === 'dark') {
-    document.documentElement.classList.add('dark-mode')
-    if (document.body) {
-      document.body.classList.add('dark-mode')
-    } else {
-      document.addEventListener('DOMContentLoaded', () => {
-        document.body.classList.add('dark-mode')
-      })
-    }
-    document.documentElement.setAttribute('data-theme', 'dark')
-  } else {
-    document.documentElement.classList.remove('dark-mode')
-    if (document.body) {
-      document.body.classList.remove('dark-mode')
-    }
-    document.documentElement.setAttribute('data-theme', 'light')
+// Initialize theme immediately for production compatibility
+// Use turbo:load instead of DOMContentLoaded
+document.addEventListener('turbo:load', () => {
+  // Only initialize if not already done by Stimulus controller
+  if (!document.querySelector('[data-controller*="theme"]')) {
+    const savedTheme = localStorage.getItem('theme') || 'light'
+    document.documentElement.setAttribute('data-theme', savedTheme)
+    document.body.classList.toggle('dark-theme', savedTheme === 'dark')
   }
-})();
+})

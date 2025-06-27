@@ -16,12 +16,9 @@ class ApplicationController < ActionController::Base
   helper_method :admin_user?
 
   # CSP violation reporting endpoint for production security monitoring
-  def csp_violation_report
-    if Rails.env.production?
-      Rails.logger.warn "CSP Violation: #{request.body.read}"
-      # In production, you might want to send this to a monitoring service
-      # like DataDog, Sentry, or similar
-    end
+  def csp_report
+    report = request.body.read
+    Rails.logger.warn("CSP violation: #{report}")
     head :ok
   end
 
