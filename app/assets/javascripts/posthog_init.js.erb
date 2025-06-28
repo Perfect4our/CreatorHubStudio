@@ -1,0 +1,7 @@
+document.addEventListener("turbo:load", function () {
+  if (!window.posthog || typeof window.posthog.init !== "function") return;
+
+  posthog.init("<%= ENV["POSTHOG_KEY"] %>", {
+    api_host: "https://app.posthog.com"
+  });
+}); 

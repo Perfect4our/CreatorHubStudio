@@ -9,14 +9,11 @@ Rails.application.configure do
   if Rails.env.production?
     config.content_security_policy do |policy|
       policy.default_src :self, :https
-      # Allow PostHog inline scripts with unsafe-inline for production analytics
-      policy.script_src  :self, :https, :unsafe_inline, 'https://cdn.jsdelivr.net', 'https://d3js.org', 'https://cdnjs.cloudflare.com', 'https://app.posthog.com', 'https://us-assets.i.posthog.com'
-      policy.style_src   :self, :https, :unsafe_inline
-      policy.img_src     :self, :https, :data
-      # PostHog connects to multiple endpoints
-      policy.connect_src :self, :https, 'https://app.posthog.com', 'https://us.i.posthog.com', 'https://us-assets.i.posthog.com'
-      
-      policy.font_src    :self, :https, :data
+      policy.script_src :self, :https, "https://cdn.jsdelivr.net", "https://d3js.org", "https://cdnjs.cloudflare.com", "https://app.posthog.com"
+      policy.connect_src :self, :https, "https://app.posthog.com"
+      policy.style_src :self, :https
+      policy.img_src :self, :https, :data
+            policy.font_src :self, :https, :data
       policy.object_src  :none
       
       # Frame sources for embedded content (YouTube, TikTok embeds, etc.)

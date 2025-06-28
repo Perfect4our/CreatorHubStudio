@@ -1,5 +1,14 @@
 import { Controller } from "@hotwired/stimulus"
 
+// Safe PostHog capture function to handle initialization timing
+function safePosthogCapture(event, props = {}) {
+  if (window.posthog && typeof window.posthog.capture === "function") {
+    window.posthog.capture(event, props);
+  } else {
+    setTimeout(() => safePosthogCapture(event, props), 300);
+  }
+}
+
 // Enhanced Analytics controller with RequestManager integration
 export default class extends Controller {
   static targets = ["trackable"]

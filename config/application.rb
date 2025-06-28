@@ -31,6 +31,10 @@ module Tiktokstudio
     # Use Sidekiq as the Active Job queue adapter
     config.active_job.queue_adapter = :sidekiq
     
+    # Stripe configuration
+    config.stripe.publishable_key = ENV["STRIPE_PUBLISHABLE_KEY"]
+    config.stripe.secret_key = ENV["STRIPE_SECRET_KEY"]
+    
     # COMPLETELY BYPASS RAILS CREDENTIALS SYSTEM IN PRODUCTION
     if Rails.env.production?
       puts "🔒 Production: Bypassing Rails credentials system entirely"
