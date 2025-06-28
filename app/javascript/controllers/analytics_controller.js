@@ -1,11 +1,19 @@
 import { Controller } from "@hotwired/stimulus"
 
 // Safe PostHog capture function to handle initialization timing
-function safePosthogCapture(event, props = {}) {
+function safePosthogCapture(event, props = {}, maxRetries = 10) {
   if (window.posthog && typeof window.posthog.capture === "function") {
-    window.posthog.capture(event, props);
+    try {
+      window.posthog.capture(event, props);
+      console.log('📊 PostHog event tracked:', event);
+    } catch (error) {
+      console.warn('PostHog capture failed:', error);
+    }
+  } else if (maxRetries > 0) {
+    console.log('📊 PostHog not ready, retrying...', maxRetries);
+    setTimeout(() => safePosthogCapture(event, props, maxRetries - 1), 500);
   } else {
-    setTimeout(() => safePosthogCapture(event, props), 300);
+    console.warn('📊 PostHog failed to load after multiple retries, event lost:', event);
   }
 }
 
@@ -87,8 +95,6 @@ export default class extends Controller {
 
   // Enhanced track page views with request management
   trackPageView() {
-    if (!window.posthog) return
-    
     const properties = {
       path: window.location.pathname,
       page_title: document.title,
@@ -107,7 +113,7 @@ export default class extends Controller {
       properties.utm_campaign = urlParams.get('utm_campaign')
     }
 
-    window.posthog.capture('page_viewed', properties)
+    safePosthogCapture('page_viewed', properties)
     console.log('📊 Page view tracked:', properties)
   }
 
@@ -130,11 +136,6 @@ export default class extends Controller {
     // Check for recursion guard size (max 10 concurrent events)
     if (this.recursionGuard.size > 10) {
       console.warn(`🚫 PostHog event queue full, skipping: ${eventName}`)
-      return
-    }
-
-    if (!window.posthog) {
-      console.warn('PostHog not available, event not tracked:', eventName)
       return
     }
 
@@ -170,14 +171,10 @@ export default class extends Controller {
         }
       }
 
-      // Use setTimeout to prevent blocking and recursion
+      // Use safePosthogCapture to prevent errors
       setTimeout(() => {
-        try {
-          window.posthog.capture(eventName, properties)
-          console.log(`📊 Event tracked: ${eventName}`, properties)
-        } catch (posthogError) {
-          console.warn('PostHog capture failed:', posthogError)
-        }
+        safePosthogCapture(eventName, properties)
+        console.log(`📊 Event tracked: ${eventName}`, properties)
       }, 0)
 
     } catch (error) {

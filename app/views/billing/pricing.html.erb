@@ -632,71 +632,85 @@
       });
     }
     
-    // PostHog Analytics - Track pricing page interaction
-    if (window.posthog) {
-      // Track pricing page view
-      posthog.capture('pricing_page_viewed', {
-        <% if user_signed_in? %>
-        user_authenticated: true,
-        user_id: "<%= current_user.id %>",
-        has_existing_subscription: <%= current_user.stripe_subscribed? %>,
-        <% else %>
-        user_authenticated: false,
-        <% end %>
-        page_location: 'pricing',
-        stripe_configured: <%= !@stripe_publishable_key&.include?('placeholder') %>
-      });
-      
-      // Track plan button clicks
-      document.querySelectorAll('form[action*="create_checkout_session"]').forEach(form => {
-        form.addEventListener('submit', function(e) {
-          const planInput = this.querySelector('input[name="plan"]');
-          const planType = planInput ? planInput.value : 'unknown';
-          
-          posthog.capture('subscription_plan_selected', {
-            plan_type: planType,
-            <% if user_signed_in? %>
-            user_id: "<%= current_user.id %>",
-            user_email: "<%= current_user.email %>",
-            <% end %>
-            page_location: 'pricing',
-            conversion_step: 'checkout_initiated'
-          });
-        });
-      });
-      
-      // Track sign-in link clicks for unauthenticated users
-      document.querySelectorAll('a[href*="sign_in"]').forEach(link => {
-        link.addEventListener('click', function() {
-          posthog.capture('pricing_signin_clicked', {
-            page_location: 'pricing',
-            conversion_step: 'authentication_required'
-          });
-        });
-      });
-      
-      // Track FAQ interactions
-      document.querySelectorAll('.accordion-button').forEach(button => {
-        button.addEventListener('click', function() {
-          const faqTitle = this.textContent.trim();
-          posthog.capture('pricing_faq_opened', {
-            faq_question: faqTitle,
-            page_location: 'pricing'
-          });
-        });
-      });
-      
-      <% if Rails.env.development? %>
-      // Track development bypass usage
-      const bypassBtn = document.getElementById('applyBypass');
-      if (bypassBtn) {
-        bypassBtn.addEventListener('click', function() {
-          posthog.capture('dev_bypass_attempted', {
-            page_location: 'pricing',
-            environment: 'development'
-          });
-        });
+    // Safe PostHog capture function
+    function safePosthogCapture(event, properties = {}) {
+      if (window.posthog && typeof window.posthog.capture === 'function') {
+        try {
+          window.posthog.capture(event, properties);
+          console.log('📊 PostHog event tracked:', event);
+        } catch (error) {
+          console.warn('PostHog capture failed:', error);
+        }
+      } else {
+        console.log('📊 PostHog not ready, event queued:', event);
+        // Retry after a short delay
+        setTimeout(() => safePosthogCapture(event, properties), 500);
       }
-      <% end %>
     }
+
+    // PostHog Analytics - Track pricing page interaction
+    // Track pricing page view
+    safePosthogCapture('pricing_page_viewed', {
+      <% if user_signed_in? %>
+      user_authenticated: true,
+      user_id: "<%= current_user.id %>",
+      has_existing_subscription: <%= current_user.stripe_subscribed? %>,
+      <% else %>
+      user_authenticated: false,
+      <% end %>
+      page_location: 'pricing',
+      stripe_configured: <%= !@stripe_publishable_key&.include?('placeholder') %>
+    });
+    
+    // Track plan button clicks
+    document.querySelectorAll('form[action*="create_checkout_session"]').forEach(form => {
+      form.addEventListener('submit', function(e) {
+        const planInput = this.querySelector('input[name="plan"]');
+        const planType = planInput ? planInput.value : 'unknown';
+        
+        safePosthogCapture('subscription_plan_selected', {
+          plan_type: planType,
+          <% if user_signed_in? %>
+          user_id: "<%= current_user.id %>",
+          user_email: "<%= current_user.email %>",
+          <% end %>
+          page_location: 'pricing',
+          conversion_step: 'checkout_initiated'
+        });
+      });
+    });
+    
+    // Track sign-in link clicks for unauthenticated users
+    document.querySelectorAll('a[href*="sign_in"]').forEach(link => {
+      link.addEventListener('click', function() {
+        safePosthogCapture('pricing_signin_clicked', {
+          page_location: 'pricing',
+          conversion_step: 'authentication_required'
+        });
+      });
+    });
+    
+    // Track FAQ interactions
+    document.querySelectorAll('.accordion-button').forEach(button => {
+      button.addEventListener('click', function() {
+        const faqTitle = this.textContent.trim();
+        safePosthogCapture('pricing_faq_opened', {
+          faq_question: faqTitle,
+          page_location: 'pricing'
+        });
+      });
+    });
+    
+    <% if Rails.env.development? %>
+    // Track development bypass usage
+    const bypassBtn = document.getElementById('applyBypass');
+    if (bypassBtn) {
+      bypassBtn.addEventListener('click', function() {
+        safePosthogCapture('dev_bypass_attempted', {
+          page_location: 'pricing',
+          environment: 'development'
+        });
+      });
+    }
+    <% end %>
   </script> 
