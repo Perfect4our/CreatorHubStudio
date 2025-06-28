@@ -229,9 +229,8 @@ export default class extends Controller {
         }
       }
       
-      if (window.posthog) {
-        window.posthog.capture('navigation_click', event.properties)
-      }
+      // Safe PostHog capture
+      this.safePosthogCapture('navigation_click', event.properties)
       
       // Also send to our analytics endpoint
       fetch('/analytics/track', {
@@ -246,6 +245,20 @@ export default class extends Controller {
       })
     } catch (error) {
       console.log('📊 Navigation tracking error (non-critical):', error.message)
+    }
+  }
+
+  // Safe PostHog capture function
+  safePosthogCapture(event, properties = {}) {
+    if (window.posthog && typeof window.posthog.capture === 'function') {
+      try {
+        window.posthog.capture(event, properties)
+        console.log('📊 PostHog navigation event tracked:', event)
+      } catch (error) {
+        console.warn('PostHog capture failed:', error)
+      }
+    } else {
+      console.log('📊 PostHog not ready for navigation tracking')
     }
   }
 

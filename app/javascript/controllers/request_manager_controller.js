@@ -92,16 +92,10 @@ export default class extends Controller {
     })
     
     // Force clear any analytics tracking states
-    if (window.posthog) {
-      try {
-        window.posthog.capture('page_navigation_start', {
-          from_url: window.location.href,
-          to_url: event.detail?.url || 'unknown'
-        })
-      } catch (e) {
-        console.log('PostHog tracking error during navigation:', e)
-      }
-    }
+    this.safePosthogCapture('page_navigation_start', {
+      from_url: window.location.href,
+      to_url: event.detail?.url || 'unknown'
+    })
   }
 
   handleTurboLoad(event) {
@@ -149,17 +143,11 @@ export default class extends Controller {
     }, 100)
     
     // Track page load in analytics
-    if (window.posthog) {
-      try {
-        window.posthog.capture('page_loaded', {
-          url: window.location.href,
-          path: window.location.pathname,
-          request_manager_active: true
-        })
-      } catch (e) {
-        console.log('PostHog tracking error:', e)
-      }
-    }
+    this.safePosthogCapture('page_loaded', {
+      url: window.location.href,
+      path: window.location.pathname,
+      request_manager_active: true
+    })
   }
 
   handleTurboSubmitStart(event) {
@@ -573,5 +561,21 @@ export default class extends Controller {
     
     console.log('🚨 Emergency reset complete!')
     return this.debugState()
+  }
+
+  // === POSTHOG INTEGRATION ===
+  
+  // Safe PostHog capture function
+  safePosthogCapture(event, properties = {}) {
+    if (window.posthog && typeof window.posthog.capture === 'function') {
+      try {
+        window.posthog.capture(event, properties)
+        console.log('📊 PostHog request manager event tracked:', event)
+      } catch (error) {
+        console.warn('PostHog capture failed:', error)
+      }
+    } else {
+      console.log('📊 PostHog not ready for request manager tracking')
+    }
   }
 } 
