@@ -229,8 +229,8 @@ export default class extends Controller {
         }
       }
       
-      // Safe PostHog capture
-      this.safePosthogCapture('navigation_click', event.properties)
+      // Track navigation event
+      this.trackNavigationEvent('navigation_click', event.properties)
       
       // Also send to our analytics endpoint
       fetch('/analytics/track', {
@@ -248,17 +248,32 @@ export default class extends Controller {
     }
   }
 
-  // Safe PostHog capture function
-  safePosthogCapture(event, properties = {}) {
-    if (window.posthog && typeof window.posthog.capture === 'function') {
-      try {
-        window.posthog.capture(event, properties)
-        console.log('📊 PostHog navigation event tracked:', event)
-      } catch (error) {
-        console.warn('PostHog capture failed:', error)
+  // Navigation analytics tracking method - renamed to avoid recursion
+  trackNavigationEvent(event, properties = {}) {
+    try {
+      // Use the global safe capture function if available
+      if (window.safePosthogCapture && typeof window.safePosthogCapture === 'function') {
+        window.safePosthogCapture(event, properties);
+      } else {
+        // Fallback to local analytics only
+        console.warn('Global safe PostHog capture not available, using fallback');
+        fetch('/analytics/track', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.content
+          },
+          body: JSON.stringify({
+            event: event,
+            properties: properties || {}
+          })
+        }).catch(error => {
+          console.warn('Navigation analytics tracking failed:', error);
+        });
       }
-    } else {
-      console.log('📊 PostHog not ready for navigation tracking')
+    } catch (error) {
+      console.error('Error in trackNavigationEvent:', error);
+      // Silent fail - don't break navigation
     }
   }
 

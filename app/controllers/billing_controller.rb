@@ -35,23 +35,42 @@ class BillingController < ApplicationController
     
     # Validate plan
     unless valid_plan?(plan)
+      Rails.logger.error "Invalid plan selected: #{plan}"
       redirect_to pricing_path, alert: 'Invalid plan selected.'
       return
     end
     
     # Check if Stripe is properly configured
     price_id = price_id_for_plan(plan)
+    Rails.logger.info "Using price_id for #{plan}: #{price_id}"
+    
     if price_id.nil? || price_id.include?('placeholder') || price_id.include?('your_')
+      Rails.logger.error "Stripe price_id not configured for plan #{plan}: #{price_id}"
       redirect_to pricing_path, alert: 'Stripe is not configured yet. Please contact support.'
+      return
+    end
+    
+    # Verify Stripe API key is configured and not a placeholder
+    if Stripe.api_key.blank? || 
+       Stripe.api_key.include?('placeholder') || 
+       Stripe.api_key.include?('your_actual') || 
+       Stripe.api_key.end_with?('_here') ||
+       Stripe.api_key.match?(/sk_test_[a-zA-Z0-9_]*here$/) ||
+       Stripe.api_key == 'sk_test_placeholder_key'
+      Rails.logger.error "Stripe API key not configured or is placeholder: #{Stripe.api_key&.gsub(/.{10,}/, '***')}"
+      redirect_to pricing_path, alert: 'Payment system not configured. Please contact support to set up billing.'
       return
     end
     
     # Create or retrieve Stripe customer
     customer_id = current_user.create_stripe_customer
     unless customer_id
+      Rails.logger.error "Failed to create Stripe customer for user #{current_user.id}"
       redirect_to pricing_path, alert: 'Unable to create customer. Please try again.'
       return
     end
+    
+    Rails.logger.info "Creating checkout session for user #{current_user.id}, plan: #{plan}, price_id: #{price_id}, customer: #{customer_id}"
     
     begin
       session = Stripe::Checkout::Session.create({
@@ -70,14 +89,24 @@ class BillingController < ApplicationController
         }
       })
       
+      Rails.logger.info "Stripe checkout session created successfully: #{session.id}"
       redirect_to session.url, allow_other_host: true
+      
     rescue Stripe::StripeError => e
-      Rails.logger.error "Stripe checkout error: #{e.message}"
+      Rails.logger.error "Stripe checkout error for user #{current_user.id}: #{e.message}"
+      Rails.logger.error "Stripe error details: #{e.inspect}"
+      
       if e.message.include?('No such price')
         redirect_to pricing_path, alert: 'Invalid pricing configuration. Please contact support.'
+      elsif e.message.include?('Invalid API key')
+        redirect_to pricing_path, alert: 'Payment system configuration error. Please contact support.'
       else
         redirect_to pricing_path, alert: 'Unable to create checkout session. Please try again.'
       end
+    rescue => e
+      Rails.logger.error "Unexpected error creating checkout session: #{e.message}"
+      Rails.logger.error "Error backtrace: #{e.backtrace.first(5).join('\n')}"
+      redirect_to pricing_path, alert: 'An unexpected error occurred. Please try again.'
     end
   end
   

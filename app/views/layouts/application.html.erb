@@ -38,130 +38,184 @@
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
-    <!-- PostHog Analytics - Full Production Support -->
+    <!-- PostHog Analytics - Simplified and Robust -->
     <script>
       // PostHog SDK Loader - Production Ready
       !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]);t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.async=!0,p.src=s.api_host+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="capture identify alias people.set people.set_once set_config register register_once unregister opt_out_capturing has_opted_out_capturing opt_in_capturing reset isFeatureEnabled onFeatureFlags getFeatureFlag getFeatureFlagPayload reloadFeatureFlags group updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures getActiveMatchingSurveys getSurveys".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
+      
+      // Global PostHog initialization flag
+      window.posthogInitialized = false;
+      
+      // Initialize PostHog immediately
+      (function() {
+        const posthogKey = '<%= Rails.application.credentials.dig(:posthog, :public_key) || ENV["POSTHOG_PUBLIC_KEY"] %>';
+        
+        if (posthogKey && posthogKey !== '' && !posthogKey.includes('not_set')) {
+          try {
+            posthog.init(posthogKey, {
+              api_host: 'https://app.posthog.com',
+              loaded: function(posthog) {
+                console.log('✅ PostHog loaded successfully');
+                window.posthogInitialized = true;
+                window.posthog.__loaded = true;
+                
+                <% if user_signed_in? %>
+                  // Identify logged-in users
+                  posthog.identify("<%= current_user.id %>", {
+                    email: "<%= current_user.email %>",
+                    role: "<%= admin_user? ? 'admin' : 'user' %>",
+                    has_subscription: <%= current_user.stripe_subscribed? %>,
+                    signup_date: "<%= current_user.created_at.strftime('%Y-%m-%d') %>"
+                  });
+                <% end %>
+                
+                // Track initial page view
+                posthog.capture('$pageview', {
+                  page_title: document.title,
+                  page_path: window.location.pathname,
+                  <% if user_signed_in? %>
+                  user_authenticated: true,
+                  user_id: "<%= current_user.id %>",
+                  <% else %>
+                  user_authenticated: false,
+                  <% end %>
+                  timestamp: new Date().toISOString()
+                });
+              },
+              session_recording: {
+                enabled: true,
+                sample_rate: 1.0,
+                minimum_duration: 5000
+              }
+            });
+          } catch (error) {
+            console.warn('PostHog initialization failed:', error);
+            window.posthogInitialized = false;
+          }
+        } else {
+          console.log('PostHog key not configured, skipping initialization');
+          window.posthogInitialized = false;
+        }
+      })();
     </script>
 
+    <!-- Global PostHog Safe Capture Function -->
     <script>
-      // PostHog Production Configuration
-      document.addEventListener('turbo:load', function() {
-        // Skip PostHog tracking on subscriptions pages to avoid interference
-        if (window.location.pathname.includes('/subscriptions')) {
+      // Global safe PostHog capture function - available everywhere
+      // This function prevents recursion and safely handles PostHog timing issues
+      window.safePosthogCapture = function(event, properties = {}, maxRetries = 20, retryInterval = 200) {
+        // Prevent recursion by checking if we're already in a capture call
+        if (window._posthogCapturing) {
+          console.warn('📊 PostHog capture recursion prevented for event:', event);
           return;
         }
-
-        // Initialize PostHog with production settings
-        if (window.posthog && !window.posthog.__loaded) {
-          posthog.init('<%= Rails.application.credentials.dig(:posthog, :public_key) || ENV["POSTHOG_PUBLIC_KEY"] %>', {
-            api_host: 'https://app.posthog.com',
-            
-            // Production settings
-            loaded: function(posthog) {
-              console.log('✅ PostHog loaded in production mode');
-              window.posthog.__loaded = true;
-              
-              <% if user_signed_in? %>
-                // Identify logged-in users for better analytics tracking
-                posthog.identify("<%= current_user.id %>", {
-                  email: "<%= current_user.email %>",
-                  role: "<%= admin_user? ? 'admin' : 'user' %>",
-                  has_subscription: <%= current_user.stripe_subscribed? %>,
-                  signup_date: "<%= current_user.created_at.strftime('%Y-%m-%d') %>",
-                  subscription_count: <%= current_user.subscriptions.count %>
-                });
-                
-                // Set user properties for segmentation
-                posthog.people.set({
-                  email: "<%= current_user.email %>",
-                  role: "<%= admin_user? ? 'admin' : 'user' %>",
-                  signup_date: "<%= current_user.created_at.strftime('%Y-%m-%d') %>",
-                  last_seen: new Date().toISOString()
-                });
-              <% end %>
-              
-              // Track page view with context
-              posthog.capture('$pageview', {
-                page_title: document.title,
-                page_url: window.location.href,
-                page_path: window.location.pathname,
-                <% if user_signed_in? %>
-                user_authenticated: true,
-                user_role: "<%= admin_user? ? 'admin' : 'user' %>",
-                user_id: "<%= current_user.id %>",
-                <% else %>
-                user_authenticated: false,
-                <% end %>
-                timestamp: new Date().toISOString()
-              });
-            },
-            
-            // Session recording settings
-            session_recording: {
-              enabled: true,
-              sample_rate: 1.0, // Record 100% of sessions for analytics
-              minimum_duration: 5000, // Only record sessions longer than 5 seconds
-              enable_recording_console_log: false, // Don't record console logs for privacy
-              record_cross_origin_iframes: false // Don't record iframes for security
-            },
-            
-            // Feature flags
-            bootstrap: {
-              featureFlags: {}
-            },
-            
-            // Privacy settings
-            respect_dnt: false,
-            opt_out_capturing_by_default: false,
-            
-            // Performance settings
-            batch_size: 30,
-            request_batching: true
-          });
+        
+        // Validate inputs
+        if (!event || typeof event !== 'string') {
+          console.warn('📊 Invalid event name for PostHog capture:', event);
+          return;
         }
         
-        // Also send to local analytics for backup tracking
-        if (window.posthog && typeof window.posthog.capture === 'function') {
-          const originalCapture = window.posthog.capture;
-          window.posthog.capture = function(event, properties) {
-            // Call original PostHog capture
-            originalCapture.call(this, event, properties);
-            
-            // Also send to local analytics endpoint
-            fetch('/analytics/track', {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.content
-              },
-              body: JSON.stringify({
-                event: event,
-                properties: properties || {}
-              })
-            }).catch(error => {
-              console.log('Local analytics tracking error (non-blocking):', error);
-            });
-          };
+        try {
+          // Set recursion guard
+          window._posthogCapturing = true;
+          
+          function attemptCapture(attempt = 0) {
+            try {
+              // Check if PostHog is ready
+              if (window.posthog && typeof window.posthog.capture === 'function' && window.posthogInitialized) {
+                try {
+                  // Call PostHog directly - this is the only place we call window.posthog.capture
+                  window.posthog.capture(event, properties);
+                  console.log('📊 PostHog event tracked:', event);
+                  
+                  // Also send to local analytics for backup
+                  fetch('/analytics/track', {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.content
+                    },
+                    body: JSON.stringify({
+                      event: event,
+                      properties: properties || {}
+                    })
+                  }).catch(error => {
+                    console.log('Local analytics tracking error (non-blocking):', error);
+                  });
+                  
+                  return;
+                } catch (error) {
+                  console.warn('PostHog capture error:', error);
+                }
+              }
+              
+              // Retry if we haven't exceeded max attempts
+              if (attempt < maxRetries) {
+                setTimeout(() => attemptCapture(attempt + 1), retryInterval);
+                return;
+              }
+              
+              // Max attempts reached - fallback to local only
+              console.warn(`PostHog failed to load after ${maxRetries} attempts, using fallback for event:`, event);
+              fetch('/analytics/track', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.content
+                },
+                body: JSON.stringify({
+                  event: event,
+                  properties: properties || {}
+                })
+              }).catch(error => {
+                console.warn('Local analytics fallback failed:', error);
+              });
+            } catch (error) {
+              console.error('Error in attemptCapture:', error);
+            }
+          }
+          
+          attemptCapture();
+        } catch (error) {
+          console.error('Error in safePosthogCapture:', error);
+        } finally {
+          // Clear recursion guard after a short delay
+          setTimeout(() => {
+            window._posthogCapturing = false;
+          }, 100);
         }
+      };
+      
+      // Track page views on navigation
+      document.addEventListener('turbo:load', function() {
+        window.safePosthogCapture('$pageview', {
+          page_title: document.title,
+          page_path: window.location.pathname,
+          <% if user_signed_in? %>
+          user_authenticated: true,
+          user_id: "<%= current_user.id %>",
+          <% else %>
+          user_authenticated: false,
+          <% end %>
+          timestamp: new Date().toISOString()
+        });
       });
     </script>
-
+    
     <!-- Production Test Event -->
     <% if Rails.env.production? %>
       <script>
         document.addEventListener("turbo:load", function () {
-          // Wait for PostHog to be fully loaded
+          // Wait for PostHog to be fully loaded, then send test event
           setTimeout(function() {
-            if (window.posthog && typeof window.posthog.capture === 'function') {
-              posthog.capture('prod_test_event', { 
-                user: '<%= current_user&.email || "guest" %>',
-                page: window.location.pathname,
-                timestamp: new Date().toISOString(),
-                test_type: 'production_verification'
-              });
-              console.log('🧪 Production test event sent to PostHog');
-            }
+            window.safePosthogCapture('prod_test_event', { 
+              user: '<%= current_user&.email || "guest" %>',
+              page: window.location.pathname,
+              timestamp: new Date().toISOString(),
+              test_type: 'production_verification'
+            });
+            console.log('🧪 Production test event sent via safe capture');
           }, 1000);
         });
       </script>

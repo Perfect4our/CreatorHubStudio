@@ -92,7 +92,7 @@ export default class extends Controller {
     })
     
     // Force clear any analytics tracking states
-    this.safePosthogCapture('page_navigation_start', {
+          this.trackRequestEvent('page_navigation_start', {
       from_url: window.location.href,
       to_url: event.detail?.url || 'unknown'
     })
@@ -143,7 +143,7 @@ export default class extends Controller {
     }, 100)
     
     // Track page load in analytics
-    this.safePosthogCapture('page_loaded', {
+          this.trackRequestEvent('page_loaded', {
       url: window.location.href,
       path: window.location.pathname,
       request_manager_active: true
@@ -565,17 +565,32 @@ export default class extends Controller {
 
   // === POSTHOG INTEGRATION ===
   
-  // Safe PostHog capture function
-  safePosthogCapture(event, properties = {}) {
-    if (window.posthog && typeof window.posthog.capture === 'function') {
-      try {
-        window.posthog.capture(event, properties)
-        console.log('📊 PostHog request manager event tracked:', event)
-      } catch (error) {
-        console.warn('PostHog capture failed:', error)
+  // Request manager analytics tracking method - renamed to avoid recursion
+  trackRequestEvent(event, properties = {}) {
+    try {
+      // Use the global safe capture function if available
+      if (window.safePosthogCapture && typeof window.safePosthogCapture === 'function') {
+        window.safePosthogCapture(event, properties);
+      } else {
+        // Fallback to local analytics only
+        console.warn('Global safe PostHog capture not available, using fallback');
+        fetch('/analytics/track', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.content
+          },
+          body: JSON.stringify({
+            event: event,
+            properties: properties || {}
+          })
+        }).catch(error => {
+          console.warn('Request manager analytics tracking failed:', error);
+        });
       }
-    } else {
-      console.log('📊 PostHog not ready for request manager tracking')
+    } catch (error) {
+      console.error('Error in trackRequestEvent:', error);
+      // Silent fail - don't break request management
     }
   }
 } 

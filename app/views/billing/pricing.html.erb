@@ -632,25 +632,38 @@
       });
     }
     
-    // Safe PostHog capture function
-    function safePosthogCapture(event, properties = {}) {
-      if (window.posthog && typeof window.posthog.capture === 'function') {
-        try {
-          window.posthog.capture(event, properties);
-          console.log('📊 PostHog event tracked:', event);
-        } catch (error) {
-          console.warn('PostHog capture failed:', error);
+    // Local PostHog capture wrapper - renamed to avoid recursion
+    function trackPricingEvent(event, properties = {}) {
+      try {
+        // Use the global safe capture function if available
+        if (window.safePosthogCapture && typeof window.safePosthogCapture === 'function') {
+          window.safePosthogCapture(event, properties);
+        } else {
+          console.warn('Global safe PostHog capture not available, using fallback');
+          // Fallback to local analytics endpoint
+          fetch('/analytics/track', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.content
+            },
+            body: JSON.stringify({
+              event: event,
+              properties: properties || {}
+            })
+          }).catch(error => {
+            console.warn('Pricing page analytics tracking failed:', error);
+          });
         }
-      } else {
-        console.log('📊 PostHog not ready, event queued:', event);
-        // Retry after a short delay
-        setTimeout(() => safePosthogCapture(event, properties), 500);
+      } catch (error) {
+        console.error('Error in trackPricingEvent:', error);
+        // Silent fail - don't break the UI
       }
     }
 
     // PostHog Analytics - Track pricing page interaction
     // Track pricing page view
-    safePosthogCapture('pricing_page_viewed', {
+    trackPricingEvent('pricing_page_viewed', {
       <% if user_signed_in? %>
       user_authenticated: true,
       user_id: "<%= current_user.id %>",
@@ -662,28 +675,58 @@
       stripe_configured: <%= !@stripe_publishable_key&.include?('placeholder') %>
     });
     
-    // Track plan button clicks
+    // Track plan button clicks with error handling
     document.querySelectorAll('form[action*="create_checkout_session"]').forEach(form => {
       form.addEventListener('submit', function(e) {
         const planInput = this.querySelector('input[name="plan"]');
         const planType = planInput ? planInput.value : 'unknown';
+        const submitButton = this.querySelector('input[type="submit"]');
         
-        safePosthogCapture('subscription_plan_selected', {
+        // Check if Stripe is configured
+        const stripeConfigured = <%= !ENV["STRIPE_SECRET_KEY"].blank? && !ENV["STRIPE_PUBLISHABLE_KEY"].blank? %>;
+        
+        if (!stripeConfigured) {
+          e.preventDefault();
+          alert('Billing system is not configured yet. Please contact support.');
+          return false;
+        }
+        
+        // Show loading state
+        if (submitButton) {
+          submitButton.disabled = true;
+          submitButton.value = 'Processing...';
+          
+          // Reset button after timeout in case of error
+          setTimeout(() => {
+            if (submitButton.disabled) {
+              submitButton.disabled = false;
+              submitButton.value = submitButton.dataset.originalValue || 'Start Plan';
+            }
+          }, 10000);
+        }
+        
+        trackPricingEvent('subscription_plan_selected', {
           plan_type: planType,
           <% if user_signed_in? %>
           user_id: "<%= current_user.id %>",
           user_email: "<%= current_user.email %>",
           <% end %>
           page_location: 'pricing',
-          conversion_step: 'checkout_initiated'
+          conversion_step: 'checkout_initiated',
+          stripe_configured: stripeConfigured
         });
       });
+    });
+    
+    // Store original button values for reset
+    document.querySelectorAll('input[type="submit"]').forEach(button => {
+      button.dataset.originalValue = button.value;
     });
     
     // Track sign-in link clicks for unauthenticated users
     document.querySelectorAll('a[href*="sign_in"]').forEach(link => {
       link.addEventListener('click', function() {
-        safePosthogCapture('pricing_signin_clicked', {
+        trackPricingEvent('pricing_signin_clicked', {
           page_location: 'pricing',
           conversion_step: 'authentication_required'
         });
@@ -694,7 +737,7 @@
     document.querySelectorAll('.accordion-button').forEach(button => {
       button.addEventListener('click', function() {
         const faqTitle = this.textContent.trim();
-        safePosthogCapture('pricing_faq_opened', {
+        trackPricingEvent('pricing_faq_opened', {
           faq_question: faqTitle,
           page_location: 'pricing'
         });
@@ -706,7 +749,7 @@
     const bypassBtn = document.getElementById('applyBypass');
     if (bypassBtn) {
       bypassBtn.addEventListener('click', function() {
-        safePosthogCapture('dev_bypass_attempted', {
+        trackPricingEvent('dev_bypass_attempted', {
           page_location: 'pricing',
           environment: 'development'
         });
