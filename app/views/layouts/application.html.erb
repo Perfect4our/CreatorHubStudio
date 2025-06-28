@@ -178,10 +178,7 @@
     <% end %>
     <%= javascript_importmap_tags %>
     
-    <!-- Alternative PostHog Initialization -->
-    <% if Rails.env.production? %>
-      <%= javascript_include_tag "posthog_init", "data-turbo-track": "reload" %>
-    <% end %>
+    <!-- PostHog initialization is handled inline above -->
     
     <script>
       // Configure Turbo for optimized performance
