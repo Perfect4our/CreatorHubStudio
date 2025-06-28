@@ -76,102 +76,45 @@ export default class extends Controller {
     return null
   }
 
-  // Enhanced PostHog readiness checker
+  // Simple PostHog readiness checker
   isPosthogReady() {
-    return window.posthog && 
-           typeof window.posthog === 'object' &&
-           typeof window.posthog.capture === 'function' &&
-           window.posthog._loaded === true
+    return window.posthog && typeof window.posthog.capture === 'function'
   }
 
-  // Wait for PostHog to be fully initialized
-  waitForPosthog(maxWaitTime = 10000) {
-    return new Promise((resolve, reject) => {
-      if (this.isPosthogReady()) {
-        resolve(true)
-        return
-      }
-
-      const startTime = Date.now()
-      const checkInterval = 100 // Check every 100ms
-      
-      const checkPosthog = () => {
-        if (this.isPosthogReady()) {
-          console.log('📊 PostHog is ready!')
-          resolve(true)
-        } else if (Date.now() - startTime > maxWaitTime) {
-          console.warn('📊 PostHog timeout after', maxWaitTime, 'ms')
-          reject(new Error('PostHog timeout'))
-        } else {
-          setTimeout(checkPosthog, checkInterval)
-        }
-      }
-      
-      checkPosthog()
-    })
-  }
-
-  // Enhanced safe PostHog capture with comprehensive error handling
-  async safePosthogCapture(event, props = {}, options = {}) {
-    const {
-      maxRetries = 3,
-      retryDelay = 500,
-      timeout = 5000,
-      fallbackToLocal = true
-    } = options
-
+  // Retry-safe PostHog capture with 200ms intervals, up to 20 attempts
+  safePosthogCapture(event, properties = {}, attempt = 0) {
+    const maxAttempts = 20
+    const retryInterval = 200
+    
     // Validate inputs
     if (!event || typeof event !== 'string') {
       console.warn('📊 Invalid event name for PostHog capture:', event)
-      return false
+      return
     }
 
-    let attempt = 0
-    
-    while (attempt <= maxRetries) {
+    // Check if PostHog is ready
+    if (this.isPosthogReady()) {
       try {
-        // Check if PostHog is immediately ready
-        if (this.isPosthogReady()) {
-          window.posthog.capture(event, props)
-          console.log('📊 PostHog event tracked successfully:', event)
-          return true
-        }
-
-        // If not ready, wait for PostHog to initialize
-        console.log(`📊 PostHog not ready, waiting... (attempt ${attempt + 1}/${maxRetries + 1})`)
-        
-        try {
-          await this.waitForPosthog(timeout)
-          // PostHog is now ready, try capture
-          window.posthog.capture(event, props)
-          console.log('📊 PostHog event tracked after wait:', event)
-          return true
-        } catch (waitError) {
-          console.warn('📊 PostHog wait failed:', waitError.message)
-        }
-
-      } catch (captureError) {
-        console.warn('📊 PostHog capture error:', captureError.message)
-      }
-
-      attempt++
-      
-      // If we have more attempts, wait before retrying
-      if (attempt <= maxRetries) {
-        console.log(`📊 Retrying PostHog capture in ${retryDelay}ms...`)
-        await new Promise(resolve => setTimeout(resolve, retryDelay))
+        window.posthog.capture(event, properties)
+        console.log('📊 PostHog event tracked:', event)
+        return
+      } catch (error) {
+        console.warn('📊 PostHog capture error:', error.message)
+        // Fall through to local analytics fallback
       }
     }
 
-    // All attempts failed
-    console.warn('📊 PostHog capture failed after all retries for event:', event)
-    
-    // Fallback to local analytics if enabled
-    if (fallbackToLocal) {
-      this.sendToLocalAnalytics(event, props)
+    // If PostHog not ready and we haven't exceeded max attempts, retry
+    if (attempt < maxAttempts) {
+      setTimeout(() => {
+        this.safePosthogCapture(event, properties, attempt + 1)
+      }, retryInterval)
+      return
     }
-    
-    return false
+
+    // Max attempts reached, give up with warning and use fallback
+    console.warn(`📊 PostHog failed to load after ${maxAttempts} attempts (${maxAttempts * retryInterval}ms), using fallback for event:`, event)
+    this.sendToLocalAnalytics(event, properties)
   }
 
   // Fallback method to send analytics to local endpoint
@@ -202,7 +145,7 @@ export default class extends Controller {
   }
 
   // Enhanced track page views with request management
-  async trackPageView() {
+  trackPageView() {
     const properties = {
       path: window.location.pathname,
       page_title: document.title,
@@ -221,16 +164,9 @@ export default class extends Controller {
       properties.utm_campaign = urlParams.get('utm_campaign')
     }
 
-    try {
-      const success = await this.safePosthogCapture('page_viewed', properties)
-      if (success) {
-        console.log('📊 Page view tracked successfully:', properties)
-      } else {
-        console.log('📊 Page view tracking completed with fallback:', properties)
-      }
-    } catch (error) {
-      console.warn('📊 Page view tracking failed:', error, properties)
-    }
+    // Use retry-safe PostHog capture
+    this.safePosthogCapture('page_viewed', properties)
+    console.log('📊 Page view tracking initiated:', properties)
   }
 
   // Enhanced generic event tracking with request context
@@ -287,16 +223,8 @@ export default class extends Controller {
         }
       }
 
-      // Use safePosthogCapture to prevent errors - now async
-      this.safePosthogCapture(eventName, properties).then(success => {
-        if (success) {
-          console.log(`📊 Event tracked successfully: ${eventName}`)
-        } else {
-          console.log(`📊 Event tracking completed with fallback: ${eventName}`)
-        }
-      }).catch(error => {
-        console.warn(`📊 Event tracking failed: ${eventName}`, error)
-      })
+      // Use retry-safe PostHog capture
+      this.safePosthogCapture(eventName, properties)
 
     } catch (error) {
       console.error('Analytics tracking error:', error)
@@ -639,19 +567,9 @@ export default class extends Controller {
     })
   }
 
-  // Initialize page tracking when PostHog is ready
-  async initializePageTracking() {
-    try {
-      // Wait for PostHog to be ready before tracking page view
-      console.log('📊 Waiting for PostHog to initialize for page tracking...')
-      await this.waitForPosthog(15000) // Wait up to 15 seconds
-      
-      // Now track the page view
-      await this.trackPageView()
-    } catch (error) {
-      console.warn('📊 PostHog initialization timeout, using fallback analytics:', error.message)
-      // Still track page view with fallback
-      await this.trackPageView()
-    }
+  // Initialize page tracking - simplified without complex async waiting
+  initializePageTracking() {
+    // Track page view immediately - safePosthogCapture will handle retries
+    this.trackPageView()
   }
 } 
