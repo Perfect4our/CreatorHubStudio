@@ -1,22 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Safe PostHog capture function to handle initialization timing
-function safePosthogCapture(event, props = {}, maxRetries = 10) {
-  if (window.posthog && typeof window.posthog.capture === "function") {
-    try {
-      window.posthog.capture(event, props);
-      console.log('📊 PostHog event tracked:', event);
-    } catch (error) {
-      console.warn('PostHog capture failed:', error);
-    }
-  } else if (maxRetries > 0) {
-    console.log('📊 PostHog not ready, retrying...', maxRetries);
-    setTimeout(() => safePosthogCapture(event, props, maxRetries - 1), 500);
-  } else {
-    console.warn('📊 PostHog failed to load after multiple retries, event lost:', event);
-  }
-}
-
 // Enhanced Analytics controller with RequestManager integration
 export default class extends Controller {
   static targets = ["trackable"]
@@ -42,7 +25,8 @@ export default class extends Controller {
     this.requestManager = this.getRequestManager()
     
     // Track page view automatically when controller connects
-    this.trackPageView()
+    // Disabled to prevent PostHog timing errors - handled by layout PostHog init
+    // this.trackPageView()
     
     // Set up automatic tracking for elements with data-analytics-track attribute
     this.setupAutomaticTracking()
@@ -93,6 +77,23 @@ export default class extends Controller {
     return null
   }
 
+  // Safe PostHog capture function to handle initialization timing
+  safePosthogCapture(event, props = {}, maxRetries = 10) {
+    if (window.posthog && typeof window.posthog.capture === "function") {
+      try {
+        window.posthog.capture(event, props);
+        console.log('📊 PostHog event tracked:', event);
+      } catch (error) {
+        console.warn('PostHog capture failed:', error);
+      }
+    } else if (maxRetries > 0) {
+      console.log('📊 PostHog not ready, retrying...', maxRetries);
+      setTimeout(() => this.safePosthogCapture(event, props, maxRetries - 1), 500);
+    } else {
+      console.warn('📊 PostHog failed to load after multiple retries, event lost:', event);
+    }
+  }
+
   // Enhanced track page views with request management
   trackPageView() {
     const properties = {
@@ -113,7 +114,7 @@ export default class extends Controller {
       properties.utm_campaign = urlParams.get('utm_campaign')
     }
 
-    safePosthogCapture('page_viewed', properties)
+    this.safePosthogCapture('page_viewed', properties)
     console.log('📊 Page view tracked:', properties)
   }
 
@@ -173,7 +174,7 @@ export default class extends Controller {
 
       // Use safePosthogCapture to prevent errors
       setTimeout(() => {
-        safePosthogCapture(eventName, properties)
+        this.safePosthogCapture(eventName, properties)
         console.log(`📊 Event tracked: ${eventName}`, properties)
       }, 0)
 
