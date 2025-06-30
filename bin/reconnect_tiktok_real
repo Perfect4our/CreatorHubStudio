@@ -1,0 +1,98 @@
+#!/usr/bin/env ruby
+
+require_relative '../config/environment'
+
+puts "🔄 TikTok Real Data Connection Helper"
+puts "=" * 50
+
+user_id = ARGV[0] || 3
+user = User.find(user_id)
+
+# Find existing TikTok subscriptions
+tiktok_subs = user.subscriptions.where(platform: 'tiktok')
+
+puts "📊 Current TikTok Subscriptions:"
+tiktok_subs.each do |sub|
+  is_mock = sub.auth_token.include?('mock')
+  puts "  ID: #{sub.id} | #{sub.account_name} | #{is_mock ? 'MOCK DATA' : 'REAL TOKEN'}"
+end
+
+if tiktok_subs.any? { |s| s.auth_token.include?('mock') }
+  puts "\n⚠️  Found mock TikTok subscription(s). This means:"
+  puts "   - The OAuth callback failed to get real TikTok API data"
+  puts "   - Your dashboard is showing simulated data instead of real data"
+  puts "   - You need to reconnect your TikTok account"
+  
+  puts "\n🔧 To fix this:"
+  puts "1. Go to: http://localhost:3000/subscriptions"
+  puts "2. Disconnect your current TikTok account"
+  puts "3. Click 'Connect TikTok' again"
+  puts "4. Complete the OAuth flow"
+  
+  print "\n❓ Do you want me to remove the mock subscription now? (y/N): "
+  response = STDIN.gets.chomp.downcase
+  
+  if response == 'y' || response == 'yes'
+    mock_subs = tiktok_subs.select { |s| s.auth_token.include?('mock') }
+    mock_subs.each do |sub|
+      puts "🗑️  Removing mock subscription: #{sub.account_name} (ID: #{sub.id})"
+      sub.destroy!
+    end
+    puts "✅ Mock subscriptions removed. Please reconnect your TikTok account."
+  else
+    puts "ℹ️  Mock subscription kept. You can manually disconnect it from the UI."
+  end
+else
+  puts "\n✅ No mock subscriptions found!"
+  
+  if tiktok_subs.empty?
+    puts "   No TikTok accounts connected. Please connect your TikTok account:"
+    puts "   http://localhost:3000/subscriptions"
+  else
+    # Test real API calls
+    puts "\n🧪 Testing Real TikTok API Calls:"
+    tiktok_subs.each do |sub|
+      puts "\n📱 Testing account: #{sub.account_name}"
+      service = TiktokService.new(sub)
+      
+      begin
+        # Test user info API
+        user_info = service.get_user_info(sub.auth_token)
+        puts "   ✅ User Info API: #{user_info[:display_name]} (#{user_info[:follower_count]} followers)"
+        
+        # Test videos API
+        videos = service.fetch_videos_from_api
+        puts "   ✅ Videos API: #{videos.length} videos found"
+        
+        # Update with real data
+        puts "   🔄 Updating subscription with real data..."
+        sub.update!(
+          account_name: user_info[:display_name],
+          account_username: "@#{user_info[:display_name].downcase.gsub(/[^a-z0-9]/, '')}"
+        )
+        
+        # Sync real data
+        service.sync!
+        puts "   ✅ Real data synced successfully!"
+        
+      rescue => e
+        puts "   ❌ API Error: #{e.message}"
+        puts "   This might be due to:"
+        puts "     - TikTok API rate limits"
+        puts "     - Invalid token (need to reconnect)"
+        puts "     - TikTok API permissions"
+      end
+    end
+  end
+end
+
+puts "\n🌟 Next Steps:"
+puts "1. Visit your dashboard: http://localhost:3000/dashboard?platform=tiktok"
+puts "2. Check if you see real data from your TikTok account"
+puts "3. If you still see mock data, reconnect your TikTok account"
+
+puts "\n💡 Troubleshooting:"
+puts "- If OAuth keeps failing, check TIKTOK_SETUP_GUIDE.md"
+puts "- Make sure your TikTok app is approved in Developer Console"
+puts "- Verify redirect URIs match exactly"
+puts "- Check Rails logs for detailed error messages" 

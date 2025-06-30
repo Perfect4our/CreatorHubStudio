@@ -55,9 +55,10 @@ Rails.application.routes.draw do
   
   # OAuth start routes (redirect to provider)
   get "/auth/youtube", to: "subscriptions#youtube_oauth_start", as: :auth_youtube
+  get "/auth/tiktok", to: "subscriptions#tiktok_oauth_start", as: :auth_tiktok
   
   # OAuth callbacks (handle provider response)
-  get "/auth/tiktok/callback", to: "subscriptions#tiktok_callback"
+  get "/auth/tiktok/callback", to: "subscriptions#tiktok_callback", as: :auth_tiktok_callback
   get "/auth/youtube/callback", to: "subscriptions#youtube_callback", as: :auth_youtube_callback
   
   # Generic OAuth callback that determines platform
@@ -78,6 +79,11 @@ Rails.application.routes.draw do
   get "/analytics/comparison", to: "analytics#comparison"
   post "/analytics/track", to: "analytics#track_event"
   post "/analytics/manage_recordings", to: "analytics#manage_recordings"
+  
+  # TikTok Analytics API routes
+  get "/analytics/tiktok_live_stats", to: "analytics#tiktok_live_stats"
+  get "/analytics/tiktok_chart_data", to: "analytics#tiktok_chart_data"
+  get "/analytics/tiktok_analytics", to: "analytics#tiktok_analytics"
   
   # Settings routes
   get "/settings", to: "settings#index"

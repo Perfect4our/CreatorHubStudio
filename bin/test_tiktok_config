@@ -1,0 +1,84 @@
+#!/usr/bin/env ruby
+
+require_relative '../config/environment'
+
+puts "🔍 TikTok Configuration Test"
+puts "=" * 50
+
+# Test 1: Check credentials
+puts "\n1. Checking Credentials:"
+puts "TIKTOK_CLIENT_ID: #{ENV['TIKTOK_CLIENT_ID'] ? 'SET (' + ENV['TIKTOK_CLIENT_ID'] + ')' : 'NOT SET'}"
+puts "TIKTOK_CLIENT_SECRET: #{ENV['TIKTOK_CLIENT_SECRET'] ? 'SET (length: ' + ENV['TIKTOK_CLIENT_SECRET'].length.to_s + ')' : 'NOT SET'}"
+
+# Test 2: Generate OAuth URL
+puts "\n2. Testing OAuth URL Generation:"
+service = TiktokService.new
+redirect_uri = 'http://localhost:3000/auth/tiktok/callback'
+oauth_url = service.oauth_url(redirect_uri)
+
+if oauth_url
+  puts "✅ OAuth URL generated successfully:"
+  puts oauth_url
+  puts "\n📋 URL Components:"
+  uri = URI.parse(oauth_url)
+  params = URI.decode_www_form(uri.query)
+  params.each do |key, value|
+    if key == 'client_key'
+      puts "  #{key}: #{value}"
+    elsif key == 'code_challenge'
+      puts "  #{key}: #{value[0..20]}... (truncated)"
+    else
+      puts "  #{key}: #{value}"
+    end
+  end
+else
+  puts "❌ Failed to generate OAuth URL"
+end
+
+# Test 3: Check API endpoints
+puts "\n3. Testing API Endpoints:"
+puts "API Base URL: #{TiktokService::API_BASE_URL}"
+puts "OAuth Base URL: #{TiktokService::OAUTH_BASE_URL}"
+puts "Token URL: #{TiktokService::TOKEN_URL}"
+
+# Test 4: Test network connectivity
+puts "\n4. Testing Network Connectivity:"
+begin
+  require 'net/http'
+  uri = URI('https://www.tiktok.com')
+  response = Net::HTTP.get_response(uri)
+  puts "✅ Can reach TikTok.com (Status: #{response.code})"
+rescue => e
+  puts "❌ Cannot reach TikTok.com: #{e.message}"
+end
+
+begin
+  uri = URI('https://open.tiktokapis.com')
+  response = Net::HTTP.get_response(uri)
+  puts "✅ Can reach TikTok API (Status: #{response.code})"
+rescue => e
+  puts "❌ Cannot reach TikTok API: #{e.message}"
+end
+
+# Test 5: Recommendations
+puts "\n5. 🔧 Configuration Checklist:"
+puts "   □ TikTok Developer app created and approved"
+puts "   □ App status is 'Live in production'"
+puts "   □ Redirect URI configured: #{redirect_uri}"
+puts "   □ Scopes enabled: user.info.basic, video.list"
+puts "   □ PKCE enabled (if available in TikTok console)"
+
+puts "\n6. 🚨 Common Issues:"
+puts "   • App not approved: Check TikTok Developer Console app status"
+puts "   • Redirect URI mismatch: Must match exactly (case-sensitive)"
+puts "   • Invalid scopes: Ensure scopes are enabled in app settings"
+puts "   • Client ID/Secret incorrect: Double-check credentials"
+
+puts "\n7. 🧪 Next Steps:"
+puts "   1. Copy the OAuth URL above and test it manually in browser"
+puts "   2. Check TikTok Developer Console for app approval status"
+puts "   3. Verify redirect URI matches exactly: #{redirect_uri}"
+puts "   4. Ensure scopes are enabled: user.info.basic, video.list"
+
+puts "\n" + "=" * 50
+puts "Test completed! 🎯" 

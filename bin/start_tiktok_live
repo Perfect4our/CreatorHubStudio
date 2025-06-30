@@ -1,0 +1,80 @@
+#!/usr/bin/env ruby
+
+require_relative '../config/environment'
+
+puts "🚀 Starting TikTok Live Analytics"
+puts "=" * 50
+
+# Find user's TikTok subscription
+user_id = ARGV[0] || 3  # Default to user 3
+user = User.find(user_id)
+tiktok_subscription = user.subscriptions.active.find_by(platform: 'tiktok')
+
+unless tiktok_subscription
+  puts "❌ No active TikTok subscription found for user #{user_id}"
+  puts "Please connect a TikTok account first."
+  exit 1
+end
+
+puts "✅ Found TikTok subscription: #{tiktok_subscription.account_name} (ID: #{tiktok_subscription.id})"
+
+# Check if we have videos
+video_count = tiktok_subscription.tik_tok_videos.count
+puts "📹 Videos in database: #{video_count}"
+
+if video_count == 0
+  puts "🔄 No videos found, running initial sync..."
+  service = TiktokService.new(tiktok_subscription)
+  service.sync!
+  puts "✅ Initial sync completed, videos: #{tiktok_subscription.tik_tok_videos.count}"
+end
+
+# Start live analytics job
+puts "🎯 Starting live analytics job..."
+FetchTikTokDataJob.start_live_analytics(tiktok_subscription.id)
+
+# Test the analytics APIs
+puts "\n🧪 Testing Analytics APIs:"
+
+service = TiktokService.new(tiktok_subscription)
+
+# Test live stats
+puts "- Live Stats:"
+live_stats = service.get_live_stats
+puts "  Current: #{live_stats[:current]}"
+puts "  Delta/sec: #{live_stats[:delta_per_second]}"
+
+# Test public stats
+puts "- Public Stats:"
+public_stats = service.get_public_stats
+puts "  Total Views: #{public_stats[:total_views]}"
+puts "  Subscribers: #{public_stats[:total_subscribers]}"
+puts "  Videos: #{public_stats[:video_count]}"
+
+# Test chart data
+puts "- Chart Data:"
+chart_data = service.get_chart_data(hours: 48)
+puts "  Timeline points: #{chart_data[:timeline].length}"
+puts "  Total views 48h: #{chart_data[:total_views_48h]}"
+
+puts "\n🌐 Dashboard URLs:"
+puts "- Main Dashboard: http://localhost:3000/dashboard?platform=tiktok"
+puts "- Subscriptions: http://localhost:3000/subscriptions"
+puts "- Analytics API: http://localhost:3000/analytics/tiktok_live_stats"
+
+puts "\n✨ TikTok Live Analytics Started!"
+puts "🔄 Live counters will update every 30 seconds"
+puts "📊 Charts will refresh every 15-25 minutes"
+puts "\nPress Ctrl+C to stop"
+
+# Keep the script running to show live updates
+begin
+  loop do
+    sleep 30
+    current_time = Time.current.strftime("%H:%M:%S")
+    live_stats = service.get_live_stats
+    puts "[#{current_time}] Live: #{live_stats[:current][:followers]} followers, #{live_stats[:current][:views]} views"
+  end
+rescue Interrupt
+  puts "\n👋 TikTok Live Analytics stopped"
+end 

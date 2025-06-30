@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2025_06_26_164952) do
+ActiveRecord::Schema[8.0].define(version: 2025_06_30_025102) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -53,6 +53,10 @@ ActiveRecord::Schema[8.0].define(version: 2025_06_26_164952) do
     t.json "platform_metadata"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.date "date"
+    t.string "platform"
+    t.index ["date"], name: "index_daily_view_trackings_on_date"
+    t.index ["subscription_id", "date"], name: "index_daily_view_trackings_on_sub_and_date"
     t.index ["subscription_id", "id"], name: "index_daily_view_trackings_on_subscription_and_id"
     t.index ["subscription_id", "tracked_date"], name: "index_daily_tracking_lookup"
     t.index ["subscription_id", "tracked_date"], name: "index_daily_tracking_unique", unique: true
@@ -95,6 +99,17 @@ ActiveRecord::Schema[8.0].define(version: 2025_06_26_164952) do
     t.string "thumbnail_url"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.text "description"
+    t.integer "duration"
+    t.string "share_url"
+    t.text "embed_html"
+    t.string "embed_link"
+    t.string "music_id"
+    t.text "effect_ids"
+    t.text "hashtag_names"
+    t.string "username"
+    t.string "region_code"
+    t.decimal "engagement_rate"
     t.index ["subscription_id", "created_at_tiktok"], name: "index_tik_tok_videos_on_subscription_and_date"
     t.index ["subscription_id"], name: "index_tik_tok_videos_on_subscription_id"
   end
@@ -118,6 +133,7 @@ ActiveRecord::Schema[8.0].define(version: 2025_06_26_164952) do
     t.string "stripe_subscription_id"
     t.datetime "billing_viewed_at"
     t.datetime "subscription_status_acknowledged_at"
+    t.string "uid"
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
   end
 

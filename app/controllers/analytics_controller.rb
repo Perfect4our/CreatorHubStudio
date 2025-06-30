@@ -218,6 +218,103 @@ class AnalyticsController < ApplicationController
     end
   end
 
+  # TikTok Live Stats API for real-time counters
+  def tiktok_live_stats
+    subscription = current_user.subscriptions.active.find_by(platform: 'tiktok')
+    
+    if subscription
+      tiktok_service = TiktokService.new(subscription)
+      live_stats = tiktok_service.get_live_stats
+      
+      render json: {
+        success: true,
+        data: live_stats,
+        timestamp: Time.current.iso8601
+      }
+    else
+      render json: {
+        success: false,
+        error: 'No active TikTok account found'
+      }, status: :not_found
+    end
+  rescue => e
+    Rails.logger.error "TikTok live stats error: #{e.message}"
+    render json: {
+      success: false,
+      error: 'Failed to fetch live stats'
+    }, status: :internal_server_error
+  end
+  
+  # TikTok Chart Data API for 48-hour analytics
+  def tiktok_chart_data
+    subscription = current_user.subscriptions.active.find_by(platform: 'tiktok')
+    hours = params[:hours]&.to_i || 48
+    
+    if subscription
+      tiktok_service = TiktokService.new(subscription)
+      chart_data = tiktok_service.get_chart_data(hours: hours)
+      
+      render json: {
+        success: true,
+        data: chart_data,
+        timeframe: "#{hours}h",
+        timestamp: Time.current.iso8601
+      }
+    else
+      render json: {
+        success: false,
+        error: 'No active TikTok account found'
+      }, status: :not_found
+    end
+  rescue => e
+    Rails.logger.error "TikTok chart data error: #{e.message}"
+    render json: {
+      success: false,
+      error: 'Failed to fetch chart data'
+    }, status: :internal_server_error
+  end
+  
+  # TikTok Analytics Overview API
+  def tiktok_analytics
+    subscription = current_user.subscriptions.active.find_by(platform: 'tiktok')
+    
+    if subscription
+      tiktok_service = TiktokService.new(subscription)
+      
+      # Get comprehensive analytics data
+      public_stats = tiktok_service.get_public_stats
+      analytics_48h = tiktok_service.generate_48_hour_analytics
+      videos = tiktok_service.fetch_videos_with_analytics
+      
+      render json: {
+        success: true,
+        data: {
+          overview: public_stats,
+          analytics_48h: analytics_48h,
+          recent_videos: videos.first(10),
+          account_info: {
+            name: subscription.account_name,
+            username: subscription.account_username,
+            connected_at: subscription.created_at,
+            last_sync: subscription.updated_at
+          }
+        },
+        timestamp: Time.current.iso8601
+      }
+    else
+      render json: {
+        success: false,
+        error: 'No active TikTok account found'
+      }, status: :not_found
+    end
+  rescue => e
+    Rails.logger.error "TikTok analytics error: #{e.message}"
+    render json: {
+      success: false,
+      error: 'Failed to fetch analytics data'
+    }, status: :internal_server_error
+  end
+
   private
 
   def track_analytics_user_activity(user_id)

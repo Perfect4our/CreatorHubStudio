@@ -434,10 +434,33 @@ class PagesController < ApplicationController
       
       case platform
       when 'tiktok'
-        platform_videos[platform] = subscription.tik_tok_videos
-                                              .order(created_at_tiktok: :desc)
-                                              .limit(5)
-                                              .to_a
+        # Use TikTok service for enhanced video data
+        begin
+          tiktok_service = TiktokService.new(subscription)
+          tiktok_videos = tiktok_service.fetch_videos_with_analytics
+          platform_videos[platform] = tiktok_videos.first(5).map do |video|
+            {
+              video_id: video[:video_id],
+              title: video[:title],
+              description: video[:description],
+              view_count: video[:view_count],
+              like_count: video[:like_count],
+              comment_count: video[:comment_count],
+              share_count: video[:share_count],
+              created_at_tiktok: video[:created_at_tiktok],
+              thumbnail_url: video[:thumbnail_url],
+              platform: 'tiktok',
+              source: 'api'
+            }
+          end
+        rescue => e
+          Rails.logger.error "Error fetching TikTok videos for dashboard: #{e.message}"
+          # Fallback to database videos
+          platform_videos[platform] = subscription.tik_tok_videos
+                                                .order(created_at_tiktok: :desc)
+                                                .limit(5)
+                                                .to_a
+        end
       when 'youtube'
         # Get YouTube videos from API
         begin
@@ -493,6 +516,33 @@ class PagesController < ApplicationController
       rescue => e
         Rails.logger.error "Failed to fetch YouTube Analytics data: #{e.message}"
         { has_analytics_api: false, error: e.message }
+      end
+    when 'tiktok'
+      begin
+        tiktok_service = TiktokService.new(subscription)
+        
+        # Get comprehensive TikTok analytics
+        public_stats = tiktok_service.get_public_stats
+        analytics_48h = tiktok_service.generate_48_hour_analytics
+        live_stats = tiktok_service.get_live_stats
+        videos = tiktok_service.fetch_videos_with_analytics
+        
+        {
+          overview: public_stats,
+          analytics_48h: analytics_48h,
+          live_stats: live_stats,
+          recent_videos: videos.first(10),
+          engagement_metrics: {
+            average_engagement_rate: analytics_48h[:average_engagement_rate],
+            peak_hour: analytics_48h[:peak_hour],
+            total_engagement_48h: analytics_48h[:total_engagement_48h]
+          },
+          has_analytics_api: true,
+          platform: 'tiktok'
+        }
+      rescue => e
+        Rails.logger.error "Failed to fetch TikTok Analytics data: #{e.message}"
+        { has_analytics_api: false, error: e.message, platform: 'tiktok' }
       end
     else
       { has_analytics_api: false, platform_not_supported: true }
