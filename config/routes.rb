@@ -11,8 +11,8 @@ Rails.application.routes.draw do
   get "up" => "rails/health#show", as: :rails_health_check
 
   # Render dynamic PWA files from app/views/pwa/* (remember to link manifest in application.html.erb)
-  # get "manifest" => "rails/pwa#manifest", as: :pwa_manifest
-  # get "service-worker" => "rails/pwa#service_worker", as: :pwa_service_worker
+  get "service-worker" => "rails/pwa#service_worker", as: :pwa_service_worker
+  get "manifest" => "rails/pwa#manifest", as: :pwa_manifest
 
   # ActionCable
   mount ActionCable.server => '/cable'
@@ -46,6 +46,13 @@ Rails.application.routes.draw do
   
   # Stripe webhooks
   post "/webhooks/stripe", to: "stripe_webhooks#create"
+  
+  # AI Chat System Routes
+  post "/chat", to: "chat#create", as: :chat
+  get "/chat/profiles", to: "chat#profiles", as: :chat_profiles
+  post "/chat/predict_video", to: "chat#predict_video", as: :predict_video
+  post "/chat/compare_videos", to: "chat#compare_videos", as: :compare_videos
+  get "/chat/coaching_notifications", to: "chat#get_coaching_notifications", as: :coaching_notifications
   
   # CSP violation reporting for production security monitoring
   post '/csp-violation-report-endpoint', to: 'application#csp_report'
@@ -94,6 +101,8 @@ Rails.application.routes.draw do
     namespace :v1 do
       resources :analytics, only: [:index]
       resources :videos, only: [:index, :show]
+      
+      resources :strategy_profiles, only: [:index, :create, :show, :update, :destroy]
     end
   end
   
@@ -117,4 +126,6 @@ Rails.application.routes.draw do
   get 'terms', to: 'pages#terms'
   get 'posthog_test', to: 'pages#posthog_test'
   get 'button_test', to: 'pages#button_test'
+
+
 end

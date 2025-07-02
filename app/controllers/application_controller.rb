@@ -11,6 +11,7 @@ class ApplicationController < ActionController::Base
   # Devise helpers
   before_action :configure_permitted_parameters, if: :devise_controller?
   before_action :track_user_activity, unless: :skip_activity_tracking?
+  before_action :set_api_keys
 
   # Check if user is admin
   def admin_user?
@@ -65,5 +66,16 @@ class ApplicationController < ActionController::Base
     (controller_name == 'analytics' && action_name == 'track_event') ||
     # Skip activity tracking for subscription deletion for maximum speed
     (controller_name == 'subscriptions' && action_name == 'destroy')
+  end
+
+  private
+  
+  def set_api_keys
+    @openai_api_key = ENV['OPENAI_API_KEY'] || Rails.application.credentials.dig(:openai, :api_key) || ''
+  end
+
+  def current_user_subscriptions
+    return [] unless user_signed_in?
+    current_user.subscriptions.active
   end
 end

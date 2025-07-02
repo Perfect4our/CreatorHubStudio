@@ -436,6 +436,12 @@
     // Use a unique namespace to avoid conflicts
     window.TikTokStudio = window.TikTokStudio || {};
     
+    // Initialize global variables to prevent undefined errors
+    window.dashboardDropdownContainer = null;
+    window.dashboardCurrentTimeWindow = '<%= @selected_time_window || "28" %>';
+    window.dashboardCurrentPlatform = '<%= @selected_platform %>';
+    window.videoSearchDropdown = null;
+    
     function initializeDashboardCharts() {
       // Main Views Chart - only initialize if element exists
       const mainChartCanvas = document.getElementById('mainViewsChart');
@@ -568,6 +574,48 @@
       initializeDashboardUI();
     }
     
+    // Define missing functions that are referenced in the dashboard
+    function initSmoothScrolling() {
+      const chatMessages = document.getElementById('chat-messages');
+      if (!chatMessages) return;
+      
+      // Simple and reliable scrolling system
+      chatMessages.addEventListener('scroll', function() {
+        // Update scroll button visibility if exists
+        const scrollButton = document.getElementById('scroll-to-bottom');
+        if (scrollButton) {
+          const isScrolledToBottom = chatMessages.scrollTop + chatMessages.clientHeight >= chatMessages.scrollHeight - 5;
+          scrollButton.style.display = isScrolledToBottom ? 'none' : 'block';
+        }
+      });
+    }
+
+    function toggleChat() {
+      // Check if chat elements exist
+      const chatPanel = document.getElementById('chat-panel');
+      const chatButton = document.getElementById('chat-button');
+      
+      if (!chatPanel || !chatButton) {
+        console.warn('Chat elements not found');
+        return;
+      }
+      
+      const isOpen = chatPanel.style.display === 'flex';
+      
+      if (isOpen) {
+        chatPanel.style.display = 'none';
+        chatButton.style.display = 'flex';
+      } else {
+        chatPanel.style.display = 'flex';
+        chatButton.style.display = 'none';
+        
+        // Initialize scrolling if chat is opened
+        setTimeout(() => {
+          initSmoothScrolling();
+        }, 100);
+      }
+    }
+
     function initializeDashboardUI() {
       // Chart period buttons and update function
       window.updateChart = function(days) {
@@ -575,7 +623,9 @@
         document.querySelectorAll('.chart-controls .btn').forEach(btn => {
           btn.classList.remove('active');
         });
-        event.target.classList.add('active');
+        if (event && event.target) {
+          event.target.classList.add('active');
+        }
         
         // Reload page with new time window
         const urlForTimeWindow = new URL(window.location);
@@ -719,7 +769,8 @@
               const videoId = this.dataset.videoId;
               let videoUrl;
               
-              if (video.id) {
+              const video = searchResults.find(v => v.video_id === videoId && v.platform === platform);
+              if (video && video.id) {
                 videoUrl = `/videos/${video.id}`;
               } else {
                 switch(platform) {
@@ -762,12 +813,22 @@
     
     // Initialize dashboard safely
     function safeDashboardInit() {
-      // Only initialize charts if we have the proper dashboard elements
-      if (document.querySelector('[data-controller*="time-selector"]')) {
-        console.log('Initializing dashboard charts');
-        initializeDashboardCharts();
+      try {
+        // Only initialize charts if we have the proper dashboard elements
+        if (document.querySelector('[data-controller*="time-selector"]')) {
+          console.log('Initializing dashboard charts');
+          initializeDashboardCharts();
+        }
+      } catch (error) {
+        console.error('Error initializing dashboard:', error);
       }
     }
+
+    // Global error handler for uncaught errors
+    window.addEventListener('error', function(e) {
+      console.error('Global error caught:', e.error);
+      return false; // Don't prevent default error handling
+    });
     
     // Initialize when DOM is ready
     if (document.readyState === 'loading') {
@@ -811,32 +872,32 @@
               ${window.dashboardCurrentTimeWindow === '28' ? '<i class="fas fa-check me-2 text-primary"></i>' : ''}
               Last 28 Days
             </a></li>
-            <li><a class="dropdown-item ${currentTimeWindow === '90' ? 'active' : ''}" 
-                   href="/dashboard${currentPlatform ? '?platform=' + currentPlatform + '&time_window=90' : '?time_window=90'}">
-              ${currentTimeWindow === '90' ? '<i class="fas fa-check me-2 text-primary"></i>' : ''}
+            <li><a class="dropdown-item ${window.dashboardCurrentTimeWindow === '90' ? 'active' : ''}" 
+                   href="/dashboard${window.dashboardCurrentPlatform ? '?platform=' + window.dashboardCurrentPlatform + '&time_window=90' : '?time_window=90'}">
+              ${window.dashboardCurrentTimeWindow === '90' ? '<i class="fas fa-check me-2 text-primary"></i>' : ''}
               Last 90 Days
             </a></li>
-            <li><a class="dropdown-item ${currentTimeWindow === '365' ? 'active' : ''}" 
-                   href="/dashboard${currentPlatform ? '?platform=' + currentPlatform + '&time_window=365' : '?time_window=365'}">
-              ${currentTimeWindow === '365' ? '<i class="fas fa-check me-2 text-primary"></i>' : ''}
+            <li><a class="dropdown-item ${window.dashboardCurrentTimeWindow === '365' ? 'active' : ''}" 
+                   href="/dashboard${window.dashboardCurrentPlatform ? '?platform=' + window.dashboardCurrentPlatform + '&time_window=365' : '?time_window=365'}">
+              ${window.dashboardCurrentTimeWindow === '365' ? '<i class="fas fa-check me-2 text-primary"></i>' : ''}
               Last 365 Days
             </a></li>
             <li><hr class="dropdown-divider"></li>
-            <li><a class="dropdown-item ${currentTimeWindow === '2025' ? 'active' : ''}" 
-                   href="/dashboard${currentPlatform ? '?platform=' + currentPlatform + '&time_window=2025' : '?time_window=2025'}">
-              ${currentTimeWindow === '2025' ? '<i class="fas fa-check me-2 text-primary"></i>' : ''}
+            <li><a class="dropdown-item ${window.dashboardCurrentTimeWindow === '2025' ? 'active' : ''}" 
+                   href="/dashboard${window.dashboardCurrentPlatform ? '?platform=' + window.dashboardCurrentPlatform + '&time_window=2025' : '?time_window=2025'}">
+              ${window.dashboardCurrentTimeWindow === '2025' ? '<i class="fas fa-check me-2 text-primary"></i>' : ''}
               Year 2025
             </a></li>
-            <li><a class="dropdown-item ${currentTimeWindow === '2024' ? 'active' : ''}" 
-                   href="/dashboard${currentPlatform ? '?platform=' + currentPlatform + '&time_window=2024' : '?time_window=2024'}">
-              ${currentTimeWindow === '2024' ? '<i class="fas fa-check me-2 text-primary"></i>' : ''}
+            <li><a class="dropdown-item ${window.dashboardCurrentTimeWindow === '2024' ? 'active' : ''}" 
+                   href="/dashboard${window.dashboardCurrentPlatform ? '?platform=' + window.dashboardCurrentPlatform + '&time_window=2024' : '?time_window=2024'}">
+              ${window.dashboardCurrentTimeWindow === '2024' ? '<i class="fas fa-check me-2 text-primary"></i>' : ''}
               Year 2024
             </a></li>
             <li><hr class="dropdown-divider"></li>
             <li>
-              <a class="dropdown-item ${currentTimeWindow === 'custom' ? 'active' : ''}" 
+              <a class="dropdown-item ${window.dashboardCurrentTimeWindow === 'custom' ? 'active' : ''}" 
                  href="#" id="customRangeLink">
-                ${currentTimeWindow === 'custom' ? '<i class="fas fa-check me-2 text-primary"></i>' : '<i class="fas fa-calendar-alt me-2"></i>'}
+                ${window.dashboardCurrentTimeWindow === 'custom' ? '<i class="fas fa-check me-2 text-primary"></i>' : '<i class="fas fa-calendar-alt me-2"></i>'}
                 Custom Range
               </a>
             </li>

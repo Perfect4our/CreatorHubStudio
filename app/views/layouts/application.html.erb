@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!DOCTYPE html>
 <html class="h-100">
   <head>
     <title><%= content_for(:title) || "CreatorHub Studio" %></title>
@@ -10,6 +11,7 @@
     
     <% if user_signed_in? %>
       <meta name="user-id" content="<%= current_user.id %>">
+      <meta name="openai-key" content="<%= Rails.application.credentials.dig(:openai, :api_key) %>">
     <% end %>
     
     <!-- PostHog Configuration Meta Tag -->
@@ -232,8 +234,6 @@
     <% end %>
     <%= javascript_importmap_tags %>
     
-    <!-- PostHog initialization is handled inline above -->
-    
     <script>
       // Configure Turbo for optimized performance
       document.addEventListener('DOMContentLoaded', function() {
@@ -285,64 +285,901 @@
         <%= yield %>
       </main>
     </div>
-    
-    <!-- Bootstrap JS -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    
-    <!-- Turbo Stream for real-time updates -->
-    <%= yield :page_scripts %>
-    
+
+    <!-- AI Strategist Chat System -->
+    <div id="chat-container">
+      <!-- Chat Button -->
+      <button id="chat-button" style="
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border: none;
+        color: white;
+        font-size: 24px;
+        cursor: pointer;
+        box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        z-index: 99999;
+        transition: all 0.3s ease;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      " onmouseover="this.style.transform='scale(1.1)'" onmouseout="this.style.transform='scale(1)'">
+        🧠
+      </button>
+
+      <!-- Chat Panel -->
+      <div id="chat-panel" style="
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        width: min(480px, calc(100vw - 40px));
+        height: min(650px, calc(100vh - 40px));
+        background: #1a1a1a;
+        border-radius: 20px;
+        box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+        z-index: 99998;
+        display: none;
+        flex-direction: column;
+        border: 1px solid #333;
+        color: white;
+        overflow: hidden;
+      ">
+        <!-- Chat Header -->
+        <div style="
+          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+          color: white;
+          padding: 15px;
+          border-radius: 20px 20px 0 0;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+        ">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <span style="font-weight: bold;">🧠 AI Strategist</span>
+            <div id="profile-indicator" style="font-size: 12px; opacity: 0.8; background: rgba(255,255,255,0.2); padding: 2px 8px; border-radius: 10px;">
+              <span id="current-profile-name">Main</span>
+            </div>
+          </div>
+          <button id="chat-close-btn" style="
+            background: none;
+            border: none;
+            color: white;
+            font-size: 20px;
+            cursor: pointer;
+            display: none;
+          ">×</button>
+        </div>
+
+        <!-- Tab Navigation -->
+        <div style="display: flex; background: #2a2a2a; border-bottom: 1px solid #333;">
+          <button id="chat-tab" style="
+            flex: 1;
+            padding: 12px;
+            background: none;
+            border: none;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            border-bottom: 2px solid #667eea;
+          ">💬 Chat</button>
+          <button id="coaching-tab" style="
+            flex: 1;
+            padding: 12px;
+            background: none;
+            border: none;
+            color: #888;
+            cursor: pointer;
+            font-size: 14px;
+            border-bottom: 2px solid transparent;
+          ">🔔 Coaching</button>
+        </div>
+
+        <!-- Chat Content -->
+        <div id="chat-content" style="
+          flex: 1;
+          display: flex;
+          flex-direction: column;
+          min-height: 0;
+          height: calc(100% - 108px);
+        ">
+          
+          <!-- Chat Messages Tab -->
+          <div id="chat-messages-tab" style="
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+          ">
+            <!-- Messages Container -->
+            <div id="chat-messages" style="
+              flex: 1;
+              overflow-y: auto;
+              padding: 15px 20px;
+              background: #1a1a1a;
+              min-height: 0;
+              height: calc(100% - 80px);
+            ">
+              <!-- Welcome Message -->
+              <div style="
+                background: linear-gradient(135deg, #2a2a2a 0%, #3a3a3a 100%);
+                padding: 15px;
+                border-radius: 15px;
+                margin-bottom: 15px;
+                border-left: 4px solid #667eea;
+                font-size: 14px;
+                line-height: 1.4;
+              ">
+                <strong>👋 Welcome to your AI Strategist!</strong><br><br>
+                
+                I'm powered by <strong>GPT-4o</strong> with persistent memory. I can help you with:<br><br>
+                
+                • 📊 <strong>Analytics insights</strong> & performance analysis<br>
+                • 🎯 <strong>Content strategy</strong> & optimization tips<br>  
+                • 🖼️ <strong>Image analysis</strong> (drag & drop screenshots!)<br>
+                • 🧪 <strong>Video predictions</strong> & A/B testing<br>
+                • 🔄 <strong>Multi-video comparisons</strong><br>
+                • 🔥 <strong>Trending topics analysis</strong><br>
+                • 🎬 <strong>Performance replay</strong> with AI annotations<br>
+                • 🔔 <strong>Proactive coaching</strong> notifications<br><br>
+                
+                <strong>🚀 Try these commands:</strong><br>
+                • "predict video" - Launch video prediction engine<br>
+                • "compare videos" - Multi-video analysis<br>
+                • "analytics insights" - Performance analysis<br>
+                • "trending topics" - What's hot right now<br><br>
+                
+                What would you like to explore today?
+              </div>
+
+              <!-- Quick Actions Message Bubble -->
+              <div id="quick-actions-message" style="
+                background: linear-gradient(135deg, #2a2a2a 0%, #3a3a3a 100%);
+                padding: 15px;
+                border-radius: 15px;
+                margin-bottom: 15px;
+                border-left: 4px solid #667eea;
+                font-size: 14px;
+                line-height: 1.4;
+                cursor: pointer;
+                transition: all 0.3s ease;
+              ">
+                <div id="quick-actions-header" style="
+                  display: flex;
+                  justify-content: space-between;
+                  align-items: center;
+                  margin-bottom: 10px;
+                ">
+                  <strong>🚀 Quick Actions</strong>
+                  <span id="quick-actions-toggle" style="
+                    font-size: 18px;
+                    color: #667eea;
+                    transition: transform 0.3s ease;
+                  ">▼</span>
+                </div>
+                
+                <div id="quick-actions-content" style="
+                  display: block;
+                  transition: all 0.3s ease;
+                ">
+                  <p style="margin: 0 0 15px 0; color: #ccc; font-size: 13px;">
+                    Click any button below to get started with AI-powered insights:
+                  </p>
+                  
+                  <div style="
+                    display: flex;
+                    gap: 8px;
+                    flex-wrap: wrap;
+                  ">
+                    <button class="quick-action-btn" data-action="predict" style="
+                      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                      color: white;
+                      border: none;
+                      padding: 10px 16px;
+                      border-radius: 8px;
+                      cursor: pointer;
+                      font-size: 13px;
+                      font-weight: 500;
+                      transition: all 0.2s ease;
+                    " onmouseover="this.style.transform='translateY(-1px)'" onmouseout="this.style.transform='translateY(0)'">
+                      🧪 Predict Video
+                    </button>
+                    
+                    <button class="quick-action-btn" data-action="compare" style="
+                      background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+                      color: white;
+                      border: none;
+                      padding: 10px 16px;
+                      border-radius: 8px;
+                      cursor: pointer;
+                      font-size: 13px;
+                      font-weight: 500;
+                      transition: all 0.2s ease;
+                    " onmouseover="this.style.transform='translateY(-1px)'" onmouseout="this.style.transform='translateY(0)'">
+                      🔄 Compare Videos
+                    </button>
+                    
+                    <button class="quick-action-btn" data-action="analytics" style="
+                      background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+                      color: white;
+                      border: none;
+                      padding: 10px 16px;
+                      border-radius: 8px;
+                      cursor: pointer;
+                      font-size: 13px;
+                      font-weight: 500;
+                      transition: all 0.2s ease;
+                    " onmouseover="this.style.transform='translateY(-1px)'" onmouseout="this.style.transform='translateY(0)'">
+                      📊 Analytics
+                    </button>
+                    
+                    <button class="quick-action-btn" data-action="trending" style="
+                      background: linear-gradient(135deg, #fd7e14 0%, #ffc107 100%);
+                      color: white;
+                      border: none;
+                      padding: 10px 16px;
+                      border-radius: 8px;
+                      cursor: pointer;
+                      font-size: 13px;
+                      font-weight: 500;
+                      transition: all 0.2s ease;
+                    " onmouseover="this.style.transform='translateY(-1px)'" onmouseout="this.style.transform='translateY(0)'">
+                      🔥 Trending
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+
+
+            <!-- Scroll to Bottom Button -->
+            <div id="scroll-to-bottom-btn" style="
+              position: absolute;
+              bottom: 90px;
+              right: 20px;
+              background: rgba(102, 126, 234, 0.9);
+              color: white;
+              border: none;
+              width: 40px;
+              height: 40px;
+              border-radius: 50%;
+              cursor: pointer;
+              display: none;
+              align-items: center;
+              justify-content: center;
+              font-size: 18px;
+              box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+              transition: all 0.3s ease;
+              z-index: 10;
+            " onclick="window.chatSystem.scrollToBottomSmooth()" onmouseover="this.style.background='rgba(102, 126, 234, 1)'" onmouseout="this.style.background='rgba(102, 126, 234, 0.9)'">
+              ↓
+            </div>
+
+            <!-- Chat Input -->
+            <div style="
+              padding: 16px;
+              border-top: 1px solid #333;
+              background: #2a2a2a;
+              border-radius: 0 0 20px 20px;
+            ">
+              <div style="display: flex; gap: 10px; align-items: flex-end;">
+                <textarea id="chat-input" placeholder="Ask me anything..." style="
+                  flex: 1;
+                  padding: 12px 16px;
+                  background: #333;
+                  border: 1px solid #555;
+                  border-radius: 12px;
+                  color: white;
+                  font-size: 14px;
+                  resize: none;
+                  height: 48px;
+                  min-height: 48px;
+                  max-height: 100px;
+                  font-family: inherit;
+                "></textarea>
+                
+                <button id="send-btn" style="
+                  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                  color: white;
+                  border: none;
+                  padding: 12px 16px;
+                  border-radius: 12px;
+                  cursor: pointer;
+                  font-size: 14px;
+                  font-weight: 500;
+                ">Send</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Coaching Tab -->
+          <div id="coaching-messages-tab" style="display: none; flex: 1; padding: 20px; text-align: center; color: #666;">
+            <div style="font-size: 48px; margin-bottom: 15px;">🔔</div>
+            <h4 style="margin: 0 0 10px 0; color: white;">Coaching Notifications</h4>
+            <p style="margin: 0; font-size: 14px;">Performance insights and recommendations will appear here.</p>
+            <button id="get-coaching-btn" style="
+              background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+              color: white;
+              border: none;
+              padding: 10px 20px;
+              border-radius: 10px;
+              cursor: pointer;
+              font-size: 14px;
+              margin-top: 15px;
+            ">Get Coaching Insights</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Video Prediction Modal -->
+    <div id="video-prediction-modal" style="
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.8);
+      z-index: 100001;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(5px);
+    ">
+      <div style="
+        background: linear-gradient(135deg, #2a2a2a 0%, #1a1a1a 100%);
+        border-radius: 20px;
+        padding: 30px;
+        width: min(500px, calc(100vw - 40px));
+        max-height: calc(100vh - 40px);
+        overflow-y: auto;
+        border: 1px solid #404040;
+        box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+        color: white;
+      ">
+        
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
+          <h2 style="margin: 0; color: white; font-size: 24px; font-weight: 600;">
+            🎬 Video Performance Prediction
+          </h2>
+          <button id="close-prediction-modal" style="
+            background: none;
+            border: none;
+            color: #999;
+            font-size: 24px;
+            cursor: pointer;
+            padding: 5px;
+            border-radius: 50%;
+            transition: all 0.2s ease;
+          ">×</button>
+        </div>
+        
+        <form id="video-prediction-form">
+          <!-- Video URL Input -->
+          <div style="margin-bottom: 20px;">
+            <label style="display: block; margin-bottom: 8px; color: #ccc; font-weight: 500;">
+              📎 Video URL (YouTube, TikTok, Instagram, etc.)
+            </label>
+            <input type="url" id="video-url-input" placeholder="https://youtube.com/watch?v=..." style="
+              width: 100%;
+              padding: 12px 16px;
+              background: #333;
+              border: 1px solid #555;
+              border-radius: 10px;
+              color: white;
+              font-size: 14px;
+              transition: all 0.2s ease;
+              box-sizing: border-box;
+            ">
+          </div>
+          
+          <div style="text-align: center; margin: 15px 0; color: #999; font-size: 14px;">
+            — OR —
+          </div>
+          
+          <!-- Manual Input Section -->
+          <div style="margin-bottom: 20px;">
+            <label style="display: block; margin-bottom: 8px; color: #ccc; font-weight: 500;">
+              📝 Video Title
+            </label>
+            <input type="text" id="video-title-input" placeholder="Enter your video title..." style="
+              width: 100%;
+              padding: 12px 16px;
+              background: #333;
+              border: 1px solid #555;
+              border-radius: 10px;
+              color: white;
+              font-size: 14px;
+              transition: all 0.2s ease;
+              box-sizing: border-box;
+            ">
+          </div>
+          
+          <!-- Description -->
+          <div style="margin-bottom: 20px;">
+            <label style="display: block; margin-bottom: 8px; color: #ccc; font-weight: 500;">
+              📋 Description (Optional)
+            </label>
+            <textarea id="video-description-input" placeholder="Enter video description..." style="
+              width: 100%;
+              height: 80px;
+              padding: 12px 16px;
+              background: #333;
+              border: 1px solid #555;
+              border-radius: 10px;
+              color: white;
+              font-size: 14px;
+              resize: vertical;
+              transition: all 0.2s ease;
+              box-sizing: border-box;
+              font-family: inherit;
+            "></textarea>
+          </div>
+          
+          <!-- Action Buttons -->
+          <div style="display: flex; gap: 12px; justify-content: flex-end;">
+            <button type="button" id="cancel-prediction" style="
+              background: #404040;
+              color: white;
+              border: none;
+              padding: 12px 24px;
+              border-radius: 10px;
+              cursor: pointer;
+              font-size: 14px;
+              font-weight: 500;
+              transition: all 0.2s ease;
+            ">
+              Cancel
+            </button>
+            <button type="button" id="analyze-video-btn" style="
+              background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+              color: white;
+              border: none;
+              padding: 12px 24px;
+              border-radius: 10px;
+              cursor: pointer;
+              font-size: 14px;
+              font-weight: 500;
+              transition: all 0.2s ease;
+            ">
+              🎯 Analyze Video
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
     <script>
-      // Initialize notification close buttons
-      document.addEventListener('DOMContentLoaded', function() {
-        try {
-          document.querySelectorAll('.notification-close').forEach(button => {
-            button.addEventListener('click', function() {
-              this.closest('.notification').remove();
-            });
+    // 🧠 AI Strategist Chat System - Clean Rebuild
+    class ChatSystem {
+      constructor() {
+        this.chatOpen = false;
+        this.currentProfileId = null;
+        this.activeTab = 'chat';
+        this.quickActionsExpanded = true;
+        this.init();
+      }
+      
+      init() {
+        this.bindEvents();
+        this.loadChatProfiles();
+        this.initScrolling();
+        this.initScrollButton();
+      }
+      
+      bindEvents() {
+        // Chat toggle
+        document.getElementById('chat-button').addEventListener('click', () => this.toggleChat());
+        document.getElementById('chat-close-btn').addEventListener('click', () => this.toggleChat());
+        
+        // Tab switching
+        document.getElementById('chat-tab').addEventListener('click', () => this.switchTab('chat'));
+        document.getElementById('coaching-tab').addEventListener('click', () => this.switchTab('coaching'));
+        
+        // Message sending
+        document.getElementById('send-btn').addEventListener('click', () => this.sendMessage());
+        document.getElementById('chat-input').addEventListener('keypress', (e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            this.sendMessage();
+          }
+        });
+        
+        // Auto-resize textarea
+        document.getElementById('chat-input').addEventListener('input', (e) => this.autoResize(e.target));
+        
+        // Quick actions toggle
+        document.getElementById('quick-actions-header').addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.toggleQuickActions();
+        });
+        
+        // Quick actions
+        document.querySelectorAll('.quick-action-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.handleQuickAction(btn.dataset.action);
+          });
+        });
+        
+        // Video prediction modal
+        document.getElementById('close-prediction-modal').addEventListener('click', () => this.closeModal('video-prediction-modal'));
+        document.getElementById('cancel-prediction').addEventListener('click', () => this.closeModal('video-prediction-modal'));
+        document.getElementById('analyze-video-btn').addEventListener('click', () => this.analyzeVideo());
+        
+        // Coaching
+        document.getElementById('get-coaching-btn').addEventListener('click', () => this.getCoachingInsights());
+        
+        // Click outside modal to close
+        document.getElementById('video-prediction-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'video-prediction-modal') {
+            this.closeModal('video-prediction-modal');
+          }
+        });
+      }
+      
+      toggleChat() {
+        const chatPanel = document.getElementById('chat-panel');
+        const chatButton = document.getElementById('chat-button');
+        const closeBtn = document.getElementById('chat-close-btn');
+        
+        if (this.chatOpen) {
+          // Close chat
+          chatPanel.style.display = 'none';
+          chatButton.style.display = 'flex';
+          closeBtn.style.display = 'none';
+          this.chatOpen = false;
+        } else {
+          // Open chat
+          chatButton.style.display = 'none';
+          chatPanel.style.display = 'flex';
+          closeBtn.style.display = 'block';
+          this.chatOpen = true;
+          
+          // Auto-scroll to bottom when opening chat
+          setTimeout(() => {
+            this.scrollToBottomSmooth();
+            const input = document.getElementById('chat-input');
+            if (input) input.focus();
+          }, 100);
+        }
+      }
+      
+      switchTab(tabName) {
+        this.activeTab = tabName;
+        
+        const chatTab = document.getElementById('chat-tab');
+        const coachingTab = document.getElementById('coaching-tab');
+        const chatContent = document.getElementById('chat-messages-tab');
+        const coachingContent = document.getElementById('coaching-messages-tab');
+        
+        if (tabName === 'chat') {
+          chatTab.style.color = 'white';
+          chatTab.style.borderBottomColor = '#667eea';
+          coachingTab.style.color = '#888';
+          coachingTab.style.borderBottomColor = 'transparent';
+          chatContent.style.display = 'flex';
+          coachingContent.style.display = 'none';
+        } else {
+          coachingTab.style.color = 'white';
+          coachingTab.style.borderBottomColor = '#667eea';
+          chatTab.style.color = '#888';
+          chatTab.style.borderBottomColor = 'transparent';
+          chatContent.style.display = 'none';
+          coachingContent.style.display = 'flex';
+        }
+      }
+      
+      sendMessage() {
+        const input = document.getElementById('chat-input');
+        const message = input.value.trim();
+        
+        if (!message) return;
+        
+        // Add user message to chat
+        this.addMessage(message, 'user');
+        
+        // Clear input and reset to proper height
+        input.value = '';
+        this.autoResize(input);
+        
+        // Show typing indicator
+        this.showTypingIndicator();
+        
+        // Call AI API
+        fetch('/chat', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content
+          },
+          body: JSON.stringify({
+            message: message,
+            strategy_profile_id: this.currentProfileId
+          })
+        })
+        .then(response => response.json())
+        .then(data => {
+          this.hideTypingIndicator();
+          if (data.response) {
+            this.addMessage(data.response, 'ai');
+            // Update profile indicator
+            if (data.profile_name) {
+              document.getElementById('current-profile-name').textContent = data.profile_name;
+              this.currentProfileId = data.profile_id;
+            }
+          } else if (data.error) {
+            this.addMessage(`❌ **Error:** ${data.error}`, 'ai');
+          }
+          
+          // Refocus input field to maintain the blue border
+          setTimeout(() => {
+            const input = document.getElementById('chat-input');
+            if (input) {
+              input.focus();
+              // Ensure proper height after refocus
+              this.autoResize(input);
+            }
+          }, 100);
+        })
+        .catch(error => {
+          this.hideTypingIndicator();
+          console.error('Chat API error:', error);
+          this.addMessage('❌ **Connection Error:** Unable to connect right now. Please try again.', 'ai');
+          
+          // Refocus input field even on error
+          setTimeout(() => {
+            const input = document.getElementById('chat-input');
+            if (input) {
+              input.focus();
+              // Ensure proper height after refocus
+              this.autoResize(input);
+            }
+          }, 100);
+        });
+      }
+      
+      addMessage(message, sender) {
+        const chatMessages = document.getElementById('chat-messages');
+        const messageDiv = document.createElement('div');
+        
+        if (sender === 'user') {
+          messageDiv.style.cssText = `
+            margin-bottom: 15px;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 18px 18px 5px 18px;
+            max-width: 85%;
+            margin-left: auto;
+            font-size: 14px;
+            line-height: 1.4;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+          `;
+          messageDiv.textContent = message;
+        } else {
+          messageDiv.style.cssText = `
+            margin-bottom: 15px;
+            padding: 15px;
+            background: linear-gradient(135deg, #2a2a2a 0%, #3a3a3a 100%);
+            color: white;
+            border-radius: 18px 18px 18px 5px;
+            max-width: 85%;
+            margin-right: auto;
+            font-size: 14px;
+            line-height: 1.4;
+            border-left: 4px solid #667eea;
+          `;
+          // Support markdown formatting
+          messageDiv.innerHTML = this.formatMarkdown(message);
+        }
+        
+        chatMessages.appendChild(messageDiv);
+        this.scrollToBottomSmooth();
+      }
+      
+      formatMarkdown(text) {
+        return text
+          .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+          .replace(/\*(.*?)\*/g, '<em>$1</em>')
+          .replace(/\n/g, '<br>');
+      }
+      
+      showTypingIndicator() {
+        const indicator = document.createElement('div');
+        indicator.id = 'typing-indicator';
+        indicator.style.cssText = `
+          padding: 15px;
+          margin-bottom: 15px;
+          background: #2a2a2a;
+          border-radius: 18px;
+          max-width: 85%;
+          color: #888;
+          font-size: 14px;
+        `;
+        indicator.innerHTML = '🤖 AI is thinking...';
+        
+        document.getElementById('chat-messages').appendChild(indicator);
+        this.scrollToBottomSmooth();
+      }
+      
+      hideTypingIndicator() {
+        const indicator = document.getElementById('typing-indicator');
+        if (indicator) indicator.remove();
+      }
+      
+      autoResize(textarea) {
+        // Reset to auto to get true content height
+        textarea.style.height = 'auto';
+        // Calculate proper height with minimum
+        const scrollHeight = textarea.scrollHeight;
+        const minHeight = 48; // Minimum height that accounts for padding
+        const maxHeight = 100;
+        textarea.style.height = Math.max(minHeight, Math.min(scrollHeight, maxHeight)) + 'px';
+      }
+      
+      scrollToBottom() {
+        const chatMessages = document.getElementById('chat-messages');
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+      }
+      
+      scrollToBottomSmooth() {
+        const chatMessages = document.getElementById('chat-messages');
+        chatMessages.scrollTo({
+          top: chatMessages.scrollHeight,
+          behavior: 'smooth'
+        });
+      }
+      
+      initScrolling() {
+        const chatMessages = document.getElementById('chat-messages');
+        if (chatMessages) {
+          // Ensure proper scrolling behavior
+          chatMessages.style.overflowY = 'auto';
+          chatMessages.style.scrollBehavior = 'smooth';
+        }
+      }
+      
+      initScrollButton() {
+        const chatMessages = document.getElementById('chat-messages');
+        const scrollButton = document.getElementById('scroll-to-bottom-btn');
+        
+        if (chatMessages && scrollButton) {
+          // Show/hide scroll button based on scroll position
+          chatMessages.addEventListener('scroll', () => {
+            const isAtBottom = chatMessages.scrollTop + chatMessages.clientHeight >= chatMessages.scrollHeight - 50;
+            
+            if (isAtBottom) {
+              scrollButton.style.display = 'none';
+            } else {
+              scrollButton.style.display = 'flex';
+            }
           });
           
-          // Performance monitoring and loading optimization
-          if (window.performance && window.performance.timing) {
-            const loadTime = window.performance.timing.loadEventEnd - window.performance.timing.navigationStart;
-            
-            // Log performance metrics (can be sent to analytics)
-            console.log(`Page loaded in ${loadTime}ms`);
-            
-            // If page loads very fast, adjust loading bar accordingly
-            if (loadTime < 500 && window.loadingController) {
-              window.loadingController.completeLoading(Math.max(100, loadTime * 0.2));
-            }
-          }
-        } catch (error) {
-          console.log('Notification initialization error:', error);
+          // Initially hide the button
+          scrollButton.style.display = 'none';
         }
-      });
+      }
       
-      // Optimize Turbo navigation events
-      document.addEventListener('turbo:before-visit', function(event) {
-        try {
-          // Hide any open dropdowns before navigation
-          document.querySelectorAll('.show').forEach(element => {
-            if (element.classList.contains('time-selector-menu')) {
-              element.classList.remove('show');
+      loadChatProfiles() {
+        fetch('/chat/profiles')
+          .then(response => response.json())
+          .then(data => {
+            if (data.default_profile_id) {
+              this.currentProfileId = data.default_profile_id;
             }
+          })
+          .catch(error => console.error('Error loading profiles:', error));
+      }
+      
+      handleQuickAction(action) {
+        switch(action) {
+          case 'predict':
+            this.showModal('video-prediction-modal');
+            break;
+          case 'compare':
+            this.addMessage('🔄 Compare my recent videos and analyze performance differences', 'user');
+            setTimeout(() => this.sendMessage(), 50);
+            break;
+          case 'analytics':
+            this.addMessage('📊 Give me insights on my current analytics and performance trends', 'user');
+            setTimeout(() => this.sendMessage(), 50);
+            break;
+          case 'trending':
+            this.addMessage('🔥 What are the trending topics I should consider for my next content?', 'user');
+            setTimeout(() => this.sendMessage(), 50);
+            break;
+        }
+      }
+      
+      analyzeVideo() {
+        const title = document.getElementById('video-title-input').value || '';
+        const url = document.getElementById('video-url-input').value || '';
+        const description = document.getElementById('video-description-input').value || '';
+        
+        if (!title && !url) {
+          alert('Please enter a video title or URL');
+          return;
+        }
+        
+        // Close modal
+        this.closeModal('video-prediction-modal');
+        
+        // Open chat if not already open
+        if (!this.chatOpen) {
+          this.toggleChat();
+        }
+        
+        // Add message to chat
+        let message = '🎬 Video Prediction Request\\n\\n';
+        if (url) message += 'URL: ' + url + '\\n';
+        if (title) message += 'Title: ' + title + '\\n';
+        if (description) message += 'Description: ' + description + '\\n';
+        message += '\\nPlease analyze this video and provide detailed performance predictions, optimization recommendations, best upload timing, and audience insights.';
+        
+        this.addMessage(message, 'user');
+        this.sendMessage();
+        
+        // Clear form
+        document.getElementById('video-title-input').value = '';
+        document.getElementById('video-url-input').value = '';
+        document.getElementById('video-description-input').value = '';
+      }
+      
+      getCoachingInsights() {
+        fetch('/chat/coaching_notifications?strategy_profile_id=' + (this.currentProfileId || ''))
+          .then(response => response.json())
+          .then(data => {
+            if (data.insights) {
+              // Switch to chat tab and add insights
+              this.switchTab('chat');
+              this.addMessage('🔔 **Coaching Insights** (Based on ' + (data.analytics_period || 'recent performance') + ')\\n\\n' + data.insights, 'ai');
+            } else if (data.error) {
+              this.addMessage('❌ **Error:** ' + data.error, 'ai');
+            }
+          })
+          .catch(error => {
+            console.error('Coaching error:', error);
+            this.addMessage('❌ **Connection Error:** Unable to get coaching insights right now.', 'ai');
           });
-        } catch (error) {
-          console.log('Turbo before-visit error:', error);
-        }
-      });
+      }
       
-      document.addEventListener('turbo:load', function(event) {
-        try {
-          // Reinitialize any components that need it after Turbo navigation
-          if (typeof initializeDashboardCharts === 'function') {
-            initializeDashboardCharts();
-          }
-        } catch (error) {
-          console.log('Turbo load error:', error);
+      showModal(modalId) {
+        document.getElementById(modalId).style.display = 'flex';
+      }
+      
+      closeModal(modalId) {
+        document.getElementById(modalId).style.display = 'none';
+      }
+      
+      toggleQuickActions() {
+        const content = document.getElementById('quick-actions-content');
+        const toggle = document.getElementById('quick-actions-toggle');
+        
+        if (this.quickActionsExpanded) {
+          // Collapse
+          content.style.display = 'none';
+          toggle.textContent = '▶';
+          toggle.style.transform = 'rotate(0deg)';
+          this.quickActionsExpanded = false;
+        } else {
+          // Expand
+          content.style.display = 'block';
+          toggle.textContent = '▼';
+          toggle.style.transform = 'rotate(0deg)';
+          this.quickActionsExpanded = true;
         }
-      });
+      }
+    }
+    
+    // Initialize chat system when DOM is loaded
+    document.addEventListener('DOMContentLoaded', function() {
+      window.chatSystem = new ChatSystem();
+    });
     </script>
   </body>
 </html>

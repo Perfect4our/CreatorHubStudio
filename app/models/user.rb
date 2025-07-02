@@ -4,9 +4,19 @@ class User < ApplicationRecord
   devise :database_authenticatable, :registerable,
          :recoverable, :rememberable, :validatable
   has_many :subscriptions, dependent: :destroy
+  has_many :daily_stats, through: :subscriptions
+  has_many :daily_view_trackings, through: :subscriptions
+  has_many :tik_tok_videos, through: :subscriptions
   
+  # AI Memory and Strategy Profile associations
+  has_many :strategy_profiles, dependent: :destroy
+  has_many :user_memories, dependent: :destroy
+  has_one :default_strategy_profile, -> { where(is_default: true) }, class_name: 'StrategyProfile'
+
   validates :email, presence: true, uniqueness: true
   validates :name, presence: true
+  
+
   
   # Permanent subscription emails (you can add more emails here)
   PERMANENT_SUBSCRIPTION_EMAILS = [
@@ -23,6 +33,8 @@ class User < ApplicationRecord
   def has_active_subscription?
     has_permanent_subscription? || subscriptions.where(active: true).exists? || stripe_subscribed?
   end
+  
+
   
   # Stripe subscription methods
   def stripe_subscribed?
@@ -140,4 +152,9 @@ class User < ApplicationRecord
       where(conditions.to_h).first
     end
   end
+  
+  # Default scope to exclude deleted users
+  scope :active, -> { where(deleted_at: nil) }
+  
+  private
 end

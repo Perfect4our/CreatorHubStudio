@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2025_06_30_025102) do
+ActiveRecord::Schema[8.0].define(version: 2025_07_02_030001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -65,6 +65,20 @@ ActiveRecord::Schema[8.0].define(version: 2025_06_30_025102) do
     t.index ["tracked_date"], name: "index_daily_view_trackings_on_tracked_date"
   end
 
+  create_table "strategy_profiles", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "name", null: false
+    t.text "description"
+    t.text "memory_summary", default: ""
+    t.boolean "is_default", default: false
+    t.json "settings", default: {}
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["name"], name: "index_strategy_profiles_on_name"
+    t.index ["user_id", "is_default"], name: "index_strategy_profiles_on_user_id_and_is_default"
+    t.index ["user_id"], name: "index_strategy_profiles_on_user_id"
+  end
+
   create_table "subscriptions", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.string "tiktok_uid"
@@ -114,6 +128,21 @@ ActiveRecord::Schema[8.0].define(version: 2025_06_30_025102) do
     t.index ["subscription_id"], name: "index_tik_tok_videos_on_subscription_id"
   end
 
+  create_table "user_memories", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "strategy_profile_id", null: false
+    t.string "memory_type", default: "conversation", null: false
+    t.text "content", null: false
+    t.json "metadata", default: {}
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["strategy_profile_id", "memory_type"], name: "index_user_memories_on_strategy_profile_id_and_memory_type"
+    t.index ["strategy_profile_id"], name: "index_user_memories_on_strategy_profile_id"
+    t.index ["user_id", "created_at"], name: "index_user_memories_on_user_id_and_created_at"
+    t.index ["user_id", "strategy_profile_id"], name: "index_user_memories_on_user_id_and_strategy_profile_id"
+    t.index ["user_id"], name: "index_user_memories_on_user_id"
+  end
+
   create_table "users", force: :cascade do |t|
     t.string "email"
     t.string "name"
@@ -140,6 +169,9 @@ ActiveRecord::Schema[8.0].define(version: 2025_06_30_025102) do
   add_foreign_key "analytics_snapshots", "subscriptions"
   add_foreign_key "daily_stats", "subscriptions"
   add_foreign_key "daily_view_trackings", "subscriptions"
+  add_foreign_key "strategy_profiles", "users"
   add_foreign_key "subscriptions", "users"
   add_foreign_key "tik_tok_videos", "subscriptions"
+  add_foreign_key "user_memories", "strategy_profiles"
+  add_foreign_key "user_memories", "users"
 end

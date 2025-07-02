@@ -4,6 +4,7 @@ pin "application"
 pin "@hotwired/turbo-rails", to: "turbo.min.js"
 pin "@hotwired/stimulus", to: "stimulus.min.js"
 
+
 pin_all_from "app/javascript/controllers", under: "controllers"
 pin_all_from "app/javascript/channels", under: "channels"
 pin "@rails/actioncable", to: "actioncable.esm.js"
@@ -50,3 +51,5 @@ pin "d3-zoom", to: "https://ga.jspm.io/npm:d3-zoom@3.0.0/src/index.js"
 pin "internmap" # @2.0.3
 pin "delaunator" # @5.0.1
 pin "robust-predicates" # @3.0.2
+
+
