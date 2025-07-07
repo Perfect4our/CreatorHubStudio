@@ -7,6 +7,8 @@ class User < ApplicationRecord
   has_many :daily_stats, through: :subscriptions
   has_many :daily_view_trackings, through: :subscriptions
   has_many :tik_tok_videos, through: :subscriptions
+  has_many :youtube_daily_metrics, dependent: :destroy
+  has_many :youtube_channel_stats, dependent: :destroy
   
   # AI Memory and Strategy Profile associations
   has_many :strategy_profiles, dependent: :destroy

@@ -31,6 +31,26 @@ production:
     args: []
     schedule: every 6 hours
 
+  fetch_youtube_analytics:
+    class: FetchYouTubeAnalyticsJob
+    queue: default
+    schedule: at 3am every day
+
+  sync_youtube_analytics:
+    class: SyncYoutubeAnalyticsJob
+    queue: default
+    schedule: every 1 hour
+
+refresh_views_batch_job:
+  cron: "*/30 * * * *"
+  class: RefreshViewsBatchJob
+  queue: default
+
+data_integrity_watchdog_job:
+  cron: "0 4 * * *"
+  class: DataIntegrityWatchdogJob
+  queue: default
+
 development:
   snapshot_stats:
     class: SnapshotStatsJob
@@ -52,3 +72,28 @@ development:
     queue: default
     args: []
     schedule: every 6 hours
+
+  fetch_youtube_analytics:
+    class: FetchYouTubeAnalyticsJob
+    queue: default
+    schedule: at 3am every day
+
+  sync_youtube_analytics:
+    class: SyncYoutubeAnalyticsJob
+    queue: default
+    schedule: every 1 hour
+
+youtube_analytics_hourly_job:
+  cron: "0 * * * *"
+  class: "YoutubeAnalyticsHourlyJob"
+  queue: default
+
+refresh_youtube_tokens_job:
+  cron: "10 * * * *"
+  class: "RefreshYoutubeTokensJob"
+  queue: default
+
+backfill_missing_view_data_job:
+  cron: "0 3 * * 0"
+  class: "BackfillMissingViewDataJob"
+  queue: default

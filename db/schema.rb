@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2025_07_02_030001) do
+ActiveRecord::Schema[8.0].define(version: 2025_07_05_145000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -55,8 +55,6 @@ ActiveRecord::Schema[8.0].define(version: 2025_07_02_030001) do
     t.datetime "updated_at", null: false
     t.date "date"
     t.string "platform"
-    t.index ["date"], name: "index_daily_view_trackings_on_date"
-    t.index ["subscription_id", "date"], name: "index_daily_view_trackings_on_sub_and_date"
     t.index ["subscription_id", "id"], name: "index_daily_view_trackings_on_subscription_and_id"
     t.index ["subscription_id", "tracked_date"], name: "index_daily_tracking_lookup"
     t.index ["subscription_id", "tracked_date"], name: "index_daily_tracking_unique", unique: true
@@ -94,6 +92,10 @@ ActiveRecord::Schema[8.0].define(version: 2025_07_02_030001) do
     t.string "account_name"
     t.string "account_username"
     t.string "channel_id"
+    t.datetime "last_analytics_sync"
+    t.boolean "analytics_data_available", default: false
+    t.text "analytics_sync_error"
+    t.index ["last_analytics_sync"], name: "index_subscriptions_on_last_analytics_sync"
     t.index ["user_id", "active"], name: "index_subscriptions_on_user_and_active"
     t.index ["user_id", "platform", "active"], name: "index_subscriptions_on_user_platform_active"
     t.index ["user_id", "platform", "channel_id"], name: "index_subscriptions_on_user_platform_channel", unique: true
@@ -163,7 +165,110 @@ ActiveRecord::Schema[8.0].define(version: 2025_07_02_030001) do
     t.datetime "billing_viewed_at"
     t.datetime "subscription_status_acknowledged_at"
     t.string "uid"
+    t.string "timezone"
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
+  end
+
+  create_table "youtube_analytics_data", force: :cascade do |t|
+    t.bigint "subscription_id", null: false
+    t.string "channel_id", null: false
+    t.date "date", null: false
+    t.integer "views", default: 0
+    t.integer "subscribers_gained", default: 0
+    t.integer "subscribers_lost", default: 0
+    t.integer "net_subscribers", default: 0
+    t.decimal "estimated_revenue", precision: 10, scale: 4, default: "0.0"
+    t.decimal "ad_revenue", precision: 10, scale: 4, default: "0.0"
+    t.decimal "red_revenue", precision: 10, scale: 4, default: "0.0"
+    t.integer "estimated_minutes_watched", default: 0
+    t.text "raw_analytics_data"
+    t.datetime "fetched_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["channel_id", "date"], name: "index_youtube_analytics_data_on_channel_id_and_date"
+    t.index ["date"], name: "index_youtube_analytics_data_on_date"
+    t.index ["fetched_at"], name: "index_youtube_analytics_data_on_fetched_at"
+    t.index ["subscription_id", "date"], name: "index_youtube_analytics_data_on_subscription_id_and_date", unique: true
+    t.index ["subscription_id"], name: "index_youtube_analytics_data_on_subscription_id"
+  end
+
+  create_table "youtube_analytics_snapshots", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "platform", null: false
+    t.date "analytics_date", null: false
+    t.integer "views", default: 0, null: false
+    t.float "watch_time_hours", default: 0.0, null: false
+    t.integer "subscribers_gained", default: 0, null: false
+    t.decimal "estimated_revenue_usd", precision: 8, scale: 2, default: "0.0", null: false
+    t.jsonb "raw_payload"
+    t.datetime "fetched_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["analytics_date"], name: "index_youtube_analytics_snapshots_on_analytics_date"
+    t.index ["user_id", "platform", "analytics_date"], name: "index_youtube_snapshots_on_user_platform_date", unique: true
+    t.index ["user_id"], name: "index_youtube_analytics_snapshots_on_user_id"
+  end
+
+  create_table "youtube_api_logs", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "operation", null: false
+    t.date "analytics_date"
+    t.text "error_message"
+    t.jsonb "metadata"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["analytics_date"], name: "index_youtube_api_logs_on_analytics_date"
+    t.index ["operation"], name: "index_youtube_api_logs_on_operation"
+    t.index ["user_id"], name: "index_youtube_api_logs_on_user_id"
+  end
+
+  create_table "youtube_channel_stats", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "channel_id", null: false
+    t.datetime "fetched_at", null: false
+    t.integer "total_views"
+    t.integer "watch_time_minutes"
+    t.integer "subscribers_gained"
+    t.integer "revenue_cents"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "channel_id"], name: "index_yt_channel_stats_on_user_and_channel", unique: true
+    t.index ["user_id"], name: "index_youtube_channel_stats_on_user_id"
+  end
+
+  create_table "youtube_daily_metrics", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.date "analytics_date", null: false
+    t.integer "views"
+    t.float "watch_time_hours"
+    t.integer "subscribers"
+    t.decimal "revenue", precision: 8, scale: 2
+    t.integer "api_status", default: 0, null: false
+    t.text "error_message"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "channel_id"
+    t.date "date"
+    t.integer "watch_time_minutes"
+    t.integer "revenue_cents"
+    t.string "source"
+    t.string "status"
+    t.index ["channel_id", "date"], name: "index_yt_daily_metrics_on_channel_and_date"
+    t.index ["user_id", "analytics_date"], name: "index_yt_daily_metrics_on_user_and_date", unique: true
+    t.index ["user_id"], name: "index_youtube_daily_metrics_on_user_id"
+  end
+
+  create_table "youtube_view_spikes", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.date "analytics_date", null: false
+    t.string "spike_type", null: false
+    t.string "video_id"
+    t.text "message"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.text "insight_text"
+    t.index ["user_id", "analytics_date"], name: "index_yt_view_spikes_on_user_and_date", unique: true
+    t.index ["user_id"], name: "index_youtube_view_spikes_on_user_id"
   end
 
   add_foreign_key "analytics_snapshots", "subscriptions"
@@ -174,4 +279,10 @@ ActiveRecord::Schema[8.0].define(version: 2025_07_02_030001) do
   add_foreign_key "tik_tok_videos", "subscriptions"
   add_foreign_key "user_memories", "strategy_profiles"
   add_foreign_key "user_memories", "users"
+  add_foreign_key "youtube_analytics_data", "subscriptions"
+  add_foreign_key "youtube_analytics_snapshots", "users"
+  add_foreign_key "youtube_api_logs", "users"
+  add_foreign_key "youtube_channel_stats", "users"
+  add_foreign_key "youtube_daily_metrics", "users"
+  add_foreign_key "youtube_view_spikes", "users"
 end

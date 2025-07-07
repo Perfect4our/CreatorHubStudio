@@ -52,4 +52,10 @@ pin "internmap" # @2.0.3
 pin "delaunator" # @5.0.1
 pin "robust-predicates" # @3.0.2
 
+pin "react", to: "https://ga.jspm.io/npm:react@18.2.0/index.js"
+pin "react-dom", to: "https://ga.jspm.io/npm:react-dom@18.2.0/index.js"
+pin "html2pdf.js", to: "https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js"
+
+pin_all_from "app/javascript/components", under: "components"
+
 

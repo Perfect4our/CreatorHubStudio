@@ -1,0 +1,176 @@
+#!/usr/bin/env ruby
+
+# Fix Google OAuth for Demo Video
+# Usage: ./bin/fix_google_oauth_for_demo
+
+require 'fileutils'
+
+# Change to the Rails app directory
+APP_ROOT = File.expand_path('..', __dir__)
+FileUtils.chdir APP_ROOT
+
+puts "\n🎬 Google OAuth Demo Fix"
+puts "=" * 40
+
+puts "\n🔧 STEP 1: Understanding the Issues"
+puts "-" * 30
+puts "1. CORS Error: Your app is redirecting from localhost to Google correctly"
+puts "2. Google Verification: This is normal for development apps"
+puts "3. Demo Solution: You can bypass the warning for demos"
+
+puts "\n🛡️ STEP 2: Google App Verification Bypass"
+puts "-" * 30
+puts "The 'Google hasn't verified this app' warning appears because:"
+puts "  • Your app is in development mode"
+puts "  • Google requires verification for production apps"
+puts "  • This is NORMAL and EXPECTED for development"
+
+puts "\n✅ TO BYPASS FOR DEMO:"
+puts "1. On the Google warning screen, click 'Advanced' (bottom left)"
+puts "2. Click 'Go to [your app name] (unsafe)' link"
+puts "3. This will continue the OAuth flow normally"
+puts "4. You only need to do this once per Google account"
+
+puts "\n🔧 STEP 3: Fixing CORS Issues"
+puts "-" * 30
+
+# Check if we need to update any CORS settings
+cors_config_exists = File.exist?('config/initializers/cors.rb')
+puts "CORS configuration: #{cors_config_exists ? 'Present' : 'Not found'}"
+
+unless cors_config_exists
+  puts "Creating CORS configuration for development..."
+  
+  cors_content = <<~RUBY
+    # CORS configuration for development
+    Rails.application.config.middleware.insert_before 0, Rack::Cors do
+      allow do
+        origins '*'
+        resource '*',
+          headers: :any,
+          methods: [:get, :post, :put, :patch, :delete, :options, :head],
+          credentials: false
+      end
+    end if Rails.env.development?
+  RUBY
+  
+  File.write('config/initializers/cors.rb', cors_content)
+  puts "  ✅ Created config/initializers/cors.rb"
+end
+
+puts "\n🌐 STEP 4: Testing OAuth URL"
+puts "-" * 30
+
+begin
+  require 'bundler/setup'
+  require './config/environment'
+  
+  service = YoutubeService.new
+  redirect_uri = "http://localhost:3000/auth/youtube/callback"
+  oauth_url = service.oauth_url(redirect_uri, true)
+  
+  puts "✅ OAuth URL generated successfully"
+  puts "  Full URL: #{oauth_url}"
+  
+  # Parse the URL to show key components
+  uri = URI(oauth_url)
+  params = URI.decode_www_form(uri.query).to_h
+  
+  puts "\nOAuth Parameters:"
+  puts "  Client ID: #{params['client_id'][0..20]}..." if params['client_id']
+  puts "  Redirect URI: #{params['redirect_uri']}"
+  puts "  Scopes: #{params['scope']&.split(' ')&.count} scopes"
+  
+rescue => e
+  puts "❌ Error generating OAuth URL: #{e.message}"
+end
+
+puts "\n📋 STEP 5: Demo Video Instructions"
+puts "-" * 30
+puts "For your demo video, follow these steps:"
+puts ""
+puts "1. 🎬 Start recording your screen"
+puts ""
+puts "2. 🌐 Navigate to: http://localhost:3000/subscriptions"
+puts ""
+puts "3. 🔘 Click 'Connect YouTube' button"
+puts ""
+puts "4. ⚠️  When you see 'Google hasn't verified this app':"
+puts "   • Say: 'This warning is normal for development apps'"
+puts "   • Click 'Advanced' at the bottom"
+puts "   • Click 'Go to [app name] (unsafe)'"
+puts "   • Explain: 'In production, this would be verified by Google'"
+puts ""
+puts "5. ✅ Complete the Google OAuth:"
+puts "   • Select your Google account"
+puts "   • Click 'Allow' to grant permissions"
+puts "   • You'll be redirected back to your app"
+puts ""
+puts "6. 🎉 Show the successful connection:"
+puts "   • Dashboard with YouTube data"
+puts "   • Connected account in the list"
+puts "   • Real analytics if available"
+
+puts "\n🎯 STEP 6: Demo Script Suggestions"
+puts "-" * 30
+puts "Here's what to say in your demo:"
+puts ""
+puts "\"Now I'll connect my YouTube account to demonstrate the OAuth integration.\""
+puts "\"I'll click the Connect YouTube button...\""
+puts "\"This warning from Google is expected during development - real production\""
+puts "\"apps would be verified by Google. I'll click Advanced and continue...\""
+puts "\"And now I'll authorize the app to access my YouTube data...\""
+puts "\"Perfect! The app has successfully connected to my YouTube account\""
+puts "\"and is now pulling real analytics data.\""
+
+puts "\n🔧 STEP 7: Alternative Demo Options"
+puts "-" * 30
+puts "If OAuth is problematic for the demo, you have these options:"
+puts ""
+puts "1. 📊 Show Mock Data:"
+puts "   • Use the mock data that's already in your app"
+puts "   • Explain: 'This shows sample data, real connection works the same'"
+puts ""
+puts "2. 🎬 Pre-record Connection:"
+puts "   • Record the OAuth flow separately"
+puts "   • Show the result in your main demo"
+puts ""
+puts "3. 🔗 Use Test Account:"
+puts "   • Create a Google test account specifically for demos"
+puts "   • Already authorize it before the demo"
+
+puts "\n🚀 STEP 8: Quick Test"
+puts "-" * 30
+
+begin
+  # Test if server is running
+  require 'net/http'
+  uri = URI('http://localhost:3000/subscriptions')
+  response = Net::HTTP.get_response(uri)
+  
+  if response.code.to_i < 400
+    puts "✅ Server is running - ready for demo!"
+    puts "  Demo URL: http://localhost:3000/subscriptions"
+  else
+    puts "⚠️  Server issue - restart Rails server"
+    puts "  Run: rails server"
+  end
+rescue => e
+  puts "❌ Server not accessible: #{e.message}"
+  puts "  Make sure to run: rails server"
+end
+
+puts "\n💡 Pro Tips for Demo"
+puts "-" * 30
+puts "• Have a backup plan (mock data) ready"
+puts "• Practice the OAuth flow beforehand"
+puts "• Explain the verification warning confidently"
+puts "• Show the real data if connection succeeds"
+puts "• Emphasize this is production-ready code"
+
+puts "\n" + "=" * 40
+puts "🎬 Demo preparation complete!"
+puts "Ready to record your YouTube connection demo!"
+puts "=" * 40
+
+exit 0 

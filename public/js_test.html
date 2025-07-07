@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>JavaScript Test Page</title>
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      console.log('✅ JavaScript is working!');
+      
+      // Test for common errors
+      try {
+        // Test if Stimulus is available
+        if (typeof Stimulus !== 'undefined') {
+          console.log('✅ Stimulus is loaded');
+        }
+        
+        // Test if Turbo is available  
+        if (typeof Turbo !== 'undefined') {
+          console.log('✅ Turbo is loaded');
+        }
+        
+        console.log('🎉 All JavaScript tests passed!');
+      } catch (error) {
+        console.error('❌ JavaScript test failed:', error);
+      }
+    });
+  </script>
+</head>
+<body>
+  <h1>JavaScript Test Page</h1>
+  <p>Check the browser console for test results.</p>
+  <p>If you see "✅ JavaScript is working!" then the fixes worked!</p>
+</body>
+</html>

@@ -1,0 +1,166 @@
+#!/usr/bin/env ruby
+
+require_relative '../config/environment'
+
+puts "🐛 DEBUG: Video Prediction Analysis"
+puts "=" * 60
+
+# Test with the actual URL from the user
+test_video_data = {
+  'title' => '',
+  'url' => 'https://www.youtube.com/watch?v=jp7tUKHEtSg',
+  'description' => ''
+}
+
+puts "\n📹 Test Video Data:"
+puts "Title: '#{test_video_data['title']}'"
+puts "Description: '#{test_video_data['description']}'"
+puts "URL: #{test_video_data['url']}"
+
+puts "\n🔍 STEP-BY-STEP DEBUG ANALYSIS:"
+puts "-" * 40
+
+begin
+  # Test 1: Basic data validation
+  puts "\n1️⃣ Testing Basic Data Validation..."
+  if test_video_data['title'].blank? && test_video_data['url'].blank?
+    puts "❌ ERROR: Both title and URL are empty"
+    exit 1
+  else
+    puts "✅ Data validation passed"
+  end
+
+  # Test 2: Controller instantiation
+  puts "\n2️⃣ Testing Controller Instantiation..."
+  controller = ChatController.new
+  puts "✅ Controller created successfully"
+
+  # Test 3: User setup (simulate logged in user)
+  puts "\n3️⃣ Testing User Context..."
+  user = User.first || User.create!(
+    email: 'debug@test.com',
+    password: 'password123',
+    permanent_subscription: true
+  )
+  controller.instance_variable_set(:@current_user, user)
+  
+  def controller.current_user
+    @current_user
+  end
+  puts "✅ User context set: #{user.email}"
+
+  # Test 4: Strategy Profile
+  puts "\n4️⃣ Testing Strategy Profile..."
+  profile = controller.send(:get_current_strategy_profile, nil)
+  puts "✅ Profile created: #{profile.name}"
+
+  # Test 5: Individual Analysis Methods
+  puts "\n5️⃣ Testing Individual Analysis Methods..."
+  
+  puts "\n   📝 Title Quality Assessment..."
+  begin
+    title_result = controller.send(:assess_title_quality, test_video_data['title'])
+    puts "   ✅ Title analysis: #{title_result}"
+  rescue => e
+    puts "   ❌ Title analysis failed: #{e.message}"
+    puts "   📍 Backtrace: #{e.backtrace.first(3).join("\n   ")}"
+  end
+
+  puts "\n   📄 Description Quality Assessment..."
+  begin
+    desc_result = controller.send(:assess_description_quality, test_video_data['description'])
+    puts "   ✅ Description analysis: #{desc_result}"
+  rescue => e
+    puts "   ❌ Description analysis failed: #{e.message}"
+    puts "   📍 Backtrace: #{e.backtrace.first(3).join("\n   ")}"
+  end
+
+  puts "\n   🎬 Content Type Identification..."
+  begin
+    content_type = controller.send(:identify_content_type, test_video_data)
+    puts "   ✅ Content type: #{content_type}"
+  rescue => e
+    puts "   ❌ Content type failed: #{e.message}"
+    puts "   📍 Backtrace: #{e.backtrace.first(3).join("\n   ")}"
+  end
+
+  puts "\n   📺 YouTube Metadata Extraction..."
+  begin
+    youtube_data = controller.send(:extract_youtube_metadata, test_video_data['url'])
+    puts "   ✅ YouTube metadata: #{youtube_data}"
+  rescue => e
+    puts "   ❌ YouTube metadata failed: #{e.message}"
+    puts "   📍 Backtrace: #{e.backtrace.first(3).join("\n   ")}"
+  end
+
+  puts "\n   🌟 Seasonal Relevance (LIKELY CULPRIT)..."
+  begin
+    seasonal_result = controller.send(:assess_seasonal_relevance, test_video_data)
+    puts "   ✅ Seasonal analysis: #{seasonal_result}"
+  rescue => e
+    puts "   ❌ SEASONAL ANALYSIS FAILED: #{e.message}"
+    puts "   📍 This is likely the source of your 500 error!"
+    puts "   📍 Backtrace: #{e.backtrace.first(5).join("\n   ")}"
+    puts "\n   🔧 DEBUG INFO:"
+    puts "      - video_data['title']: #{test_video_data['title'].inspect}"
+    puts "      - video_data['description']: #{test_video_data['description'].inspect}"
+    puts "      - title class: #{test_video_data['title'].class}"
+    puts "      - description class: #{test_video_data['description'].class}"
+  end
+
+  puts "\n   🚀 Viral Indicators..."
+  begin
+    viral_result = controller.send(:assess_viral_indicators, test_video_data)
+    puts "   ✅ Viral analysis: #{viral_result}"
+  rescue => e
+    puts "   ❌ Viral analysis failed: #{e.message}"
+    puts "   📍 Backtrace: #{e.backtrace.first(3).join("\n   ")}"
+  end
+
+  # Test 6: Full Analysis Chain
+  puts "\n6️⃣ Testing Full Analysis Chain..."
+  begin
+    puts "   🔄 Running perform_comprehensive_video_analysis..."
+    analysis_result = controller.send(:perform_comprehensive_video_analysis, test_video_data, profile)
+    puts "   ✅ Full analysis completed!"
+    puts "   📊 Confidence: #{analysis_result[:confidence]}%"
+    puts "   🔍 Sources: #{analysis_result[:sources].join(', ')}"
+  rescue => e
+    puts "   ❌ FULL ANALYSIS FAILED: #{e.message}"
+    puts "   📍 This is your 500 error source!"
+    puts "   📍 Backtrace:"
+    e.backtrace.first(10).each_with_index do |line, i|
+      puts "      #{i + 1}. #{line}"
+    end
+  end
+
+  # Test 7: OpenAI Connection (if we get this far)
+  puts "\n7️⃣ Testing OpenAI Connection..."
+  begin
+    api_key = Rails.application.credentials.dig(:openai, :api_key) || ENV['OPENAI_API_KEY']
+    if api_key.present?
+      puts "   ✅ OpenAI API key found: #{api_key[0..10]}..."
+    else
+      puts "   ⚠️  No OpenAI API key found"
+    end
+  rescue => e
+    puts "   ❌ OpenAI check failed: #{e.message}"
+  end
+
+rescue => e
+  puts "\n💥 FATAL ERROR in debug script:"
+  puts "Message: #{e.message}"
+  puts "Class: #{e.class}"
+  puts "\nFull Backtrace:"
+  e.backtrace.each_with_index do |line, i|
+    puts "  #{i + 1}. #{line}"
+  end
+end
+
+puts "\n" + "=" * 60
+puts "🏁 Debug analysis complete!"
+puts "\n💡 RECOMMENDATIONS:"
+puts "1. Check the method that failed above"
+puts "2. Look for nil/empty string handling issues"
+puts "3. Fix string interpolation with nil values"
+puts "4. Test with different video data combinations"

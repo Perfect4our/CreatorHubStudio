@@ -103,6 +103,10 @@ Rails.application.routes.draw do
       resources :videos, only: [:index, :show]
       
       resources :strategy_profiles, only: [:index, :create, :show, :update, :destroy]
+
+      # YouTube daily metrics endpoints
+      get 'youtube_daily_metrics', to: 'youtube_daily_metrics#index'
+      post 'youtube_daily_metrics/refresh', to: 'youtube_daily_metrics#refresh'
     end
   end
   
@@ -126,6 +130,12 @@ Rails.application.routes.draw do
   get 'terms', to: 'pages#terms'
   get 'posthog_test', to: 'pages#posthog_test'
   get 'button_test', to: 'pages#button_test'
+
+  if Rails.env.development?
+    namespace :admin do
+      get 'fetch_youtube_data', to: 'youtube_data#fetch'
+    end
+  end
 
 
 end

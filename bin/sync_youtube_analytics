@@ -1,0 +1,58 @@
+#!/usr/bin/env ruby
+
+require_relative '../config/environment'
+
+puts "🚀 Starting Daily YouTube Analytics Sync..."
+puts "=" * 50
+
+# Find all active YouTube subscriptions
+youtube_subscriptions = Subscription.where(platform: 'youtube', active: true)
+
+if youtube_subscriptions.empty?
+  puts "❌ No active YouTube subscriptions found"
+  exit 0
+end
+
+puts "📊 Found #{youtube_subscriptions.count} YouTube subscriptions to sync"
+
+youtube_subscriptions.each do |subscription|
+  puts "\n🎯 Processing: #{subscription.account_name || subscription.channel_id}"
+  
+  begin
+    youtube_service = YoutubeService.new(subscription)
+    
+    unless youtube_service.analytics_api_available?
+      puts "   ⚠️  Analytics API not available"
+      next
+    end
+    
+    # Fetch last 3 days to catch any delayed data
+    end_date = Date.current
+    start_date = 3.days.ago.to_date
+    
+    puts "   📅 Syncing #{start_date} to #{end_date}"
+    
+    success = youtube_service.fetch_and_store_analytics_data(start_date, end_date)
+    
+    if success
+      total_records = subscription.youtube_analytics_data.count
+      latest_data = subscription.youtube_analytics_data.recent.first
+      
+      puts "   ✅ Success! Total records: #{total_records}"
+      if latest_data
+        puts "   📈 Latest: #{latest_data.date} - #{latest_data.views} views"
+      end
+    else
+      puts "   ❌ Failed: #{subscription.analytics_sync_error}"
+    end
+    
+  rescue => e
+    puts "   💥 Error: #{e.message}"
+  end
+  
+  # Rate limiting - be respectful of API quotas
+  sleep(2)
+end
+
+puts "\n🎉 Daily YouTube Analytics sync completed!"
+puts "📊 Run this script daily via cron or scheduler for automatic updates" 

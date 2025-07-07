@@ -2,3 +2,10 @@
 import "@hotwired/turbo-rails"
 import "controllers"
 import "channels"
+
+import "utils/global_loader"
+
+if (new URLSearchParams(window.location.search).get('debug') === 'true') {
+  window.DEBUG_VIEWS = true;
+  console.info('[CreatorHub DEBUG] Debug mode enabled via ?debug=true');
+}

@@ -1,0 +1,86 @@
+#!/usr/bin/env ruby
+
+require_relative '../config/environment'
+
+puts "🤖 Full Chat Flow Test"
+puts "=" * 40
+
+begin
+  # 1. Get or create test user
+  user = User.find_by(email: 'admin@example.com') || User.first
+  if user.nil?
+    puts "❌ No test user found"
+    exit 1
+  end
+  
+  puts "✅ Test user: #{user.email} (ID: #{user.id})"
+  
+  # 2. Get or create strategy profile
+  profile = StrategyProfile.find_or_create_default_for_user(user)
+  puts "✅ Strategy profile: #{profile.name} (ID: #{profile.id})"
+  
+  # 3. Test ChatController instantiation
+  controller = ChatController.new
+  
+  # Mock the required controller environment
+  request = ActionDispatch::TestRequest.create('REQUEST_METHOD' => 'POST', 'PATH_INFO' => '/chat')
+  controller.request = request
+  controller.response = ActionDispatch::Response.new
+  
+  # Mock current_user
+  controller.define_singleton_method(:current_user) { user }
+  controller.define_singleton_method(:user_signed_in?) { true }
+  
+  puts "✅ Controller setup: SUCCESS"
+  
+  # 4. Test the problematic methods that caused the original error
+  puts "\n🔧 Testing problematic methods:"
+  
+  # Test get_user_analytics_summary (this calls tik_tok_videos)
+  analytics_summary = controller.send(:get_user_analytics_summary)
+  puts "✅ get_user_analytics_summary: SUCCESS"
+  puts "   └─ Output: #{analytics_summary}"
+  
+  # Test get_videos_for_comparison
+  videos = controller.send(:get_videos_for_comparison, 'recent')
+  puts "✅ get_videos_for_comparison: SUCCESS"
+  puts "   └─ Videos found: #{videos.count}"
+  
+  # Test get_recent_performance_summary
+  perf_summary = controller.send(:get_recent_performance_summary)
+  puts "✅ get_recent_performance_summary: SUCCESS"
+  puts "   └─ Output: #{perf_summary || 'No recent performance data'}"
+  
+  # 5. Test system prompt building
+  system_prompt = controller.send(:build_system_prompt, profile)
+  puts "✅ build_system_prompt: SUCCESS"
+  puts "   └─ Length: #{system_prompt.length} characters"
+  
+  # 6. Test user context building
+  user_context = controller.send(:build_user_context, "Hello!", profile)
+  puts "✅ build_user_context: SUCCESS"
+  puts "   └─ Length: #{user_context.length} characters"
+  
+  # 7. Test memory operations
+  memory = UserMemory.add_conversation_memory(
+    user, 
+    profile, 
+    "Test message", 
+    "Test AI response"
+  )
+  puts "✅ Memory creation: SUCCESS (ID: #{memory.id})"
+  
+  # Clean up test memory
+  memory.destroy
+  puts "✅ Memory cleanup: SUCCESS"
+  
+  puts "\n🎉 FULL CHAT FLOW TEST: PASSED"
+  puts "💡 The chat system should now work correctly!"
+  puts "💡 You can now test it in your browser at http://localhost:3000"
+  
+rescue => e
+  puts "❌ Chat flow test error: #{e.message}"
+  puts "   Stack trace:"
+  e.backtrace.first(5).each { |line| puts "     #{line}" }
+  puts "\n💡 This indicates there may still be issues to fix."
+end 

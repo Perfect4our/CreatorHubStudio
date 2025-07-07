@@ -1,0 +1,236 @@
+#!/usr/bin/env ruby
+
+require_relative '../config/environment'
+
+puts "🔍 Full Dashboard Render Test"
+puts "=" * 50
+
+# Simulate Rails controller environment
+class TestController
+  include Rails.application.routes.url_helpers
+  include ActionView::Helpers::TagHelper
+  include ActionView::Helpers::TextHelper
+  
+  def initialize(user)
+    @user = user
+  end
+  
+  def simulate_dashboard_action
+    # Simulate what PagesController#dashboard does
+    @user = User.find_by(email: 'perfect4ouryt@gmail.com')
+    @subscriptions = @user.subscriptions.active.includes(:daily_stats, :daily_view_trackings, :youtube_analytics_data)
+    @selected_platform = nil
+    @selected_time_window = '28'
+    @has_permanent_access = @user.has_permanent_subscription?
+    
+    puts "📊 Controller Variables Set:"
+    puts "   User: #{@user.email}"
+    puts "   Subscriptions: #{@subscriptions.count}"
+    puts "   Platform: #{@selected_platform || 'All'}"
+    puts "   Time window: #{@selected_time_window}"
+    puts "   Permanent access: #{@has_permanent_access}"
+    
+    # Load dashboard data (this calls calculate_chart_data)
+    load_dashboard_data
+    
+    puts "\n📋 After load_dashboard_data:"
+    puts "   @chart_data present: #{@chart_data.present?}"
+    puts "   @chart_data class: #{@chart_data.class}"
+    
+    if @chart_data.present?
+      puts "   @chart_data keys: #{@chart_data.keys}"
+      puts "   @chart_data[:has_enough_data]: #{@chart_data[:has_enough_data]}"
+      
+      if @chart_data[:chart_data] && @chart_data[:chart_data]['youtube']
+        youtube_views = @chart_data[:chart_data]['youtube'][:views]
+        puts "   YouTube views data: #{youtube_views.first(5)}... (#{youtube_views.length} points)"
+        puts "   Total YouTube views: #{youtube_views.sum}"
+      end
+    else
+      puts "   ❌ @chart_data is empty!"
+    end
+    
+    # Test template conditions
+    puts "\n🔍 Template Condition Tests:"
+    
+    # Test main chart condition (what we just fixed)
+    condition1 = @chart_data&.present? && @chart_data[:has_enough_data]
+    puts "   Main chart condition: #{condition1}"
+    
+    # Test if there might be other issues
+    puts "   @chart_data.nil?: #{@chart_data.nil?}"
+    puts "   @chart_data.empty?: #{@chart_data.respond_to?(:empty?) ? @chart_data.empty? : 'N/A'}"
+    puts "   @chart_data[:chart_data] present: #{@chart_data[:chart_data].present? if @chart_data}"
+    
+    return {
+      chart_data: @chart_data,
+      chart_labels: @chart_labels,
+      platform_data: @platform_data,
+      condition_result: condition1
+    }
+  end
+  
+  private
+  
+  def load_dashboard_data
+    @all_subscriptions_count = @user.subscriptions.count
+    @active_subscriptions_count = @subscriptions.count
+    
+    if @subscriptions.any? || @has_permanent_access
+      @chart_data = calculate_chart_data
+      @chart_labels = @chart_data[:chart_labels]
+      @platform_data = @chart_data[:platform_data]
+      
+      calculate_summary_stats
+      build_analytics_data
+    else
+      @chart_data = { has_enough_data: false }
+      @chart_labels = []
+      @platform_data = {}
+    end
+  end
+  
+  def calculate_chart_data
+    @time_window_days = @selected_time_window.to_i
+    start_date = @time_window_days.days.ago.to_date
+    end_date = Date.current
+    
+    chart_labels = (start_date..end_date).map { |date| date.strftime('%Y-%m-%d') }
+    chart_data = {}
+    platform_data = {}
+    
+    @subscriptions.find_each do |subscription|
+      platform = subscription.platform
+      has_enough_data = false
+      
+      if platform == 'youtube'
+        begin
+          youtube_service = YoutubeService.new(subscription)
+          analytics_data = youtube_service.get_smart_analytics_data(start_date, end_date)
+          
+          if analytics_data[:has_data]
+            platform_views = analytics_data[:views]
+            platform_followers = analytics_data[:subscribers] 
+            platform_revenue = analytics_data[:revenue]
+            
+            if youtube_service.analytics_api_available?
+              channel_info = youtube_service.get_channel_info
+              current_views = channel_info[:view_count] || 0
+              current_followers = channel_info[:subscriber_count] || 0
+            else
+              latest_cached = subscription.youtube_analytics_data.recent.first
+              current_views = latest_cached&.views || 0
+              current_followers = latest_cached&.net_subscribers || 0
+            end
+            
+            current_revenue = platform_revenue.sum
+            has_enough_data = analytics_data[:total_days] >= 2
+          else
+            platform_views = []
+            platform_followers = []
+            platform_revenue = []
+            current_views = 0
+            current_followers = 0
+            current_revenue = 0
+            has_enough_data = false
+          end
+          
+        rescue => e
+          puts "       Error processing YouTube: #{e.message}"
+          platform_views = []
+          platform_followers = []
+          platform_revenue = []
+          current_views = 0
+          current_followers = 0
+          current_revenue = 0
+          has_enough_data = false
+        end
+      else
+        # Handle other platforms
+        platform_views = []
+        platform_followers = []
+        platform_revenue = []
+        current_views = 0
+        current_followers = 0
+        current_revenue = 0
+        has_enough_data = false
+      end
+      
+      # Fill missing days
+      if platform_views.length < chart_labels.length
+        missing_days = chart_labels.length - platform_views.length
+        platform_views = [0] * missing_days + platform_views
+        platform_followers = [0] * missing_days + platform_followers
+        platform_revenue = [0] * missing_days + platform_revenue
+      end
+      
+      chart_data[platform] = {
+        dates: chart_labels,
+        views: platform_views,
+        followers: platform_followers,
+        revenue: platform_revenue
+      }
+      
+      platform_data[platform] = {
+        has_tracking_data: true,
+        total_views: current_views,
+        total_subscribers: current_followers,
+        chart_data: chart_data[platform],
+        stats: {
+          views: current_views,
+          followers: current_followers,
+          revenue: current_revenue
+        },
+        has_enough_data: has_enough_data
+      }
+    end
+    
+    overall_has_enough_data = platform_data.values.any? { |data| data[:has_enough_data] }
+    
+    {
+      chart_data: chart_data,
+      chart_labels: chart_labels, 
+      platform_data: platform_data,
+      has_enough_data: overall_has_enough_data
+    }
+  end
+  
+  def calculate_summary_stats
+    @stats = {}
+  end
+  
+  def build_analytics_data
+    @analytics_data = {}
+  end
+end
+
+# Run the test
+user = User.find_by(email: 'perfect4ouryt@gmail.com')
+unless user
+  puts "❌ User not found"
+  exit 1
+end
+
+controller = TestController.new(user)
+result = controller.simulate_dashboard_action
+
+puts "\n🎯 FINAL RESULT:"
+puts "=" * 30
+
+if result[:condition_result]
+  puts "✅ SUCCESS: Chart condition is TRUE"
+  puts "   - Canvas element WILL be rendered"
+  puts "   - JavaScript WILL initialize chart"
+  puts "   - Real data WILL display"
+  
+  if result[:chart_data][:chart_data]['youtube']
+    views = result[:chart_data][:chart_data]['youtube'][:views]
+    puts "   - YouTube views to display: #{views.sum} total (#{views.count { |v| v > 0 }} non-zero days)"
+  end
+else
+  puts "❌ FAILURE: Chart condition is FALSE"
+  puts "   - Will show 'Historical Data Coming Soon'"
+  puts "   - Need to investigate further"
+end
+
+puts "\n💻 Next step: Test in browser to see if fix worked!" 

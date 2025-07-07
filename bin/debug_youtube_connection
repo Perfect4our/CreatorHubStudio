@@ -1,0 +1,421 @@
+#!/usr/bin/env ruby
+
+# YouTube Connection Debug Script
+# Usage: ./bin/debug_youtube_connection
+
+require 'fileutils'
+require 'net/http'
+require 'json'
+require 'uri'
+
+# Change to the Rails app directory
+APP_ROOT = File.expand_path('..', __dir__)
+FileUtils.chdir APP_ROOT
+
+puts "\n📺 YouTube Connection Debug Tool"
+puts "=" * 60
+
+# Check if Rails is available
+begin
+  require 'bundler/setup'
+  require './config/environment'
+  puts "✅ Rails application loaded successfully"
+rescue => e
+  puts "❌ Failed to load Rails application: #{e.message}"
+  exit 1
+end
+
+# Function to safely test API endpoints
+def test_endpoint(description, url, headers = {})
+  puts "  🧪 Testing: #{description}"
+  begin
+    uri = URI(url)
+    http = Net::HTTP.new(uri.host, uri.port)
+    http.use_ssl = true if uri.scheme == 'https'
+    
+    request = Net::HTTP::Get.new(uri)
+    headers.each { |k, v| request[k] = v }
+    
+    response = http.request(request)
+    puts "    Status: #{response.code} #{response.message}"
+    
+    if response.code.to_i >= 400
+      body = JSON.parse(response.body) rescue response.body
+      puts "    Error: #{body}"
+      return false
+    end
+    
+    puts "    ✅ Success"
+    return true
+  rescue => e
+    puts "    ❌ Error: #{e.message}"
+    return false
+  end
+end
+
+puts "\n🔐 STEP 1: Checking YouTube API Credentials"
+puts "-" * 40
+
+# Check environment variables
+youtube_vars = {
+  'YOUTUBE_API_KEY' => ENV['YOUTUBE_API_KEY'],
+  'YOUTUBE_CLIENT_ID' => ENV['YOUTUBE_CLIENT_ID'], 
+  'YOUTUBE_CLIENT_SECRET' => ENV['YOUTUBE_CLIENT_SECRET']
+}
+
+puts "Environment Variables:"
+all_env_present = true
+youtube_vars.each do |var, value|
+  if value.present?
+    # Mask sensitive values
+    masked = value.length > 10 ? "#{value[0..10]}...***" : "#{value[0..3]}***"
+    puts "  ✅ #{var}: #{masked}"
+  else
+    puts "  ❌ #{var}: Not set"
+    all_env_present = false
+  end
+end
+
+# Check encrypted credentials
+puts "\nEncrypted Credentials:"
+begin
+  youtube_creds = Rails.application.credentials.youtube
+  if youtube_creds
+    puts "  ✅ YouTube credentials section exists"
+    %w[api_key client_id client_secret].each do |key|
+      value = youtube_creds[key.to_sym]
+      if value.present?
+        masked = value.length > 10 ? "#{value[0..10]}...***" : "#{value[0..3]}***"
+        puts "    ✅ #{key}: #{masked}"
+      else
+        puts "    ❌ #{key}: Not set"
+      end
+    end
+  else
+    puts "  ❌ YouTube credentials: Not configured"
+  end
+rescue => e
+  puts "  ⚠️  Error reading credentials: #{e.message}"
+end
+
+puts "\n🌐 STEP 2: Testing YouTube API Access"
+puts "-" * 40
+
+# Get API key for testing
+api_key = Rails.application.credentials.youtube&.api_key || ENV['YOUTUBE_API_KEY']
+client_id = Rails.application.credentials.youtube&.client_id || ENV['YOUTUBE_CLIENT_ID']
+
+if api_key.present?
+  puts "Testing YouTube Data API v3 access..."
+  
+  # Test basic API access
+  test_url = "https://www.googleapis.com/youtube/v3/channels?part=snippet&forHandle=@YouTube&key=#{api_key}"
+  api_works = test_endpoint("YouTube Data API", test_url)
+  
+  if api_works
+    puts "  ✅ YouTube Data API is accessible and working"
+  else
+    puts "  ❌ YouTube Data API test failed"
+    puts "  💡 Check if your API key is valid and has YouTube Data API v3 enabled"
+  end
+else
+  puts "❌ No API key found - skipping API tests"
+end
+
+puts "\n🔧 STEP 3: Testing YouTube Service"
+puts "-" * 40
+
+begin
+  service = YoutubeService.new
+  puts "✅ YouTubeService instantiated successfully"
+  
+  # Test OAuth URL generation
+  if client_id.present?
+    oauth_url = service.oauth_url("http://localhost:3000/auth/youtube/callback", true)
+    puts "✅ OAuth URL generated successfully"
+    puts "  URL length: #{oauth_url.length} chars"
+    puts "  Contains client_id: #{oauth_url.include?(client_id[0..10])}"
+  else
+    puts "❌ Cannot test OAuth URL - missing client_id"
+  end
+  
+  # Test credential loading
+  puts "\nCredential Loading Test:"
+  %w[api_key client_id client_secret].each do |cred|
+    value = service.instance_variable_get("@#{cred}")
+    puts "  #{cred}: #{value.present? ? '✅ Loaded' : '❌ Missing'}"
+  end
+  
+rescue => e
+  puts "❌ YouTubeService error: #{e.message}"
+  puts "  Backtrace: #{e.backtrace.first(3).join('\n  ')}"
+end
+
+puts "\n🛠️  STEP 4: Testing Controller Routes"
+puts "-" * 40
+
+# Test route resolution
+begin
+  Rails.application.reload_routes!
+  
+  routes_to_test = [
+    '/auth/youtube',
+    '/auth/youtube/callback', 
+    '/subscriptions'
+  ]
+  
+  routes_to_test.each do |path|
+    begin
+      recognized = Rails.application.routes.recognize_path(path, method: :get)
+      puts "  ✅ #{path} → #{recognized[:controller]}##{recognized[:action]}"
+    rescue ActionController::RoutingError
+      puts "  ❌ #{path} → No route found"
+    end
+  end
+rescue => e
+  puts "❌ Route testing error: #{e.message}"
+end
+
+puts "\n🎭 STEP 5: Testing Frontend JavaScript"
+puts "-" * 40
+
+# Check for JavaScript errors by examining the files
+js_files_to_check = [
+  'app/javascript/application.js',
+  'app/javascript/controllers/application.js',
+  'app/javascript/controllers/index.js'
+]
+
+js_files_to_check.each do |file|
+  if File.exist?(file)
+    puts "  ✅ #{file} exists"
+    content = File.read(file)
+    
+    # Check for syntax issues
+    if content.include?('replaceWith')
+      puts "    ⚠️  Found 'replaceWith' - check for correct usage"
+    end
+    
+    if content.scan(/ChatSystem/).length > 1
+      puts "    ⚠️  Multiple ChatSystem declarations found"
+    end
+    
+    # Check for turbo issues
+    if content.include?('turbo:') || content.include?('Turbo')
+      puts "    ℹ️  Turbo integration detected"
+    end
+  else
+    puts "  ❌ #{file} missing"
+  end
+end
+
+puts "\n🗄️  STEP 6: Database & User Check"
+puts "-" * 40
+
+begin
+  # Check database connection
+  ActiveRecord::Base.connection.execute("SELECT 1")
+  puts "✅ Database connection successful"
+  
+  # Find current user for testing
+  test_user = User.find_by(email: 'perfect4ouryt@gmail.com') || User.first
+  
+  if test_user
+    puts "✅ Test user found: #{test_user.email}"
+    puts "  Subscriptions: #{test_user.subscriptions.count}"
+    puts "  Active subscriptions: #{test_user.subscriptions.active.count}"
+    
+    # Check for existing YouTube subscriptions
+    yt_subs = test_user.subscriptions.where(platform: 'youtube')
+    puts "  YouTube subscriptions: #{yt_subs.count}"
+    
+    yt_subs.each do |sub|
+      puts "    - Channel: #{sub.channel_id || sub.tiktok_uid}"
+      puts "      Auth token: #{sub.auth_token.present? ? '✅' : '❌'}"
+      puts "      Active: #{sub.active? ? '✅' : '❌'}"
+    end
+  else
+    puts "❌ No test user found"
+  end
+  
+rescue => e
+  puts "❌ Database error: #{e.message}"
+end
+
+puts "\n🔍 STEP 7: Analyzing Console Errors"
+puts "-" * 40
+
+# Check for specific issues from the console errors
+puts "Checking for known issues from console:"
+
+# Check Turbo Stream template issue
+template_file = 'app/views/pages/dashboard.html.erb'
+if File.exist?(template_file)
+  content = File.read(template_file)
+  if content.include?('turbo_stream_from')
+    puts "  ✅ Turbo stream setup found in dashboard"
+  end
+  
+  if content.include?('data-turbo-stream')
+    puts "  ✅ Turbo stream attributes found"
+  end
+else
+  puts "  ❌ Dashboard template not found"
+end
+
+# Check for syntax errors in JavaScript
+puts "\nChecking for JavaScript syntax issues:"
+if Dir.exist?('app/javascript')
+  js_files = Dir.glob('app/javascript/**/*.js')
+  js_files.each do |file|
+    content = File.read(file)
+    
+    # Check for common syntax issues
+    if content.include?('has already been declared')
+      puts "  ⚠️  #{file}: Variable redeclaration detected"
+    end
+    
+    if content.scan(/class\s+\w+/).length > 1
+      puts "  ⚠️  #{file}: Multiple class declarations"
+    end
+  end
+end
+
+puts "\n🚀 STEP 8: Testing Live Connection"
+puts "-" * 40
+
+if client_id.present? && all_env_present
+  puts "Attempting live YouTube OAuth test..."
+  
+  begin
+    controller = SubscriptionsController.new
+    # Simulate the OAuth start process
+    puts "  ✅ Controller can be instantiated"
+    
+    # Test OAuth URL generation through controller
+    service = YoutubeService.new
+    oauth_url = service.oauth_url("http://localhost:3000/auth/youtube/callback", true)
+    
+    # Parse the URL to check parameters
+    uri = URI(oauth_url)
+    params = URI.decode_www_form(uri.query).to_h
+    
+    puts "  OAuth URL Parameters:"
+    puts "    client_id: #{params['client_id'].present? ? '✅' : '❌'}"
+    puts "    redirect_uri: #{params['redirect_uri']}"
+    puts "    scope: #{params['scope']}"
+    puts "    response_type: #{params['response_type']}"
+    
+    if params['client_id'] == client_id
+      puts "  ✅ Client ID matches in OAuth URL"
+    else
+      puts "  ❌ Client ID mismatch in OAuth URL"
+    end
+    
+  rescue => e
+    puts "  ❌ Live connection test failed: #{e.message}"
+  end
+else
+  puts "❌ Cannot test live connection - missing credentials"
+end
+
+puts "\n🎯 STEP 9: Recommendations & Fixes"
+puts "-" * 40
+
+fixes_needed = []
+
+if !all_env_present
+  fixes_needed << "Set missing environment variables"
+end
+
+if !api_key.present?
+  fixes_needed << "Configure YouTube API key"
+end
+
+if !client_id.present?
+  fixes_needed << "Configure YouTube OAuth client credentials"
+end
+
+# Check for JavaScript issues
+js_issues = false
+if File.exist?('app/javascript/application.js')
+  content = File.read('app/javascript/application.js')
+  if content.scan(/ChatSystem/).length > 1
+    fixes_needed << "Fix JavaScript ChatSystem redeclaration"
+    js_issues = true
+  end
+end
+
+if fixes_needed.any?
+  puts "🔧 Issues to fix:"
+  fixes_needed.each_with_index do |fix, i|
+    puts "  #{i + 1}. #{fix}"
+  end
+else
+  puts "✅ No critical issues found!"
+end
+
+puts "\n💡 Next Steps:"
+if !all_env_present
+  puts "  1. Set environment variables:"
+  puts "     export YOUTUBE_API_KEY='your_api_key'"
+  puts "     export YOUTUBE_CLIENT_ID='your_client_id'"
+  puts "     export YOUTUBE_CLIENT_SECRET='your_client_secret'"
+  puts "  2. Restart Rails server: rails server"
+end
+
+if js_issues
+  puts "  3. Fix JavaScript issues:"
+  puts "     - Clear browser cache (Cmd+Shift+R)"
+  puts "     - Check for duplicate class declarations"
+  puts "     - Ensure proper Turbo integration"
+end
+
+puts "  4. Test the connection:"
+puts "     - Visit http://localhost:3000/subscriptions"
+puts "     - Click 'Connect YouTube'"
+puts "     - Complete OAuth flow"
+
+puts "\n🔧 STEP 10: Auto-Fixes"
+puts "-" * 40
+
+# Offer to create environment file template
+if !File.exist?('.env.development')
+  puts "Creating .env.development template..."
+  env_content = <<~ENV
+    # YouTube API Configuration
+    YOUTUBE_API_KEY=your_youtube_api_key_here
+    YOUTUBE_CLIENT_ID=your_youtube_client_id_here
+    YOUTUBE_CLIENT_SECRET=your_youtube_client_secret_here
+    
+    # TikTok API Configuration
+    TIKTOK_CLIENT_ID=your_tiktok_client_id_here
+    TIKTOK_CLIENT_SECRET=your_tiktok_client_secret_here
+    
+    # Other Configuration
+    RAILS_MASTER_KEY=ad5ab364558fc7e7ad801d64cbbe3aed
+    REDIS_URL=redis://localhost:6379/0
+  ENV
+  
+  File.write('.env.development', env_content)
+  puts "  ✅ Created .env.development template"
+  puts "  📝 Edit this file with your actual API keys"
+end
+
+# Check if server is running and offer to start it
+begin
+  uri = URI('http://localhost:3000')
+  response = Net::HTTP.get_response(uri)
+  puts "✅ Rails server is running"
+rescue
+  puts "⚠️  Rails server not running"
+  puts "  💡 Start with: rails server"
+end
+
+puts "\n" + "=" * 60
+puts "🎬 YouTube Connection Debug Complete!"
+puts "📝 Check the output above for specific issues and fixes needed."
+puts "🔗 Once fixed, try connecting at: http://localhost:3000/subscriptions"
+puts "=" * 60
+
+exit 0 

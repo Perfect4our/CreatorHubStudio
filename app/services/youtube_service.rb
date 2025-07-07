@@ -640,20 +640,54 @@ class YoutubeService < BasePlatformService
   private
   
   # Make authenticated request to YouTube Analytics API
-  def make_analytics_request(uri)
+  def make_analytics_request(uri, attempts: 0)
     http = Net::HTTP.new(uri.host, uri.port)
     http.use_ssl = true
-    
+
     request = Net::HTTP::Get.new(uri)
     request['Authorization'] = "Bearer #{@subscription.auth_token}"
-    
+
     response = http.request(request)
-    
+
     if response.code == '200'
-      JSON.parse(response.body)
+      quota_used_header = response['X-Quota-Used'] || response['x-quota-used']
+      if quota_used_header
+        used = quota_used_header.to_i
+        limit = 10000 # default YouTube daily quota
+        percent = (used.to_f / limit) * 100
+        Rails.logger.info "[YouTube::Quota] Subscription ##{@subscription.id} used #{used}/#{limit} (#{percent.round(1)}%)" if percent > 50
+        if percent >= 80 && @subscription.user.plan_name.to_s == 'Free'
+          Rails.logger.warn "[YouTube::Quota] >80% quota used. Consider pausing non-critical jobs for user ##{@subscription.user_id}"
+          # flag on subscription to let jobs skip
+          @subscription.update_column(:quota_high, true) if @subscription.has_attribute?(:quota_high)
+        end
+      end
+      return JSON.parse(response.body)
+    end
+
+    # 401 means token expired / invalid
+    if response.code == '401' && attempts.zero?
+      Rails.logger.info "Token expired for sub ##{@subscription.id}. Attempting refresh and retry."
+      YoutubeTokenRefresherService.refresh!(@subscription.user)
+      @subscription.reload
+      return make_analytics_request(uri, attempts: attempts + 1)
+    end
+
+    # Retry up to 3 times on temporary errors / 5xx
+    if attempts < 2 && response.code.to_i >= 500
+      sleep(2 ** attempts) # exponential backoff
+      return make_analytics_request(uri, attempts: attempts + 1)
+    end
+
+    Rails.logger.error "YouTube Analytics API error (#{response.code}): #{response.body}"
+    raise "Analytics API request failed: #{response.code}"
+  rescue Net::OpenTimeout, Timeout::Error => e
+    if attempts < 2
+      sleep(2 ** attempts)
+      return make_analytics_request(uri, attempts: attempts + 1)
     else
-      Rails.logger.error "YouTube Analytics API error: #{response.body}"
-      raise "Analytics API request failed: #{response.code}"
+      Rails.logger.error "Analytics API request timeout: #{e.message}"
+      raise e
     end
   end
   
@@ -885,5 +919,87 @@ class YoutubeService < BasePlatformService
         api_source: 'mock_data'
       }
     }
+  end
+
+  ###############################################
+  # Public helper to store analytics into DB
+  ###############################################
+
+  # Fetch daily analytics for range and persist into YoutubeAnalyticsData and YoutubeDailyMetric.
+  # Uses retries and marks missing days as "pending" for later repair.
+  def fetch_and_store_analytics_data(start_date, end_date)
+    return false unless analytics_api_available?
+
+    # If all dates already fetched in the last 24h, avoid quota
+    cached_count = YoutubeAnalyticsData.where(subscription_id: @subscription.id, date: start_date..end_date).where('fetched_at > ?', 24.hours.ago).count
+    total_days  = (end_date - start_date).to_i + 1
+    if cached_count == total_days
+      Rails.logger.info "[YouTube::Fetch] Skipping API – data fresh for #{total_days} days (#{start_date}..#{end_date})"
+      return true
+    end
+
+    channel_id = @subscription.channel_id.presence || get_channel_info[:channel_id]
+    return false unless channel_id
+
+    start_str = start_date.strftime('%Y-%m-%d')
+    end_str   = end_date.strftime('%Y-%m-%d')
+
+    # Fetch metric arrays
+    views_rows   = get_views_analytics(channel_id, start_str, end_str)
+    subs_rows    = get_subscriber_analytics(channel_id, start_str, end_str)
+    revenue_rows = get_revenue_analytics(channel_id, start_str, end_str)
+
+    analytics_map = Hash.new { |h, k| h[k] = {} }
+
+    views_rows.each   { |r| analytics_map[r[:date]][:views] = r[:views] }
+    subs_rows.each do |r|
+      analytics_map[r[:date]][:subscribers_gained] = r[:subscribers_gained]
+      analytics_map[r[:date]][:subscribers_lost]   = r[:subscribers_lost]
+      analytics_map[r[:date]][:net_subscribers]    = r[:net_subscribers]
+    end
+    revenue_rows.each do |r|
+      analytics_map[r[:date]][:estimated_revenue] = r[:estimated_revenue]
+      analytics_map[r[:date]][:ad_revenue]        = r[:ad_revenue]
+      analytics_map[r[:date]][:red_revenue]       = r[:red_revenue]
+    end
+
+    # Persist per-day records
+    (start_date..end_date).each do |date|
+      data = analytics_map[date]
+
+      YoutubeAnalyticsData.upsert({
+        subscription_id: @subscription.id,
+        channel_id: channel_id,
+        date: date,
+        views: data[:views],
+        subscribers_gained: data[:subscribers_gained],
+        subscribers_lost: data[:subscribers_lost],
+        net_subscribers: data[:net_subscribers],
+        estimated_minutes_watched: nil,
+        estimated_revenue: data[:estimated_revenue],
+        ad_revenue: data[:ad_revenue],
+        red_revenue: data[:red_revenue],
+        raw_analytics_data: data.to_json,
+        created_at: Time.current,
+        updated_at: Time.current
+      }, unique_by: :index_youtube_analytics_data_on_subscription_id_and_date)
+
+      # Write to YoutubeDailyMetric for dashboard
+      status = data[:views].present? ? 'success' : 'pending'
+
+      YoutubeDailyMetric.upsert({
+        user_id: @subscription.user_id,
+        analytics_date: date,
+        views: data[:views],
+        api_status: status,
+        created_at: Time.current,
+        updated_at: Time.current
+      }, unique_by: :index_yt_daily_metrics_on_user_and_date)
+    end
+
+    true
+  rescue => e
+    Rails.logger.error "fetch_and_store_analytics_data error: #{e.message}"
+    raise e
   end
 end

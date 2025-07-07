@@ -1,0 +1,66 @@
+#!/usr/bin/env ruby
+
+require 'net/http'
+require 'json'
+require 'uri'
+
+puts "🧪 Testing Chat Endpoint"
+puts "=" * 40
+
+# Test data
+test_data = {
+  message: "Hello! Can you help me analyze my content strategy?",
+  strategy_profile_id: 1
+}
+
+# Make the request
+uri = URI('http://localhost:3000/chat')
+http = Net::HTTP.new(uri.host, uri.port)
+
+request = Net::HTTP::Post.new(uri)
+request['Content-Type'] = 'application/json'
+
+# Add basic authentication or session if needed
+# For testing, we'll assume the user is logged in via the browser
+
+request.body = test_data.to_json
+
+puts "📤 Sending request to: #{uri}"
+puts "📦 Payload: #{test_data}"
+puts
+
+begin
+  response = http.request(request)
+  
+  puts "📨 Response Status: #{response.code} #{response.message}"
+  puts "📄 Response Headers:"
+  response.each_header do |key, value|
+    puts "   #{key}: #{value}"
+  end
+  
+  puts "\n📝 Response Body:"
+  if response.body.present?
+    begin
+      parsed = JSON.parse(response.body)
+      puts JSON.pretty_generate(parsed)
+    rescue JSON::ParserError
+      puts response.body
+    end
+  else
+    puts "(empty)"
+  end
+  
+  if response.code == '200'
+    puts "\n✅ Chat endpoint test: PASSED"
+  else
+    puts "\n❌ Chat endpoint test: FAILED"
+    puts "💡 Make sure:"
+    puts "   - Rails server is running on port 3000"
+    puts "   - User is logged in"
+    puts "   - Database migrations are up to date"
+  end
+  
+rescue => e
+  puts "❌ Connection error: #{e.message}"
+  puts "💡 Make sure Rails server is running: bin/rails server -p 3000"
+end 

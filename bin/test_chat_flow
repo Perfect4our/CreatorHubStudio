@@ -1,0 +1,121 @@
+#!/usr/bin/env ruby
+
+require_relative '../config/environment'
+
+puts "💬 Testing Full Chat Flow"
+puts "=" * 50
+
+# Test 1: Check user and authentication
+puts "\n📋 Step 1: Checking User Setup"
+begin
+  user = User.first
+  if user
+    puts "  ✅ Found user: #{user.email}"
+  else
+    puts "  ❌ No users found - creating test user"
+    user = User.create!(
+      email: 'test@example.com',
+      password: 'password123',
+      name: 'Test User'
+    )
+    puts "  ✅ Created test user: #{user.email}"
+  end
+rescue => e
+  puts "  ❌ User setup error: #{e.message}"
+  exit 1
+end
+
+# Test 2: Check strategy profile creation
+puts "\n📋 Step 2: Testing Strategy Profile"
+begin
+  profile = StrategyProfile.find_or_create_default_for_user(user)
+  puts "  ✅ Strategy profile found/created: #{profile.name}"
+  puts "  📊 Profile ID: #{profile.id}"
+rescue => e
+  puts "  ❌ Strategy profile error: #{e.message}"
+  puts "  📝 Backtrace: #{e.backtrace.first(3).join('\n')}"
+  exit 1
+end
+
+# Test 3: Check OpenAI API
+puts "\n📋 Step 3: Testing OpenAI API"
+begin
+  api_key = Rails.application.credentials.dig(:openai, :api_key) || ENV['OPENAI_API_KEY']
+  if api_key.blank?
+    puts "  ❌ No OpenAI API key found"
+    exit 1
+  end
+  puts "  ✅ OpenAI API key found"
+  
+  # Simulate the exact API call from the controller
+  require 'net/http'
+  require 'json'
+  
+  uri = URI('https://api.openai.com/v1/chat/completions')
+  http = Net::HTTP.new(uri.host, uri.port)
+  http.use_ssl = true
+  
+  request = Net::HTTP::Post.new(uri)
+  request['Authorization'] = "Bearer #{api_key}"
+  request['Content-Type'] = 'application/json'
+  
+  system_prompt = "You are an AI strategist for content creators."
+  user_message = "Hello, test message"
+  
+  messages = [
+    { role: 'system', content: system_prompt },
+    { role: 'user', content: user_message }
+  ]
+  
+  request.body = {
+    model: 'gpt-4o',
+    messages: messages,
+    max_tokens: 100,
+    temperature: 0.7
+  }.to_json
+  
+  response = http.request(request)
+  response_data = JSON.parse(response.body)
+  
+  if response_data['error']
+    puts "  ❌ OpenAI API error: #{response_data['error']['message']}"
+    exit 1
+  end
+  
+  ai_response = response_data.dig('choices', 0, 'message', 'content')
+  puts "  ✅ OpenAI API call successful"
+  puts "  🤖 AI Response: #{ai_response[0..100]}..."
+  
+rescue => e
+  puts "  ❌ OpenAI API error: #{e.message}"
+  exit 1
+end
+
+# Test 4: Test memory storage
+puts "\n📋 Step 4: Testing Memory Storage"
+begin
+  UserMemory.add_conversation_memory(user, profile, "Test message", "Test AI response")
+  puts "  ✅ Memory storage successful"
+  
+  memory_count = user.user_memories.count
+  puts "  📊 Total memories: #{memory_count}"
+  
+rescue => e
+  puts "  ❌ Memory storage error: #{e.message}"
+  puts "  📝 Backtrace: #{e.backtrace.first(3).join('\n')}"
+end
+
+# Test 5: Test profile memory summary update
+puts "\n📋 Step 5: Testing Profile Memory Summary"
+begin
+  profile.update_memory_summary!
+  puts "  ✅ Profile memory summary updated"
+rescue => e
+  puts "  ❌ Profile memory summary error: #{e.message}"
+  puts "  📝 Backtrace: #{e.backtrace.first(3).join('\n')}"
+end
+
+puts "\n" + "=" * 50
+puts "🎉 Chat flow test completed!"
+puts "\nIf all steps passed ✅, the chat should work!"
+puts "If any steps failed ❌, that's where the issue is." 

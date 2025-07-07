@@ -1,0 +1,107 @@
+#!/usr/bin/env ruby
+
+puts "🔍 Testing Importmap Fix"
+puts "=" * 40
+
+# Check importmap configuration
+importmap_path = File.join(Dir.pwd, 'config', 'importmap.rb')
+
+if File.exist?(importmap_path)
+  importmap_content = File.read(importmap_path)
+  
+  puts "1️⃣ REQUIRED PINS CHECK"
+  puts "-" * 25
+  
+  required_pins = [
+    '@hotwired/turbo-rails',
+    '@hotwired/turbo', 
+    '@hotwired/stimulus',
+    '@rails/actioncable',
+    '@rails/actioncable/src',
+    'chart.js'
+  ]
+  
+  missing_pins = []
+  
+  required_pins.each do |pin|
+    if importmap_content.include?("pin \"#{pin}\"")
+      puts "✅ #{pin}"
+    else
+      puts "❌ #{pin} - MISSING"
+      missing_pins << pin
+    end
+  end
+  
+  puts "\n2️⃣ JAVASCRIPT IMPORTS CHECK"  
+  puts "-" * 25
+  
+  # Check application.js
+  app_js_path = File.join(Dir.pwd, 'app', 'javascript', 'application.js')
+  if File.exist?(app_js_path)
+    app_js_content = File.read(app_js_path)
+    
+    imports_to_check = [
+      '@hotwired/turbo-rails',
+      'controllers',
+      'channels',
+      'chart.js'
+    ]
+    
+    imports_to_check.each do |import|
+      if app_js_content.include?("import \"#{import}\"")
+        puts "✅ import \"#{import}\""
+      else
+        puts "❌ import \"#{import}\" - MISSING"
+      end
+    end
+  else
+    puts "❌ application.js not found"
+  end
+  
+  puts "\n3️⃣ ACTIONCABLE USAGE CHECK"
+  puts "-" * 25
+  
+  # Check if ActionCable is used in channels
+  channels_path = File.join(Dir.pwd, 'app', 'javascript', 'channels')
+  if Dir.exist?(channels_path)
+    consumer_file = File.join(channels_path, 'consumer.js')
+    if File.exist?(consumer_file)
+      consumer_content = File.read(consumer_file)
+      if consumer_content.include?('@rails/actioncable')
+        puts "✅ ActionCable consumer configured"
+      else
+        puts "❌ ActionCable consumer not found"
+      end
+    else
+      puts "❌ consumer.js not found"
+    end
+  else
+    puts "⚠️  channels directory not found"
+  end
+  
+  puts "\n🎯 SUMMARY"
+  puts "=" * 20
+  
+  if missing_pins.empty?
+    puts "✅ ALL IMPORTMAP PINS CONFIGURED!"
+    puts ""
+    puts "🔄 This should fix the Turbo import error:"
+    puts "   • @hotwired/turbo-rails can now import @hotwired/turbo"
+    puts "   • ActionCable imports are properly mapped"
+    puts "   • Chart.js is available for dashboard charts"
+    puts ""
+    puts "💡 Next steps:"
+    puts "   1. Restart Rails server"
+    puts "   2. Hard refresh browser (Ctrl+Shift+R)"
+    puts "   3. Check browser console - should be error-free"
+    puts "   4. Test chat and chart functionality"
+  else
+    puts "❌ MISSING PINS FOUND:"
+    missing_pins.each { |pin| puts "   - #{pin}" }
+    puts ""
+    puts "Please add the missing pins to config/importmap.rb"
+  end
+  
+else
+  puts "❌ Could not find config/importmap.rb"
+end 

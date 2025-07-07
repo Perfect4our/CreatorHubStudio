@@ -178,6 +178,12 @@
             </button>
             <span class="tooltip-content">Export as CSV/PDF</span>
           </div>
+          <div class="tooltip-wrapper" data-controller="export-report" data-export-report-data-endpoint-value="/api/v1/youtube_daily_metrics" data-export-report-filename-prefix-value="channel-views-report">
+            <button type="button" id="save-report-btn" class="btn btn-sm btn-outline-primary btn-ripple hidden" data-action="export-report#generate">
+              <i class="fas fa-file-pdf me-1"></i> Save as Report
+            </button>
+            <span class="tooltip-content">Download branded PDF</span>
+          </div>
             </div>
       </div>
       
@@ -361,26 +367,30 @@
               <div class="col-12">
                 <div class="card">
                   <div class="card-header">
-                    <h5 class="mb-0">Views Over Time (<span data-chart-title><%= summary_title.gsub(' Summary', '') %></span>)</h5>
+                    <h5 class="mb-0">Views Over Time (Last 28 Days)</h5>
+                  </div>
+                  <div class="card-body" data-controller="views-chart"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Legacy chart (temporarily hidden) -->
+            <!--
+            <div class="row mb-4 d-none">
+              <div class="col-12">
+                <div class="card">
+                  <div class="card-header">
+                    <h5 class="mb-0">Old Chart</h5>
                   </div>
                   <div class="card-body">
-                    <% has_enough_data = @platform_data&.values&.any? { |data| data&.dig(:has_enough_data) } %>
-                    <% if has_enough_data %>
-                      <div class="chart-container">
-                        <canvas id="mainViewsChart" height="300"></canvas>
-                      </div>
-                    <% else %>
-                      <div class="text-center py-5">
-                        <i class="fas fa-chart-line text-muted mb-3" style="font-size: 3rem;"></i>
-                        <h5 class="text-muted">Historical Data Coming Soon</h5>
-                        <p class="text-muted mb-0">We need a few days of data to show meaningful trends.</p>
-                        <p class="text-muted">Check back tomorrow for your first daily growth chart!</p>
-                      </div>
-                    <% end %>
+                    <div class="chart-container">
+                      <canvas id="mainViewsChart" height="300"></canvas>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
+            -->
             
             <!-- Platform Insights Panel -->
             <div class="row mb-4">

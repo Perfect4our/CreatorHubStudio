@@ -4,24 +4,30 @@ module Api
       before_action :authenticate_user!
       
       def index
-        subscription_id = params[:subscription_id]
-        
-        if subscription_id
-          videos = TikTokVideo.where(subscription_id: subscription_id)
-                             .order(created_at_tiktok: :desc)
-                             .limit(params[:limit] || 10)
-        else
-          videos = current_user.subscriptions.flat_map do |subscription|
-            subscription.tik_tok_videos.order(created_at_tiktok: :desc).limit(5)
+        days = params[:days]&.to_i || 28
+        start_date = days.days.ago.to_date
+
+        videos = Video.none # placeholder
+        platform = params[:platform]
+        if platform == 'youtube'
+          # YouTube videos via subscriptions
+          subs = current_user.subscriptions.active.by_platform('youtube')
+          vids = []
+          subs.each do |sub|
+            # Attempt to use cached db records first (YoutubeAnalyticsData may store videos in future)
+            service = YoutubeService.new(sub)
+            begin
+              vids += service.get_videos(50) # returns hashes
+            rescue => e
+              Rails.logger.warn "VideosController YouTube fetch error: #{e.message}"
+            end
           end
+          videos = vids.select { |v| v[:published_at].to_date >= start_date }
         end
-        
+
         render json: {
           success: true,
-          videos: videos.as_json(
-            except: [:created_at, :updated_at],
-            methods: [:engagement_rate, :thumbnail_url]
-          )
+          videos: videos.map { |v| { title: v[:title], thumbnail: v[:thumbnail_url], date: v[:published_at].to_date } }
         }
       end
       

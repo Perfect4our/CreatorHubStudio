@@ -1,0 +1,49 @@
+#!/usr/bin/env ruby
+
+require_relative '../config/environment'
+
+puts "🧪 Testing Chart Condition Fix"
+puts "=" * 40
+
+# Get user and simulate controller data
+user = User.find_by(email: 'perfect4ouryt@gmail.com')
+unless user
+  puts "❌ User not found"
+  exit 1
+end
+
+# Simulate what the controller sets
+@chart_data = {
+  chart_data: { 'youtube' => { views: [43, 35, 57] } },
+  chart_labels: ['2025-06-04', '2025-06-05', '2025-06-06'],
+  platform_data: { 'youtube' => { has_enough_data: true } },
+  has_enough_data: true
+}
+
+puts "📊 Simulated @chart_data structure:"
+puts "   Keys: #{@chart_data.keys}"
+puts "   has_enough_data: #{@chart_data[:has_enough_data]}"
+
+puts "\n🔍 Testing Template Conditions:"
+
+# Test old (broken) condition
+old_condition = @chart_data&.dig(:has_enough_data)
+puts "❌ OLD: @chart_data&.dig(:has_enough_data) = #{old_condition.inspect}"
+
+# Test new (fixed) condition  
+new_condition = @chart_data&.present? && @chart_data[:has_enough_data]
+puts "✅ NEW: @chart_data&.present? && @chart_data[:has_enough_data] = #{new_condition.inspect}"
+
+puts "\n🎯 Result:"
+if new_condition
+  puts "✅ Chart WILL display with the fix!"
+  puts "   Canvas element will be rendered"
+  puts "   JavaScript will initialize the chart"
+else
+  puts "❌ Chart will still show 'Coming Soon'"
+end
+
+puts "\n💡 Expected behavior:"
+puts "   - Canvas div will be present in HTML"
+puts "   - JavaScript will render real YouTube data"
+puts "   - Views: #{@chart_data[:chart_data]['youtube'][:views]}" 

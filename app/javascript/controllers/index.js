@@ -1,5 +1,9 @@
 // Import and register all your controllers from the controllers directory
 import { application } from "controllers/application"
+import viewsChartController from "controllers/views_chart_controller";
+import exportReportController from "controllers/export_report_controller";
+application.register("views-chart", viewsChartController);
+application.register("export-report", exportReportController);
 
 console.log("🚀 Stimulus application loaded")
 
