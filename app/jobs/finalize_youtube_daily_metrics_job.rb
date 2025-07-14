@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
-class FinalizeYoutubeDailyMetricsJob < ApplicationJob
-  queue_as :default
+class FinalizeYoutubeDailyMetricsJob
+  include Sidekiq::Worker
+  sidekiq_options queue: :default
 
   # Entry point – invoked by recurring schedule
   def perform

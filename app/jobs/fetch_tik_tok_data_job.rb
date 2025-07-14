@@ -1,9 +1,13 @@
-class FetchTikTokDataJob < ApplicationJob
-  queue_as :default
+class FetchTikTokDataJob
+  include Sidekiq::Worker
+  sidekiq_options queue: :default
 
   def perform(subscription_id)
     subscription = Subscription.find_by(id: subscription_id)
     return unless subscription&.active?
+    
+    # Only run for TikTok subscriptions
+    return unless subscription.platform == 'tiktok'
     
     Rails.logger.info "Starting TikTok data fetch for subscription ##{subscription_id}"
     
@@ -35,7 +39,7 @@ class FetchTikTokDataJob < ApplicationJob
       
       # Schedule next run (every 3-5 minutes for live feel)
       next_run_delay = rand(3..5).minutes
-      FetchTikTokDataJob.set(wait: next_run_delay).perform_later(subscription_id)
+      FetchTikTokDataJob.perform_in(next_run_delay, subscription_id)
       
     rescue => e
       Rails.logger.error "Error in TikTok data fetch job: #{e.message}"
@@ -43,7 +47,7 @@ class FetchTikTokDataJob < ApplicationJob
       
       # Retry with exponential backoff
       retry_delay = [2 ** (executions || 1), 30.minutes].min
-      FetchTikTokDataJob.set(wait: retry_delay).perform_later(subscription_id)
+      FetchTikTokDataJob.perform_in(retry_delay, subscription_id)
     end
   end
   
@@ -56,7 +60,7 @@ class FetchTikTokDataJob < ApplicationJob
     stop_live_analytics(subscription_id)
     
     # Start new job immediately
-    perform_later(subscription_id)
+    perform_async(subscription_id)
     
     Rails.logger.info "Started live TikTok analytics for subscription ##{subscription_id}"
     true

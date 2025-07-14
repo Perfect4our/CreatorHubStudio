@@ -1,5 +1,6 @@
-class ManagePosthogRecordingsJob < ApplicationJob
-  queue_as :default
+class ManagePosthogRecordingsJob
+  include Sidekiq::Worker
+  sidekiq_options queue: :default
 
   def perform(user_id: nil, max_recordings: 5)
     # If no user_id specified, process all users (for recurring cleanup)
@@ -100,13 +101,13 @@ class ManagePosthogRecordingsJob < ApplicationJob
 
   # Class method to schedule cleanup for a user
   def self.schedule_for_user(user_id:, delay: 30.seconds)
-    perform_later(user_id: user_id)
+    perform_async(user_id: user_id)
   end
 
   # Class method to schedule cleanup for all users (for maintenance)
   def self.cleanup_all_users
     User.find_each do |user|
-      perform_later(user_id: user.id)
+      perform_async(user_id: user.id)
     end
   end
 end 

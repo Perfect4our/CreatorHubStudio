@@ -30,7 +30,7 @@ class SubscriptionsController < ApplicationController
         when 'tiktok'
           FetchTikTokDataJob.perform_later(@subscription.id)
         when 'youtube'
-          FetchYoutubeDataJob.perform_later(@subscription.id)
+          FetchYoutubeDataJob.perform_async(@subscription.id)
         end
         
         redirect_to dashboard_path, notice: "#{@subscription.platform.capitalize} account successfully connected."

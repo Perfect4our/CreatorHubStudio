@@ -1,15 +1,16 @@
-class FetchYouTubeAnalyticsJob < ApplicationJob
-  queue_as :default
+class FetchYoutubeAnalyticsJob
+  include Sidekiq::Worker
+  sidekiq_options queue: :default
 
   WINDOW_DAYS = 28
 
   # Entry point – invoked by Sidekiq Scheduler daily at 3am
-  def perform(user_id = nil)
+  def perform(user_id = nil, job_status_id = nil)
     Rails.logger.info "[YouTubeJob] 🔄 FetchYouTubeAnalyticsJob started"
 
     scope = user_id.present? ? User.where(id: user_id) : users_with_youtube
     scope.find_each(batch_size: 100) do |user|
-      process_user(user)
+      process_user(user, job_status_id)
       # Detect spikes after metrics ensured
       begin
         YoutubeSpikeDetectorService.new(user).detect_spikes!
@@ -30,43 +31,80 @@ class FetchYouTubeAnalyticsJob < ApplicationJob
         .distinct
   end
 
-  def process_user(user)
+  def process_user(user, job_status_id = nil)
     Rails.logger.info "[YouTubeJob] ▶️  User ##{user.id} (#{user.email})"
+
+    # Find job status record if provided
+    job_status = job_status_id ? YoutubeAnalyticsRefreshJob.find_by(id: job_status_id, user: user) : nil
 
     subscription = user.subscriptions.active.find_by(platform: 'youtube')
     unless subscription
       Rails.logger.warn "[YouTubeJob] Skipping user ##{user.id} – no active YouTube subscription"
+      job_status&.mark_failed("No active YouTube subscription found")
       return
     end
 
-    # Use existing service to load / fill metrics window
-    metrics_service = YoutubeDailyMetricsService.new(user)
-    metrics = metrics_service.get_last_28_days
+    # Force refresh: fetch last 7 days of data regardless of existing status
+    Rails.logger.info "[YouTubeJob] 🔄 Force refreshing last 7 days for user ##{user.id}"
+    
+    end_date = Date.yesterday
+    start_date = end_date - 6.days
+    
+    service = YoutubeService.new(subscription)
+    if service.analytics_api_available?
+      begin
+        # Force fetch fresh data for the last 7 days
+        service.fetch_and_store_analytics_data(start_date, end_date)
+        Rails.logger.info "[YouTubeJob] ✅ Successfully refreshed data for user ##{user.id}"
 
-    missing_or_stale = metrics.select { |m| m.api_status != 'success' }
-    Rails.logger.info "[YouTubeJob] User ##{user.id} – #{missing_or_stale.count} missing/stale days"
+        # === NEW: Upsert youtube_daily_metrics from youtube_analytics_data ===
+        analytics_data = subscription.youtube_analytics_data.where(date: start_date..end_date)
+        analytics_data.each do |row|
+          YoutubeDailyMetric.upsert({
+            user_id: user.id,
+            analytics_date: row.date,
+            views: row.views,
+            watch_time_hours: row.estimated_minutes_watched.to_f / 60.0,
+            subscribers: row.net_subscribers,
+            revenue: row.estimated_revenue.to_f,
+            api_status: YoutubeDailyMetric.api_statuses[:success],
+            error_message: nil,
+            created_at: row.created_at || Time.current,
+            updated_at: Time.current
+          }, unique_by: :index_yt_daily_metrics_on_user_and_date)
+        end
+        # === END NEW ===
 
-    # Mark today as unavailable (YouTube usually reports with 1-2 day delay)
-    mark_today_unavailable(user)
+        # Check if new data was actually fetched
+        new_metrics = YoutubeDailyMetric.where(user: user, analytics_date: start_date..end_date, api_status: 'success')
+        if new_metrics.any?
+          job_status&.mark_success("Successfully refreshed #{new_metrics.count} days of data")
+        else
+          job_status&.mark_no_new_data("No new data available from YouTube")
+        end
+      rescue => e
+        Rails.logger.error "[YouTubeJob] ❌ Failed to refresh data for user ##{user.id}: #{e.message}"
+        job_status&.mark_failed("Failed to refresh data: #{e.message}")
+        log_error(user, e, 'force_refresh')
+      end
+    else
+      Rails.logger.warn "[YouTubeJob] ⚠️ Analytics API not available for user ##{user.id}"
+      job_status&.mark_failed("Analytics API not available")
+    end
+
+    # Also fetch snapshots for estimation
+    begin
+      YoutubeViewSnapshotJob.perform_async(user.id)
+    rescue => e
+      Rails.logger.error "[YouTubeJob] ❌ Failed to trigger snapshot job for user ##{user.id}: #{e.message}"
+    end
 
   rescue => e
+    job_status&.mark_failed("Job failed: #{e.message}")
     log_error(user, e, 'process_user')
   end
 
-  # Helper: explicitly write a placeholder for today to keep dataset contiguous
-  def mark_today_unavailable(user)
-    today = Time.zone.today
-    YoutubeDailyMetric.upsert({
-      user_id: user.id,
-      analytics_date: today,
-      api_status: 'missing',
-      error_message: 'Data not yet available',
-      created_at: Time.current,
-      updated_at: Time.current
-    }, unique_by: :index_yt_daily_metrics_on_user_and_date)
-  rescue => e
-    log_error(user, e, 'mark_today_unavailable')
-  end
+
 
   # Fetch views and related metrics for a specific date using YoutubeService.
   def fetch_views_for_date(subscription, date)

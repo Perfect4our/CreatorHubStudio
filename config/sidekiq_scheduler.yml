@@ -1,0 +1,88 @@
+# Auto-generated schedule for Sidekiq-Scheduler
+# All jobs run on the default queue unless otherwise specified.
+# Use cron syntax where possible. Human-readable entries converted.
+
+snapshot_stats:
+  class: SnapshotStatsJob
+  queue: default
+  cron: "0 1 * * *"       # 1:00 AM daily
+  args: []
+
+track_daily_views:
+  class: TrackDailyViewsJob
+  queue: default
+  cron: "0 2 * * *"       # 2:00 AM daily
+  args: []
+
+fetch_real_youtube_stats:
+  class: FetchRealYoutubeStatsJob
+  queue: default
+  cron: "0 3 * * *"       # 3:00 AM daily
+  args: []
+
+fetch_youtube_analytics:
+  class: FetchYoutubeAnalyticsJob
+  queue: default
+  cron: "0 3 * * *"       # 3:00 AM daily (runs alongside real stats)
+  args: []
+
+finalize_youtube_daily_metrics:
+  class: FinalizeYoutubeDailyMetricsJob
+  queue: default
+  cron: "0 5 * * *"       # 5:00 AM daily – after data has been fetched
+  args: []
+
+cleanup_posthog_recordings:
+  class: ManagePosthogRecordingsJob
+  queue: default
+  cron: "0 */6 * * *"     # Every 6 hours
+  args: []
+
+sync_youtube_analytics:
+  class: SyncYoutubeAnalyticsJob
+  queue: default
+  cron: "0 * * * *"       # Hourly
+  args: []
+
+youtube_analytics_hourly:
+  class: YoutubeAnalyticsHourlyJob
+  queue: default
+  cron: "0 * * * *"       # Hourly
+  args: []
+
+refresh_views_batch:
+  class: RefreshViewsBatchJob
+  queue: default
+  cron: "*/30 * * * *"    # Every 30 minutes
+  args: []
+
+fetch_youtube_summary:
+  class: FetchYoutubeAnalyticsSummaryJob
+  queue: default
+  cron: "*/30 * * * *"
+  args: []
+
+refresh_youtube_tokens:
+  class: RefreshYoutubeTokensJob
+  queue: default
+  cron: "*/10 * * * *"    # Every 10 minutes
+  args: []
+
+backfill_missing_view_data:
+  class: BackfillMissingViewDataJob
+  queue: default
+  cron: "0 3 * * 0"       # 3:00 AM every Sunday
+  args: []
+
+daily_youtube_sync:
+  class: DailyYoutubeSyncJob
+  queue: default
+  cron: "30 2 * * *"      # 2:30 AM daily
+  args: []
+
+create_daily_analytics_snapshots:
+  class: CreateDailyAnalyticsSnapshotsJob
+  queue: default
+  cron: "15 1 * * *"      # 1:15 AM daily
+  args: []
+

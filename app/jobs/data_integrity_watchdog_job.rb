@@ -1,5 +1,6 @@
-class DataIntegrityWatchdogJob < ApplicationJob
-  queue_as :default
+class DataIntegrityWatchdogJob
+  include Sidekiq::Worker
+  sidekiq_options queue: :default
 
   WINDOW_DAYS = 28
 

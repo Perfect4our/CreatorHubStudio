@@ -68,8 +68,14 @@ end
 
 gem "devise", "~> 4.9"
 gem "sidekiq", "~> 8.0"
+gem "sidekiq-scheduler"
 gem "httparty", "~> 0.23.1"
 gem "chartkick", "~> 5.2"
 gem "redis", "~> 5.4"
 gem "stripe", "~> 12.0"
 gem "rack-cors"
+
+# For AI-powered YouTube spike insights
+gem "openai", "~> 0.12.0"
+
+gem 'parallel'

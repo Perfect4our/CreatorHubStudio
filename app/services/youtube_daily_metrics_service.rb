@@ -6,14 +6,15 @@ class YoutubeDailyMetricsService
     @subscription = @user.subscriptions.active.find_by(platform: 'youtube')
   end
 
-  # Public: Ensure we have WINDOW_DAYS of metrics ending yesterday.
+  # Public: Ensure we have WINDOW_DAYS of metrics ending 2 days ago (accounting for YouTube API delay).
   # Returns ActiveRecord::Relation of YoutubeDailyMetric for the range.
   def get_last_28_days
-    # Ensure auth token won’t expire during this call
+    # Ensure auth token won't expire during this call
     YoutubeAuth.ensure_fresh_token(@user)
     return YoutubeDailyMetric.none unless @subscription
 
-    end_date = Date.yesterday
+    # YouTube Analytics API has 1-2 day delay, so end 2 days ago instead of yesterday
+    end_date = 2.days.ago.to_date
     start_date = end_date - (WINDOW_DAYS - 1).days
 
     Rails.logger.info "[YT::Metrics] get_last_28_days user=#{@user.id} range=#{start_date}..#{end_date}"
@@ -51,6 +52,82 @@ class YoutubeDailyMetricsService
 
     # Return (possibly newly created) metrics for the window
     YoutubeDailyMetric.where(user_id: @user.id, analytics_date: start_date..end_date).order(:analytics_date)
+  end
+
+  # Convenience alias so we can simply run `YoutubeDailyMetricsService.new(user).call`
+  def call
+    get_last_28_days
+  end
+
+  # Class-level convenience: fetch the last 28 days for a user and always
+  # return an array of hashes safe for JSON serialization. Each hash has:
+  #   - date (Date)
+  #   - views (Integer, default 0)
+  #   - status (String)
+  # If the user is nil or any error occurs, an empty array is returned so that
+  # the API never crashes.
+  def self.get_last_28_days(user)
+    return [] unless user
+
+    begin
+      # YouTube Analytics API has 1-2 day delay, so end 2 days ago instead of yesterday
+      end_date = 2.days.ago.to_date
+      start_date = end_date - (WINDOW_DAYS - 1).days
+      
+      metrics = YoutubeDailyMetric.where(user_id: user.id)
+                                   .where(analytics_date: start_date..end_date)
+                                   .order(:analytics_date)
+
+      metrics.map do |m|
+        {
+          date: m.analytics_date,
+          views: m.views || 0,
+          status: m.api_status
+        }
+      end
+    rescue => e
+      Rails.logger.error "[YT::MetricsService] Failed for user #{user&.id}: #{e.message}"
+      []
+    end
+  end
+
+  # Returns an array of hashes for the last 28 days ending yesterday:
+  # [{ date: Date, views: Integer, estimated: Boolean }]
+  def self.get_last_28_days_with_estimates(user)
+    return [] unless user
+
+    end_date = Date.yesterday
+    start_date = end_date - 27.days
+    dates = (start_date..end_date).to_a
+
+    # Fetch analytics metrics
+    metrics = YoutubeDailyMetric.where(user_id: user.id, analytics_date: start_date..end_date)
+                              .index_by(&:analytics_date)
+
+    # Fetch snapshots (need previous day for diff)
+    snapshots = YoutubeViewSnapshot.where(user_id: user.id, snapshot_date: (start_date - 1)..end_date)
+                                  .order(:snapshot_date)
+                                  .index_by(&:snapshot_date)
+
+    result = []
+    dates.each do |date|
+      metric = metrics[date]
+      if metric && metric.api_status == 'success' && metric.views.present?
+        result << { date: date, views: metric.views, estimated: false }
+      else
+        # Estimate using snapshot diff
+        prev = snapshots[date - 1]
+        curr = snapshots[date]
+        if prev && curr && curr.total_views && prev.total_views
+          est_views = curr.total_views - prev.total_views
+          est_views = 0 if est_views < 0 # handle resets
+          result << { date: date, views: est_views, estimated: true }
+        else
+          result << { date: date, views: nil, estimated: true }
+        end
+      end
+    end
+    result
   end
 
   private

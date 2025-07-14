@@ -9,34 +9,10 @@
     <div class="col-md-10 main-content">
       <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
         <h1 class="h2">Linked Accounts</h1>
-        <div class="btn-group">
-          <div class="dropdown">
-            <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-              <i class="fab fa-youtube me-2"></i>Connect YouTube
-            </button>
-            <ul class="dropdown-menu">
-              <li>
-                <%= link_to "/auth/youtube", class: "dropdown-item" do %>
-                  <i class="fas fa-play me-2"></i>
-                  <div>
-                    <strong>Basic Connection</strong>
-                    <br><small class="text-muted">Channel info, videos, basic stats</small>
-                  </div>
-                <% end %>
-              </li>
-              <li><hr class="dropdown-divider"></li>
-              <li>
-                <%= link_to "/auth/youtube?analytics=true", class: "dropdown-item" do %>
-                  <i class="fas fa-chart-line me-2"></i>
-                  <div>
-                    <strong>Analytics API (Advanced)</strong>
-                    <br><small class="text-muted">Real-time data, revenue, demographics</small>
-                    <br><small class="text-warning"><i class="fas fa-exclamation-triangle"></i> Requires Google approval</small>
-                  </div>
-                <% end %>
-              </li>
-            </ul>
-          </div>
+        <div class="flex flex-row gap-4 flex-wrap items-center justify-start mb-6">
+          <%= link_to auth_youtube_path(analytics: true), class: "btn btn-primary" do %>
+            <i class="fab fa-youtube me-2"></i>Connect YouTube
+          <% end %>
           <%= link_to auth_tiktok_path, class: "btn btn-outline-primary" do %>
             <i class="fab fa-tiktok me-2"></i>Connect TikTok
           <% end %>
@@ -80,7 +56,7 @@
         <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
           <% @subscriptions.each do |subscription| %>
             <div class="col">
-              <div class="card h-100">
+              <div class="card">
                 <div class="card-body">
                   <div class="d-flex align-items-center mb-3">
                     <div class="flex-shrink-0">
@@ -144,13 +120,7 @@
                   <%= link_to dashboard_path(subscription_id: subscription.id), class: "btn btn-sm btn-outline-primary" do %>
                     <i class="fas fa-chart-line me-1"></i>View Analytics
                   <% end %>
-                  <%= link_to subscription_path(subscription), 
-                      method: :delete,
-                      data: { 
-                        confirm: "Are you sure you want to disconnect this #{subscription.platform&.capitalize} account?",
-                        turbo_method: :delete 
-                      },
-                      class: "btn btn-sm btn-outline-danger" do %>
+                  <%= button_to subscription_path(subscription), method: :delete, form: { data: { turbo_confirm: "Are you sure you want to disconnect this #{subscription.platform&.capitalize} account?" }, class: "d-inline" }, class: "btn btn-sm btn-outline-danger" do %>
                     <i class="fas fa-unlink me-1"></i>Disconnect
                   <% end %>
                 </div>
@@ -171,34 +141,10 @@
             <div class="col-md-8">
               <div class="row g-3">
                 <div class="col-md-6">
-                  <div class="dropdown w-100">
-                    <button class="btn btn-outline-danger btn-lg w-100 dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                      <i class="fab fa-youtube fa-2x d-block mb-2"></i>
-                      Connect YouTube
-                    </button>
-                    <ul class="dropdown-menu w-100">
-                      <li>
-                        <%= link_to "/auth/youtube", class: "dropdown-item text-center py-3" do %>
-                          <i class="fas fa-play me-2"></i>
-                          <div>
-                            <strong>Basic Connection</strong>
-                            <br><small class="text-muted">Channel info, videos, basic stats</small>
-                          </div>
-                        <% end %>
-                      </li>
-                      <li><hr class="dropdown-divider"></li>
-                      <li>
-                        <%= link_to "/auth/youtube?analytics=true", class: "dropdown-item text-center py-3" do %>
-                          <i class="fas fa-chart-line me-2"></i>
-                          <div>
-                            <strong>Analytics API (Advanced)</strong>
-                            <br><small class="text-muted">Real-time data, revenue, demographics</small>
-                            <br><small class="text-warning"><i class="fas fa-exclamation-triangle"></i> Requires Google approval</small>
-                          </div>
-                        <% end %>
-                      </li>
-                    </ul>
-                  </div>
+                  <%= link_to auth_youtube_path(analytics: true), class: "btn btn-outline-danger btn-lg w-100" do %>
+                    <i class="fab fa-youtube fa-2x d-block mb-2"></i>
+                    Connect YouTube
+                  <% end %>
                 </div>
                 <div class="col-md-6">
                   <%= link_to auth_tiktok_path, class: "btn btn-outline-dark btn-lg w-100" do %>

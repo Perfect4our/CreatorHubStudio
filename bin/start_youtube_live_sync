@@ -36,7 +36,7 @@ youtube_subscriptions.each do |subscription|
       
       puts "   🔄 Scheduling hourly updates..."
       # Schedule recurring updates every hour
-      FetchYoutubeDataJob.set(wait: 1.hour).perform_later(subscription.id)
+      FetchYoutubeDataJob.perform_in(3600, subscription.id)
       puts "   ✅ Recurring job scheduled (next update in 1 hour)"
       
     else

@@ -12,7 +12,7 @@ class YoutubeSpikeDetectorService
     end_date = Date.yesterday
     start_date = end_date - WINDOW_DAYS.days + 1
     metrics = YoutubeDailyMetric
-                .where(user: @user, analytics_date: start_date..end_date, api_status: 'success')
+                .where(user_id: @user.id, analytics_date: start_date..end_date, api_status: 'success')
                 .order(:analytics_date)
                 .pluck(:analytics_date, :views)
 
@@ -24,6 +24,8 @@ class YoutubeSpikeDetectorService
     spikes = []
 
     metrics.each_with_index do |(date, views), idx|
+      # Skip iterations where current or previous-day views are missing
+      next if views.nil?
       next if idx < MOVING_AVG_DAYS # need previous 3 days
       prev_views = metrics[(idx - MOVING_AVG_DAYS)...idx].map { |row| row[1].to_i }
       avg_prev = prev_views.sum.to_f / MOVING_AVG_DAYS
@@ -38,11 +40,15 @@ class YoutubeSpikeDetectorService
     end
 
     spikes.each do |sp|
-      spike_record = YoutubeViewSpike.find_or_initialize_by(user: @user, analytics_date: sp[:date])
-      spike_record.spike_type = sp[:type]
-      spike_record.video_id = nil # TODO: match video by publish date, left blank for now
-      spike_record.message = generate_message(sp)
-      spike_record.save!
+      begin
+        spike_record = YoutubeViewSpike.find_or_initialize_by(user: @user, analytics_date: sp[:date])
+        spike_record.spike_type = sp[:type]
+        spike_record.video_id = nil # TODO: match video by publish date, left blank for now
+        spike_record.message = generate_message(sp)
+        spike_record.save!
+      rescue => e
+        Rails.logger.error "Spike record save failed for user ##{@user.id}: #{e.message}\n#{e.backtrace.join("\n")}"
+      end
     end
   end
 
@@ -56,21 +62,21 @@ class YoutubeSpikeDetectorService
 
     begin
       prompt = <<~PROMPT
-        You are an analytics assistant.\nGiven that views #{sp[:type] == 'up' ? 'increased' : 'decreased'} sharply on #{sp[:date]}, write one concise sentence (under 25 words) explaining a likely reason, based on typical YouTube channel behaviour. Avoid speculative language like "maybe" or "could"; be confident yet concise.
+        You are an analytics assistant.\nGiven that views #{sp[:type] == 'up' ? 'increased' : 'decreased'} sharply on #{sp[:date]}, write one concise sentence (under 25 words) explaining a likely reason, based on typical YouTube channel behaviour. Avoid speculative language like \"maybe\" or \"could\"; be confident yet concise.
       PROMPT
 
       api_key = Rails.application.credentials.dig(:openai, :api_key) || ENV['OPENAI_API_KEY']
       client = OpenAI::Client.new(access_token: api_key)
-      resp = client.chat(parameters: {
-        model: 'gpt-4o-mini',
-        messages: [{ role: 'user', content: prompt }],
-        max_tokens: 60,
-        temperature: 0.7
+      response = client.chat.completions.create({
+        model: "gpt-3.5-turbo",
+        messages: [
+          { role: "user", content: prompt }
+        ]
       })
-      insight = resp.dig('choices', 0, 'message', 'content').to_s.strip
+      insight = response.dig("choices", 0, "message", "content").to_s.strip
       return insight.presence || "Spike insight unavailable"
     rescue => e
-      Rails.logger.warn "Spike insight GPT error: #{e.message}"
+      Rails.logger.warn "Spike insight GPT error: #{e.message}\n#{e.backtrace.join("\n")}"
       return "Spike detected, but AI explanation failed"
     end
   end

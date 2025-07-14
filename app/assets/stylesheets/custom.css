@@ -668,7 +668,7 @@ body {
 /* ===== ENHANCED NOTIFICATION SYSTEM ===== */
 .notification-container {
   position: fixed;
-  top: 70px;
+  top: 100px;
   right: 20px;
   z-index: 9999;
   display: flex;
@@ -1972,8 +1972,8 @@ body {
 }
 
 .dark-mode .time-selector-item:hover {
-  background-color: #4a5568;
-  color: #90cdf4;
+  background-color: #4a5563 !important;
+  color: #ffffff !important;
 }
 
 .dark-mode .time-selector-divider {
@@ -4742,5 +4742,141 @@ body {
   [data-theme="dark"] .sign-out-btn:hover {
     background-color: rgba(220, 53, 69, 0.2);
     color: #ff6b7a;
+  }
+}
+
+.text-center.py-5 {
+  padding-top: 2.5rem !important;
+  padding-bottom: 2.5rem !important;
+}
+
+@media (min-width: 992px){
+  .footer{
+    margin-left: 240px;
+  }
+}
+
+/*--------------------------------------------------------------
+# AI Chat System Styles
+--------------------------------------------------------------*/
+.chat-toggle-button {
+  position: fixed;
+  bottom: 25px;
+  right: 25px;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border: none;
+  color: white;
+  font-size: 28px;
+  cursor: pointer;
+  box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+  z-index: 99999;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.chat-toggle-button:hover {
+  transform: scale(1.1);
+  box-shadow: 0 12px 30px rgba(102, 126, 234, 0.5);
+}
+
+/* Ensure the chat window itself is also correctly positioned */
+.chat-window {
+  position: fixed;
+  bottom: 90px;
+  right: 20px;
+  width: min(420px,calc(100vw-40px));
+  max-width: 100vw;
+  height: auto;
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  background: #1a1a1a;
+  border-radius: 20px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  z-index: 99998;
+  color: white;
+  overflow: hidden;
+  transition: opacity 0.3s ease, transform 0.3s ease-out;
+  border: 1px solid #333;
+}
+
+.chat-window.hidden {
+  opacity: 0;
+  transform: translateY(20px);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.chat-window.visible {
+  opacity: 1;
+  transform: translateY(0);
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.chat-header {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  padding: 15px;
+  border-radius: 20px 20px 0 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+/* Scroll to bottom button */
+.scroll-to-bottom-button {
+  position: absolute;
+  bottom: 120px; /* just above input area */
+  right: 20px;
+  width: 40px;
+  height: 40px;
+  background-color: #4A90E2;
+  color: white;
+  border-radius: 50%;
+  border: none;
+  font-size: 24px;
+  line-height: 40px;
+  text-align: center;
+  cursor: pointer;
+  z-index: 10;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  transition: opacity 0.3s, transform 0.3s;
+  display: none; /* Hidden by default, managed by JS */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.scroll-to-bottom-button:hover {
+  background-color: #357ABD;
+  transform: scale(1.05);
+}
+
+.chat-input-area {
+  position: sticky;
+  bottom: 0;
+  background: #1a1a1a;
+  padding-top: 8px;
+  z-index: 20;
+}
+
+@media (max-width: 640px) {
+  .chat-window {
+    right: 10px;
+    bottom: 80px;
+    width: calc(100vw - 20px);
+    max-height: 80vh;
   }
 }

@@ -4,6 +4,7 @@ class Subscription < ApplicationRecord
   has_many :analytics_snapshots, dependent: :destroy
   has_many :daily_stats, dependent: :destroy
   has_many :daily_view_trackings, dependent: :destroy
+  has_many :youtube_analytics_data, class_name: 'YoutubeAnalyticsData', dependent: :destroy
   
   validates :tiktok_uid, presence: true, if: -> { platform == 'tiktok' }
   validates :auth_token, presence: true
@@ -21,6 +22,12 @@ class Subscription < ApplicationRecord
   
   def token_expired?
     expires_at.present? && expires_at < Time.current
+  end
+  
+  def quota_high?
+    # Check if we've made too many API calls recently
+    # This is a simple implementation - in production you'd track actual API usage
+    false # For now, always return false to allow processing
   end
   
   def refresh_access_token!

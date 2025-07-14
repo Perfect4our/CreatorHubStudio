@@ -1,5 +1,6 @@
-class DailyYoutubeSyncJob < ApplicationJob
-  queue_as :default
+class DailyYoutubeSyncJob
+  include Sidekiq::Worker
+  sidekiq_options queue: :default
 
   # Runs nightly (configured via config/recurring.yml)
   # For each active YouTube subscription, ensure the last 28-day metrics window is populated.

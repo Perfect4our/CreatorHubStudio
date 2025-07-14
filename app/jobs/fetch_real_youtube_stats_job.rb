@@ -1,5 +1,6 @@
-class FetchRealYoutubeStatsJob < ApplicationJob
-  queue_as :default
+class FetchRealYoutubeStatsJob
+  include Sidekiq::Worker
+  sidekiq_options queue: :default
   
   def perform
     Rails.logger.info "🔄 Starting daily YouTube stats collection..."

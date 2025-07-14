@@ -107,6 +107,7 @@ Rails.application.routes.draw do
       # YouTube daily metrics endpoints
       get 'youtube_daily_metrics', to: 'youtube_daily_metrics#index'
       post 'youtube_daily_metrics/refresh', to: 'youtube_daily_metrics#refresh'
+      get 'youtube_daily_metrics/refresh_status', to: 'youtube_daily_metrics#refresh_status'
     end
   end
   
@@ -121,6 +122,7 @@ Rails.application.routes.draw do
   
   # Sidekiq web UI (protected by admin authentication)
   require 'sidekiq/web'
+  require 'sidekiq-scheduler/web'
   authenticate :user, lambda { |u| u.admin? } do
     mount Sidekiq::Web => '/sidekiq'
   end

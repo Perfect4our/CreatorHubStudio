@@ -184,6 +184,13 @@
             </button>
             <span class="tooltip-content">Download branded PDF</span>
           </div>
+          <div class="tooltip-wrapper">
+            <button type="button" id="yt-refresh-btn" class="btn btn-sm btn-outline-secondary btn-ripple" onclick="window.triggerYoutubeRefresh && window.triggerYoutubeRefresh(this)" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Refresh YouTube Analytics">
+              <span class="spinner-border spinner-border-sm me-1 d-none" id="yt-refresh-spinner" role="status" aria-hidden="true"></span>
+              <i class="fas fa-sync-alt me-1"></i> Refresh Analytics
+            </button>
+            <span class="tooltip-content">Refresh YouTube analytics data</span>
+          </div>
             </div>
       </div>
       
@@ -289,79 +296,21 @@
                     </h5>
                   </div>
                   <div class="card-body">
-                    <div class="row">
-                      <div class="col-md-3 col-sm-6 mb-3">
-                        <div class="summary-metric">
-                          <div class="metric-value">
-                            <h3 data-stat="views"><%= format_large_number(@stats&.dig(:views) || 0) %></h3>
-                            <% if @stats&.dig(:views_growth).present? %>
-                              <div class="metric-change <%= @stats&.dig(:views_growth) >= 0 ? 'positive' : 'negative' %>">
-                                <i class="fas fa-arrow-<%= @stats&.dig(:views_growth) >= 0 ? 'up' : 'down' %>"></i>
-                                <span><%= @stats&.dig(:views_growth) >= 0 ? '+' : '' %><%= @stats&.dig(:views_growth).round(1) %>%</span>
-                              </div>
-                            <% else %>
-                              <div class="metric-change coming-soon">
-                                <i class="fas fa-clock"></i>
-                                <span>Coming Soon</span>
-                              </div>
-                            <% end %>
-                          </div>
-                          <div class="metric-label">Total Views</div>
-                          <div class="metric-sublabel"><%= comparison_period %></div>
-                        </div>
-                      </div>
-                      <div class="col-md-3 col-sm-6 mb-3">
-                        <div class="summary-metric">
-                          <div class="metric-value">
-                            <h3>Coming Soon</h3>
-                            <div class="metric-change coming-soon">
-                              <i class="fas fa-clock"></i>
-                              <span>Coming Soon</span>
-                            </div>
-                          </div>
-                          <div class="metric-label">Watch Time</div>
-                          <div class="metric-sublabel"><%= comparison_period %></div>
-                        </div>
-                      </div>
-                      <div class="col-md-3 col-sm-6 mb-3">
-                        <div class="summary-metric">
-                          <div class="metric-value">
-                            <h3 data-stat="followers"><%= format_large_number(@stats&.dig(:followers) || 0) %></h3>
-                            <% if @stats&.dig(:followers_growth).present? %>
-                              <div class="metric-change <%= @stats&.dig(:followers_growth) >= 0 ? 'positive' : 'negative' %>">
-                                <i class="fas fa-arrow-<%= @stats&.dig(:followers_growth) >= 0 ? 'up' : 'down' %>"></i>
-                                <span><%= @stats&.dig(:followers_growth) >= 0 ? '+' : '' %><%= @stats&.dig(:followers_growth).round(1) %>%</span>
-                              </div>
-                            <% else %>
-                              <div class="metric-change coming-soon">
-                                <i class="fas fa-clock"></i>
-                                <span>Coming Soon</span>
-                              </div>
-                            <% end %>
-                          </div>
-                          <div class="metric-label">Subscribers</div>
-                          <div class="metric-sublabel"><%= comparison_period %></div>
-                        </div>
-                      </div>
-                      <div class="col-md-3 col-sm-6 mb-3">
-                        <div class="summary-metric">
-                          <div class="metric-value">
-                            <h3 data-stat="revenue">$0.00</h3>
-                            <div class="metric-change coming-soon">
-                              <i class="fas fa-clock"></i>
-                              <span>Coming Soon</span>
-                            </div>
-                          </div>
-                          <div class="metric-label">Revenue</div>
-                          <div class="metric-sublabel"><%= comparison_period %></div>
-                        </div>
-                      </div>
-                    </div>
+                    <%= render 'pages/summary_cards' %>
                   </div>
                 </div>
               </div>
             </div>
             
+            <!-- KPI Summary -->
+            <div class="row mb-3">
+              <div class="col-12 text-center" data-controller="kpi-summary">
+                <div data-kpi-summary-target="message">
+                  <!-- KPI message will be injected here -->
+                </div>
+              </div>
+            </div>
+
             <!-- Views Chart -->
             <div class="row mb-4">
               <div class="col-12">

@@ -45,6 +45,8 @@ export default function ViewsOverTimeChart({
   const [totalViews, setTotalViews] = useState(0);
   const [prevTotalViews, setPrevTotalViews] = useState(0);
   const containerRef = useRef(null);
+  // Track if we've already auto-triggered a refresh this session
+  const autoRefreshTriggered = useRef(false);
 
   // Theme observer
   useEffect(() => {
@@ -97,6 +99,14 @@ export default function ViewsOverTimeChart({
 
   useEffect(fetchData, []);
 
+  // Expose fetchData globally so it can be called from the refresh button
+  useEffect(() => {
+    window.refreshChartData = fetchData;
+    return () => {
+      delete window.refreshChartData;
+    };
+  }, []);
+
   // Auto refresh every 15 min if missing data or no metrics
   useEffect(() => {
     const interval = setInterval(() => {
@@ -106,6 +116,24 @@ export default function ViewsOverTimeChart({
     }, 900000); // 15 min
     return () => clearInterval(interval);
   }, [missingDates, metrics]);
+
+  // Auto-trigger refresh if missing dates are detected
+  useEffect(() => {
+    if (missingDates.length > 0 && !autoRefreshTriggered.current) {
+      autoRefreshTriggered.current = true;
+      fetch(refreshEndpoint, { method: 'POST', headers: { 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content } })
+        .then(r => {
+          if (!r.ok) return r.json().then(j => { throw j; });
+        })
+        .catch(e => {
+          if (e && e.error && e.error.includes('maximum number of refreshes')) {
+            showToast('You have reached the maximum number of refreshes for today. Please try again tomorrow.', 'warn');
+          } else {
+            showToast('There was an issue refreshing analytics.', 'warn');
+          }
+        });
+    }
+  }, [missingDates, refreshEndpoint]);
 
   // Refresh handler
   const handleRefresh = () => {
@@ -217,8 +245,42 @@ export default function ViewsOverTimeChart({
   // Prepare chart data (exclude today, order ascending)
   const chartData = metrics
     .filter(m => m.date && m.date !== new Date().toISOString().split('T')[0])
-    .map(m => ({ ...m, label: dateFmt(m.date), safeViews: ['success','estimated'].includes(m.status) ? m.views : null }))
+    .map(m => ({ ...m, label: dateFmt(m.date), safeViews: m.views }))
     .sort((a, b) => new Date(a.date) - new Date(b.date));
+
+  // Split data into official and estimated segments for separate lines
+  const officialSegments = [];
+  const estimatedSegments = [];
+  let currentSegment = [];
+  let currentType = null;
+  chartData.forEach((d, i) => {
+    if (d.estimated) {
+      if (currentType !== 'estimated') {
+        if (currentSegment.length) {
+          if (currentType === 'official') officialSegments.push([...currentSegment]);
+          else estimatedSegments.push([...currentSegment]);
+        }
+        currentSegment = [];
+        currentType = 'estimated';
+      }
+      currentSegment.push(d);
+    } else {
+      if (currentType !== 'official') {
+        if (currentSegment.length) {
+          if (currentType === 'official') officialSegments.push([...currentSegment]);
+          else estimatedSegments.push([...currentSegment]);
+        }
+        currentSegment = [];
+        currentType = 'official';
+      }
+      currentSegment.push(d);
+    }
+    // Push last segment
+    if (i === chartData.length - 1 && currentSegment.length) {
+      if (currentType === 'official') officialSegments.push([...currentSegment]);
+      else estimatedSegments.push([...currentSegment]);
+    }
+  });
 
   // Upload dots mapping label→upload
   const uploadByLabel = Object.fromEntries(uploads.map(u => [dateFmt(u.date), u]));
@@ -240,7 +302,8 @@ export default function ViewsOverTimeChart({
     if (p.status === 'estimated') {
       return <div className="bg-white dark:bg-gray-800 text-xs p-2 rounded shadow-md border border-gray-200 dark:border-gray-700 max-w-[220px]">
         <p className="font-semibold mb-1">{p.label}</p>
-        <p>{p.views.toLocaleString()} views (provisional estimate)</p>
+        <p>{p.views.toLocaleString()} views <span className="text-orange-500 font-semibold">(Estimated)</span></p>
+        <p className="mt-1 text-gray-500">Estimated from public YouTube view count. Official data will update in 1–2 days.</p>
       </div>;
     }
 
@@ -309,6 +372,7 @@ export default function ViewsOverTimeChart({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-2 w-full max-w-[1200px] mx-auto px-2 md:px-4">
         <h3 className="text-lg font-semibold">Views Over Last 28 Days</h3>
         <div className="flex flex-wrap gap-2 ml-auto relative">
+          {/* Always show manual refresh button */}
           <button onClick={handleRefresh} disabled={loading || exporting} className="inline-flex items-center px-3 py-2 text-xs font-medium rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 transition disabled:opacity-50">🔁 Refresh</button>
 
           {/* Export dropdown */}
@@ -338,7 +402,15 @@ export default function ViewsOverTimeChart({
             </ReferenceDot>
           ))}
 
-          <Line type="monotone" dataKey="safeViews" stroke={theme === 'dark' ? '#4ade80' : '#2563eb'} dot={false} strokeWidth={2} connectNulls={false} isAnimationActive />
+          {/* Official (solid) segments */}
+          {officialSegments.map((seg, i) => (
+            <Line key={`official-${i}`} type="monotone" dataKey="safeViews" data={seg} stroke={theme === 'dark' ? '#4ade80' : '#2563eb'} dot={false} strokeWidth={2} connectNulls={false} isAnimationActive />
+          ))}
+          {/* Estimated (dotted) segments */}
+          {estimatedSegments.map((seg, i) => (
+            <Line key={`estimated-${i}`} type="monotone" dataKey="safeViews" data={seg} stroke={theme === 'dark' ? '#fbbf24' : '#f59e42'} dot={false} strokeWidth={2} connectNulls={false} isAnimationActive strokeDasharray="6 4" />
+          ))}
+
           {/* Missing data markers */}
           <Scatter data={chartData.filter(d=>['missing','pending','errored'].includes(d.status))} fill={theme==='dark' ? '#6b7280' : '#cbd5e1'} opacity={0.6} />
           {/* Upload markers */}
@@ -349,6 +421,11 @@ export default function ViewsOverTimeChart({
           ))}
         </LineChart>
       </ResponsiveContainer>
+      {/* Legend for estimated */}
+      <div className="flex items-center gap-2 mt-2 text-xs">
+        <span className="inline-flex items-center"><span style={{width:24,height:2,display:'inline-block',borderBottom:'2px solid',borderColor:theme==='dark'?'#4ade80':'#2563eb',marginRight:4}}></span>Official (YouTube Analytics API)</span>
+        <span className="inline-flex items-center"><span style={{width:24,height:2,display:'inline-block',borderBottom:'2px dashed',borderColor:theme==='dark'?'#fbbf24':'#f59e42',marginRight:4}}></span><span className="text-orange-500 font-semibold">Estimated (Data API)</span> <span className="ml-1 text-gray-400">Hover for details</span></span>
+      </div>
       {missingDates.length > 0 && (
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
           Data isn’t available yet for {missingDates.map(d=>dateFmt(d)).join(', ')} — this usually updates within 24–48 hours.

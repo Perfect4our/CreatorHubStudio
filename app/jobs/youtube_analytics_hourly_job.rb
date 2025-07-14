@@ -1,6 +1,6 @@
 class YoutubeAnalyticsHourlyJob
-  include Sidekiq::Job
-  sidekiq_options retry: 5, queue: :default
+  include Sidekiq::Worker
+  sidekiq_options queue: :default
 
   def perform
     User.joins(:subscriptions).merge(Subscription.active.by_platform('youtube')).distinct.find_each do |user|

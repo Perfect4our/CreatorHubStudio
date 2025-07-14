@@ -1,5 +1,6 @@
-class FetchYoutubeDataJob < ApplicationJob
-  queue_as :default
+class FetchYoutubeDataJob
+  include Sidekiq::Worker
+  sidekiq_options queue: :default
 
   def perform(subscription_id)
     subscription = Subscription.find_by(id: subscription_id)
@@ -28,12 +29,12 @@ class FetchYoutubeDataJob < ApplicationJob
         Rails.logger.info "FetchYoutubeDataJob: Successfully fetched data for subscription #{subscription_id}"
         
         # Schedule next update in 1 hour
-        FetchYoutubeDataJob.set(wait: 1.hour).perform_later(subscription_id)
+        FetchYoutubeDataJob.perform_in(1.hour.to_i, subscription_id)
       else
         Rails.logger.error "FetchYoutubeDataJob: Failed to sync data for subscription #{subscription_id}"
         
         # Retry in 30 minutes on failure
-        FetchYoutubeDataJob.set(wait: 30.minutes).perform_later(subscription_id)
+        FetchYoutubeDataJob.perform_in(30.minutes.to_i, subscription_id)
       end
       
     rescue => e
@@ -41,7 +42,7 @@ class FetchYoutubeDataJob < ApplicationJob
       Rails.logger.error "Error details: #{e.backtrace.first(5).join('\n')}"
       
       # Retry in 30 minutes on error
-      FetchYoutubeDataJob.set(wait: 30.minutes).perform_later(subscription_id)
+      FetchYoutubeDataJob.perform_in(30.minutes.to_i, subscription_id)
     end
   end
 end 

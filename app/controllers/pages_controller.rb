@@ -141,6 +141,9 @@ class PagesController < ApplicationController
     end
     
     if @subscriptions.any? || @has_permanent_access
+      # Fetch the latest YouTube summary if available
+      @youtube_summary = current_user.youtube_summaries.order(fetched_at: :desc).first
+
       # Quick cache check for basic stats (1 minute cache)
       cache_key = "dashboard_quick_stats_#{current_user.id}_#{@selected_platform}_#{@selected_time_window}"
       @stats = Rails.cache.fetch(cache_key, expires_in: 1.minute) do
@@ -188,6 +191,7 @@ class PagesController < ApplicationController
       @videos = []
       @yearly_history = {}
       @analytics_data = {}
+      @youtube_summary = nil
     end
   end
   

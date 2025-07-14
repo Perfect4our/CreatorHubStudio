@@ -1,5 +1,6 @@
-class CreateDailyAnalyticsSnapshotsJob < ApplicationJob
-  queue_as :default
+class CreateDailyAnalyticsSnapshotsJob
+  include Sidekiq::Worker
+  sidekiq_options queue: :default
 
   def perform
     # Process all active subscriptions
@@ -7,11 +8,13 @@ class CreateDailyAnalyticsSnapshotsJob < ApplicationJob
       # Skip if we already have a snapshot for today
       next if subscription.analytics_snapshots.exists?(snapshot_date: Date.current)
       
-      # Create snapshot for this subscription
-      FetchTikTokDataJob.perform_later(subscription.id)
+      # Only create TikTok jobs for TikTok subscriptions
+      if subscription.platform == 'tiktok'
+        FetchTikTokDataJob.perform_async(subscription.id)
+      end
     end
     
     # Schedule next run for tomorrow
-    CreateDailyAnalyticsSnapshotsJob.set(wait: 1.day).perform_later
+    CreateDailyAnalyticsSnapshotsJob.perform_in(1.day)
   end
 end

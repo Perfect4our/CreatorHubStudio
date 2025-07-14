@@ -1,5 +1,6 @@
-class TrackDailyViewsJob < ApplicationJob
-  queue_as :default
+class TrackDailyViewsJob
+  include Sidekiq::Worker
+  sidekiq_options queue: :default
 
   def perform(*args)
     Rails.logger.info "Starting daily view tracking for all active subscriptions"

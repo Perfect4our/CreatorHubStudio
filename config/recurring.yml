@@ -1,45 +1,38 @@
-# production:
-#   periodic_cleanup:
-#     class: CleanSoftDeletedRecordsJob
-#     queue: background
-#     args: [ 1000, { batch_size: 500 } ]
-#     schedule: every hour
-#   periodic_command:
-#     command: "SoftDeletedRecord.due.delete_all"
-#     priority: 2
-#     schedule: at 5am every day
+# This file defines all recurring jobs for the application.
+# sidekiq-scheduler will load this file and schedule the jobs.
+# All jobs should be at the top level of this file.
 
-production:
-  snapshot_stats:
-    class: SnapshotStatsJob
-    queue: default
-    schedule: at 1am every day
-  
-  track_daily_views:
-    class: TrackDailyViewsJob
-    queue: default
-    schedule: at 2am every day
-  
-  fetch_real_youtube_stats:
-    class: FetchRealYoutubeStatsJob
-    queue: default
-    schedule: at 3am every day
-  
-  cleanup_posthog_recordings:
-    class: ManagePosthogRecordingsJob
-    queue: default
-    args: []
-    schedule: every 6 hours
 
-  fetch_youtube_analytics:
-    class: FetchYouTubeAnalyticsJob
-    queue: default
-    schedule: at 3am every day
+track_daily_views:
+  class: TrackDailyViewsJob
+  queue: default
+  schedule: at 2am every day
 
-  sync_youtube_analytics:
-    class: SyncYoutubeAnalyticsJob
-    queue: default
-    schedule: every 1 hour
+fetch_real_youtube_stats:
+  class: FetchRealYoutubeStatsJob
+  queue: default
+  schedule: at 3am every day
+
+cleanup_posthog_recordings:
+  class: ManagePosthogRecordingsJob
+  queue: default
+  args: []
+  schedule: every 6 hours
+
+fetch_youtube_analytics:
+  class: FetchYouTubeAnalyticsJob
+  queue: default
+  schedule: at 3am every day
+
+sync_youtube_analytics:
+  class: SyncYoutubeAnalyticsJob
+  queue: default
+  schedule: every 1 hour
+
+fetch_youtube_summary:
+  cron: "*/30 * * * *" # every 30 minutes
+  class: "FetchYoutubeAnalyticsSummaryJob"
+  queue: default
 
 refresh_views_batch_job:
   cron: "*/30 * * * *"
@@ -50,38 +43,6 @@ data_integrity_watchdog_job:
   cron: "0 4 * * *"
   class: DataIntegrityWatchdogJob
   queue: default
-
-development:
-  snapshot_stats:
-    class: SnapshotStatsJob
-    queue: default
-    schedule: at 1am every day
-  
-  track_daily_views:
-    class: TrackDailyViewsJob
-    queue: default
-    schedule: at 2am every day
-  
-  fetch_real_youtube_stats:
-    class: FetchRealYoutubeStatsJob
-    queue: default
-    schedule: at 3am every day
-  
-  cleanup_posthog_recordings:
-    class: ManagePosthogRecordingsJob
-    queue: default
-    args: []
-    schedule: every 6 hours
-
-  fetch_youtube_analytics:
-    class: FetchYouTubeAnalyticsJob
-    queue: default
-    schedule: at 3am every day
-
-  sync_youtube_analytics:
-    class: SyncYoutubeAnalyticsJob
-    queue: default
-    schedule: every 1 hour
 
 youtube_analytics_hourly_job:
   cron: "0 * * * *"
@@ -96,4 +57,9 @@ refresh_youtube_tokens_job:
 backfill_missing_view_data_job:
   cron: "0 3 * * 0"
   class: "BackfillMissingViewDataJob"
+  queue: default
+
+fetch_youtube_data_api_snapshot_job:
+  cron: "0 2 * * *" # Every day at 2am
+  class: "FetchYoutubeDataApiSnapshotJob"
   queue: default

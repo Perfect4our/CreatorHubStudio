@@ -1,12 +1,8 @@
-class SyncYoutubeAnalyticsJob < ApplicationJob
-  queue_as :default
+class SyncYoutubeAnalyticsJob
+  include Sidekiq::Worker
+  sidekiq_options queue: :default
 
   MAX_API_CALLS_PER_RUN = 5000
-
-  rescue_from(StandardError) do |exception|
-    Rails.logger.error structured_log(nil, nil, nil, 'job_crash', exception.message)
-    raise exception # re-raise so Sidekiq can retry if configured
-  end
 
   # Runs hourly via Sidekiq Scheduler
   def perform

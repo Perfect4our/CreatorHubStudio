@@ -1,5 +1,6 @@
-class BackfillMissingViewDataJob < ApplicationJob
-  queue_as :default
+class BackfillMissingViewDataJob
+  include Sidekiq::Worker
+  sidekiq_options queue: :default
 
   # Runs weekly via scheduler (Sunday 3am)
   def perform

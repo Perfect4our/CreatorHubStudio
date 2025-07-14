@@ -2,8 +2,12 @@
 import { application } from "controllers/application"
 import viewsChartController from "controllers/views_chart_controller";
 import exportReportController from "controllers/export_report_controller";
+import kpiSummaryController from "controllers/kpi_summary_controller";
+import chatSystemController from "controllers/chat_system_controller";
 application.register("views-chart", viewsChartController);
 application.register("export-report", exportReportController);
+application.register("kpi-summary", kpiSummaryController);
+application.register("chat-system", chatSystemController);
 
 console.log("🚀 Stimulus application loaded")
 

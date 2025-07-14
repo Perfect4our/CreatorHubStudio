@@ -248,15 +248,100 @@ class YoutubeService < BasePlatformService
       # Update subscription with new token
       @subscription.update!(
         auth_token: token_data['access_token'],
-        expires_at: Time.current + token_data['expires_in'].seconds
+        expires_at: token_data['expires_in'] ? Time.current + token_data['expires_in'].to_i.seconds : nil
       )
-      
-      token_data
     else
       Rails.logger.error "YouTube token refresh failed: #{response.body}"
-      raise "Failed to refresh token"
+      nil
     end
   end
+
+  # Main method to fetch and update all analytics data for a date range.
+  # This is a public method intended to be called by other services.
+  def fetch_and_store_analytics_data(start_date, end_date)
+    return false unless analytics_api_available?
+
+    channel_id = @subscription.channel_id
+    unless channel_id
+      Rails.logger.warn "No channel ID for subscription ##{@subscription.id}"
+      return false
+    end
+
+    # Fetch all required analytics data types in parallel
+    views_data, subs_data, revenue_data = Parallel.map([
+      -> { get_views_analytics(channel_id, start_date, end_date) },
+      -> { get_subscriber_analytics(channel_id, start_date, end_date) },
+      -> { get_revenue_analytics(channel_id, start_date, end_date) }
+    ], in_threads: 3, &:call)
+
+    # Use a hash for efficient data merging
+    metrics_by_date = {}
+
+    # Helper to initialize date entries
+    init_date = ->(date) { metrics_by_date[date] ||= { date: date } }
+
+    # Process and merge data
+    views_data&.each { |d| init_date[d[:date]]; metrics_by_date[d[:date]][:views] = d[:value] }
+    subs_data&.each { |d| init_date[d[:date]]; metrics_by_date[d[:date]][:net_subscribers] = d[:value] }
+    revenue_data&.each { |d| init_date[d[:date]]; metrics_by_date[d[:date]][:estimated_revenue] = d[:value] }
+    
+    # Save the consolidated data to the database
+    # This will create or update records for each date in the range.
+    metrics_by_date.each do |date, data|
+      record = @subscription.youtube_analytics_data.find_or_initialize_by(date: date)
+      record.update(data)
+    end
+
+    true
+  end
+  # Get revenue analytics (requires monetary scope)
+  def get_revenue_analytics(channel_id, start_date, end_date)
+    uri = URI("#{YOUTUBE_ANALYTICS_API_BASE_URL}/reports")
+    params = {
+      ids: "channel==#{channel_id}",
+      startDate: start_date,
+      endDate: end_date,
+      metrics: 'estimatedRevenue,estimatedAdRevenue,estimatedRedPartnerRevenue',
+      dimensions: 'day'
+    }
+    uri.query = URI.encode_www_form(params)
+    
+    response = make_analytics_request(uri)
+    parse_revenue_data(response)
+  end
+
+  # Get subscriber analytics
+  def get_subscriber_analytics(channel_id, start_date, end_date)
+    uri = URI("#{YOUTUBE_ANALYTICS_API_BASE_URL}/reports")
+    params = {
+      ids: "channel==#{channel_id}",
+      startDate: start_date,
+      endDate: end_date,
+      metrics: 'subscribersGained,subscribersLost',
+      dimensions: 'day'
+    }
+    uri.query = URI.encode_www_form(params)
+    
+    response = make_analytics_request(uri)
+    parse_subscriber_data(response)
+  end
+
+
+   # Get views analytics from YouTube Analytics API
+   def get_views_analytics(channel_id, start_date, end_date)
+    uri = URI("#{YOUTUBE_ANALYTICS_API_BASE_URL}/reports")
+    params = {
+      ids: "channel==#{channel_id}",
+      startDate: start_date,
+      endDate: end_date,
+      metrics: 'views',
+      dimensions: 'day'
+    }
+    uri.query = URI.encode_www_form(params)
+    
+    response = make_analytics_request(uri)
+    parse_time_series_data(response, 'views')
+   end
   
   private
   
@@ -509,53 +594,8 @@ class YoutubeService < BasePlatformService
     scope.include?('yt-analytics.readonly')
   end
   
-  # Get views analytics from YouTube Analytics API
-  def get_views_analytics(channel_id, start_date, end_date)
-    uri = URI("#{YOUTUBE_ANALYTICS_API_BASE_URL}/reports")
-    params = {
-      ids: "channel==#{channel_id}",
-      startDate: start_date,
-      endDate: end_date,
-      metrics: 'views',
-      dimensions: 'day'
-    }
-    uri.query = URI.encode_www_form(params)
-    
-    response = make_analytics_request(uri)
-    parse_time_series_data(response, 'views')
-  end
+  public :analytics_api_available?, :get_public_stats, :get_public_videos
   
-  # Get subscriber analytics
-  def get_subscriber_analytics(channel_id, start_date, end_date)
-    uri = URI("#{YOUTUBE_ANALYTICS_API_BASE_URL}/reports")
-    params = {
-      ids: "channel==#{channel_id}",
-      startDate: start_date,
-      endDate: end_date,
-      metrics: 'subscribersGained,subscribersLost',
-      dimensions: 'day'
-    }
-    uri.query = URI.encode_www_form(params)
-    
-    response = make_analytics_request(uri)
-    parse_subscriber_data(response)
-  end
-  
-  # Get revenue analytics (requires monetary scope)
-  def get_revenue_analytics(channel_id, start_date, end_date)
-    uri = URI("#{YOUTUBE_ANALYTICS_API_BASE_URL}/reports")
-    params = {
-      ids: "channel==#{channel_id}",
-      startDate: start_date,
-      endDate: end_date,
-      metrics: 'estimatedRevenue,estimatedAdRevenue,estimatedRedPartnerRevenue',
-      dimensions: 'day'
-    }
-    uri.query = URI.encode_www_form(params)
-    
-    response = make_analytics_request(uri)
-    parse_revenue_data(response)
-  end
   
   # Get demographics data
   def get_demographics_data(channel_id, start_date, end_date)
@@ -906,100 +946,12 @@ class YoutubeService < BasePlatformService
   
   def mock_public_stats
     {
-      total_views: rand(10000..1000000),
-      total_subscribers: rand(1000..100000),
-      video_count: rand(10..500),
-      top_videos: [
-        { video_id: 'mock1', title: 'Top Video 1', views: rand(1000..50000), likes: rand(100..5000), comments: rand(10..500) },
-        { video_id: 'mock2', title: 'Top Video 2', views: rand(1000..50000), likes: rand(100..5000), comments: rand(10..500) },
-        { video_id: 'mock3', title: 'Top Video 3', views: rand(1000..50000), likes: rand(100..5000), comments: rand(10..500) }
-      ],
-      metadata: {
-        last_updated: Time.current,
-        api_source: 'mock_data'
-      }
+      channel_title: "Mock Channel",
+      channel_id: "UC-123-ABC",
+      subscribers: rand(100_000..5_000_000),
+      views: rand(10_000_000..100_000_000),
+      videos: rand(50..500)
     }
   end
 
-  ###############################################
-  # Public helper to store analytics into DB
-  ###############################################
-
-  # Fetch daily analytics for range and persist into YoutubeAnalyticsData and YoutubeDailyMetric.
-  # Uses retries and marks missing days as "pending" for later repair.
-  def fetch_and_store_analytics_data(start_date, end_date)
-    return false unless analytics_api_available?
-
-    # If all dates already fetched in the last 24h, avoid quota
-    cached_count = YoutubeAnalyticsData.where(subscription_id: @subscription.id, date: start_date..end_date).where('fetched_at > ?', 24.hours.ago).count
-    total_days  = (end_date - start_date).to_i + 1
-    if cached_count == total_days
-      Rails.logger.info "[YouTube::Fetch] Skipping API – data fresh for #{total_days} days (#{start_date}..#{end_date})"
-      return true
-    end
-
-    channel_id = @subscription.channel_id.presence || get_channel_info[:channel_id]
-    return false unless channel_id
-
-    start_str = start_date.strftime('%Y-%m-%d')
-    end_str   = end_date.strftime('%Y-%m-%d')
-
-    # Fetch metric arrays
-    views_rows   = get_views_analytics(channel_id, start_str, end_str)
-    subs_rows    = get_subscriber_analytics(channel_id, start_str, end_str)
-    revenue_rows = get_revenue_analytics(channel_id, start_str, end_str)
-
-    analytics_map = Hash.new { |h, k| h[k] = {} }
-
-    views_rows.each   { |r| analytics_map[r[:date]][:views] = r[:views] }
-    subs_rows.each do |r|
-      analytics_map[r[:date]][:subscribers_gained] = r[:subscribers_gained]
-      analytics_map[r[:date]][:subscribers_lost]   = r[:subscribers_lost]
-      analytics_map[r[:date]][:net_subscribers]    = r[:net_subscribers]
-    end
-    revenue_rows.each do |r|
-      analytics_map[r[:date]][:estimated_revenue] = r[:estimated_revenue]
-      analytics_map[r[:date]][:ad_revenue]        = r[:ad_revenue]
-      analytics_map[r[:date]][:red_revenue]       = r[:red_revenue]
-    end
-
-    # Persist per-day records
-    (start_date..end_date).each do |date|
-      data = analytics_map[date]
-
-      YoutubeAnalyticsData.upsert({
-        subscription_id: @subscription.id,
-        channel_id: channel_id,
-        date: date,
-        views: data[:views],
-        subscribers_gained: data[:subscribers_gained],
-        subscribers_lost: data[:subscribers_lost],
-        net_subscribers: data[:net_subscribers],
-        estimated_minutes_watched: nil,
-        estimated_revenue: data[:estimated_revenue],
-        ad_revenue: data[:ad_revenue],
-        red_revenue: data[:red_revenue],
-        raw_analytics_data: data.to_json,
-        created_at: Time.current,
-        updated_at: Time.current
-      }, unique_by: :index_youtube_analytics_data_on_subscription_id_and_date)
-
-      # Write to YoutubeDailyMetric for dashboard
-      status = data[:views].present? ? 'success' : 'pending'
-
-      YoutubeDailyMetric.upsert({
-        user_id: @subscription.user_id,
-        analytics_date: date,
-        views: data[:views],
-        api_status: status,
-        created_at: Time.current,
-        updated_at: Time.current
-      }, unique_by: :index_yt_daily_metrics_on_user_and_date)
-    end
-
-    true
-  rescue => e
-    Rails.logger.error "fetch_and_store_analytics_data error: #{e.message}"
-    raise e
-  end
 end

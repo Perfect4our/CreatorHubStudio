@@ -1,5 +1,6 @@
-class LiveStatsBroadcastJob < ApplicationJob
-  queue_as :default
+class LiveStatsBroadcastJob
+  include Sidekiq::Worker
+  sidekiq_options queue: :default
 
   def perform(user_id)
     user = User.find_by(id: user_id)
@@ -79,7 +80,7 @@ class LiveStatsBroadcastJob < ApplicationJob
     # In development with inline processing, this would cause an infinite recursion
     if !Rails.env.development? && user.subscriptions.active.where(enable_realtime: true).exists?
       begin
-        self.class.set(wait: 10.seconds).perform_later(user_id)
+        self.class.perform_in(10.seconds, user_id)
       rescue => e
         Rails.logger.error "Failed to reschedule stats broadcast job: #{e.message}"
       end

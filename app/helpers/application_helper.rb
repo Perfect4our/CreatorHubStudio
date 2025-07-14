@@ -88,4 +88,27 @@ module ApplicationHelper
       'Advanced analytics coming soon'
     end
   end
+
+  # Helper to determine if the current page is one where the chat UI should be hidden.
+  # This is used to avoid showing the chat button on sensitive or irrelevant pages
+  # like sign-in, settings, billing, etc.
+  def restricted_page_for_chat?
+    # List of controllers where the chat interface should always be hidden.
+    restricted_controllers = %w[
+      sessions registrations passwords confirmations unlocks
+      settings billing subscriptions
+    ]
+
+    # Hide on all Devise-related controllers and settings/billing pages.
+    return true if restricted_controllers.include?(controller_name)
+
+    # Hide on the marketing home page.
+    return true if controller_name == 'pages' && action_name == 'home'
+
+    # Hide on the pricing page.
+    return true if current_page?(pricing_path) rescue false
+
+    # Otherwise, show the chat.
+    false
+  end
 end

@@ -6,82 +6,109 @@ module Api
 
       # GET /api/v1/youtube_daily_metrics
       def index
-        days = (params[:days] || 28).to_i
+        Rails.logger.info "[YT::ChartAPI] Fetching chart data for user #{current_user&.id}"
+        begin
+          days = 28
+          end_date = Date.yesterday
+          start_date = end_date - (days - 1).days
 
-        # Ensure we have fresh data & fill gaps
-        metrics_scope = YoutubeDailyMetricsService.new(current_user).get_last_28_days
-        # Service guarantees yesterday..28 days ago, but double-check length
-        end_date = Date.yesterday
-        start_date = end_date - (days - 1).days
+          # Use new method with estimates
+          metrics_array = YoutubeDailyMetricsService.get_last_28_days_with_estimates(current_user).map do |m|
+            { date: m[:date].to_s, views: m[:views] || 0, estimated: m[:estimated] }
+          end
 
-        metrics_map = metrics_scope.index_by(&:analytics_date)
+          # For summary, use the same data
+          total_views = metrics_array.sum { |m| m[:views] || 0 }
+          total_watch_time = 0 # Placeholder, update if you want to estimate
+          total_revenue = 0    # Placeholder, update if you want to estimate
+          total_subscribers = 0 # Placeholder, update if you want to estimate
 
-        metrics_array = (start_date..end_date).map do |date|
-          m = metrics_map[date]
-          {
-            date: date,
-            views: m&.views,
-            watch_time: m&.watch_time_hours,
-            subscribers: m&.subscribers,
-            revenue: m&.revenue,
-            status: m&.api_status || 'missing',
-            data_unavailable: (m.nil? || m.api_status != 'success')
+          # Fetch previous period metrics for comparison (still use analytics only for now)
+          prev_start_date = start_date - days.days
+          prev_end_date   = start_date - 1.day
+          prev_metrics_scope = YoutubeDailyMetric.where(user: current_user, analytics_date: prev_start_date..prev_end_date)
+
+          prev_total_views = prev_metrics_scope.sum(:views)
+          prev_total_watch_time = prev_metrics_scope.sum(:watch_time_hours)
+          prev_total_revenue = prev_metrics_scope.sum(:revenue)
+          prev_total_subscribers = prev_metrics_scope.sum(:subscribers)
+
+          render json: {
+            success: true,
+            metrics: metrics_array,
+            summary: {
+              views: { total: total_views, change: calculate_change(total_views, prev_total_views) },
+              watch_time: { total: total_watch_time.round(1), change: calculate_change(total_watch_time, prev_total_watch_time) },
+              subscribers: { total: total_subscribers, change: calculate_change(total_subscribers, prev_total_subscribers) },
+              revenue: { total: total_revenue, change: calculate_change(total_revenue, prev_total_revenue) }
+            }
           }
+        rescue => e
+          Rails.logger.error "[YT::ChartAPI] Error: #{e.class} - #{e.message}"
+          Rails.logger.error e.backtrace.join("\n")
+          render json: { success: false, error: "Failed to load chart data: #{e.message}" }, status: 500
         end
-
-        missing_dates = metrics_array.select { |r| r[:data_unavailable] }.map { |r| r[:date] }
-
-        # Fire-and-forget background job to fill missing/stale days
-        if missing_dates.any?
-          FetchYouTubeAnalyticsJob.perform_later(current_user.id)
-        end
-
-        total_views = metrics_scope.sum(:views)
-        total_watch_time = metrics_scope.sum(:watch_time_hours)
-        total_revenue     = metrics_scope.sum(:revenue)
-        total_subscribers = metrics_scope.sum(:subscribers)
-
-        # Previous period totals (same length immediately before current window)
-        prev_start_date = start_date - days.days
-        prev_end_date   = start_date - 1.day
-        prev_views_scope = YoutubeDailyMetric.where(user: current_user, analytics_date: prev_start_date..prev_end_date)
-        prev_total_views = prev_views_scope.sum(:views)
-
-        # Fetch spikes for window
-        spikes_records = YoutubeViewSpike.where(user: current_user, analytics_date: start_date..end_date)
-        spikes = spikes_records.map { |s| { date: s.analytics_date, type: s.spike_type, message: s.message, insight: s.insight_text } }
-
-        can_view_spikes = current_user.has_permanent_subscription? || %w[Pro Elite].include?(current_user.plan_name.to_s)
-
-        render json: {
-          success: true,
-          total_views: total_views,
-          metrics: metrics_array,
-          spikes: spikes,
-          can_view_spikes: can_view_spikes,
-          prev_total_views: prev_total_views,
-          total_watch_time: total_watch_time,
-          total_revenue: total_revenue,
-          total_subscribers: total_subscribers,
-          meta: { missing_dates: missing_dates, token_expired: current_user.subscriptions.active.find_by(platform: 'youtube')&.youtube_token_expired_at.present? }
-        }
       end
 
       # POST /api/v1/youtube_daily_metrics/refresh
       def refresh
-        # Trigger background job for this user only
+        # Rate limit: 2 refreshes per user per day (unlimited for admin)
+        if !current_user.admin?
+          cache_key = "yt_refresh_count_#{current_user.id}_#{Date.current}"
+          count = Rails.cache.read(cache_key).to_i
+          if count >= 2
+            render json: { success: false, error: 'You have reached the maximum number of refreshes for today. Please try again tomorrow.' }, status: 429 and return
+          else
+            Rails.cache.write(cache_key, count + 1, expires_in: 24.hours)
+          end
+        end
+        
+        # Create job status record
         begin
-          FetchYouTubeAnalyticsJob.perform_later(current_user.id)
+          job_status = YoutubeAnalyticsRefreshJob.create_for_user(current_user)
+          Rails.logger.info "[YT::Refresh] Created job status ##{job_status.id} for user ##{current_user.id}"
+          
+          # Trigger background job with job status ID
+          ::FetchYoutubeAnalyticsJob.perform_async(current_user.id, job_status.id)
+          
+          render json: { 
+            success: true, 
+            job_id: job_status.id,
+            message: 'YouTube analytics refresh triggered! Data will be updated shortly.' 
+          }
         rescue => e
           Rails.logger.error "Refresh error: #{e.message}"
+          render json: { 
+            success: false, 
+            error: 'Failed to trigger refresh. Please try again.' 
+          }, status: 500
         end
-        render json: { success: true }
+      end
+
+      def refresh_status
+        job_status = YoutubeAnalyticsRefreshJob.find_by(id: params[:job_id], user: current_user)
+        
+        unless job_status
+          render json: { success: false, error: 'Job not found' }, status: 404 and return
+        end
+        
+        render json: {
+          success: true,
+          status: job_status.status,
+          message: job_status.message,
+          completed: job_status.completed?
+        }
       end
 
       private
 
       def ensure_youtube_token_fresh
         YoutubeAuth.ensure_fresh_token(current_user)
+      end
+
+      def calculate_change(current, previous)
+        return 0 if previous.nil? || previous.zero?
+        (((current - previous) / previous.to_f) * 100).round
       end
     end
   end
