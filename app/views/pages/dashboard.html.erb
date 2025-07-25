@@ -9,8 +9,9 @@
     <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
     
     <!-- Main content -->
-    <div class="col-md-10 main-content" data-controller="button" data-section="dashboard"
-         data-subscription-status="<%= current_user.stripe_subscribed? ? 'active' : 'inactive' %>">
+    <div class="col-md-10 main-content" data-controller="button dashboard" data-section="dashboard"
+         data-subscription-status="<%= current_user.stripe_subscribed? ? 'active' : 'inactive' %>"
+         data-dashboard-user-id-value="<%= current_user.id %>">
       <div class="row">
         <!-- Left column - Main dashboard content -->
         <div class="col-lg-9">
@@ -165,8 +166,7 @@
       
       <!-- Subscription Status Notification -->
       <% if current_user.stripe_subscribed? && current_user.should_show_subscription_status? %>
-        <div class="alert alert-success alert-dismissible fade show mb-3" role="alert" id="billingNotification" 
-             data-controller="dashboard" data-dashboard-user-id-value="<%= current_user.id %>">
+        <div class="alert alert-success alert-dismissible fade show mb-3" role="alert" id="billingNotification">
           <div class="d-flex align-items-center">
             <i class="fas fa-check-circle me-2"></i>
             <div class="flex-grow-1">
@@ -540,39 +540,7 @@
         });
       }
       
-      // Mobile sidebar toggle
-      window.dashboardSidebar = document.getElementById('sidebar');
-      window.dashboardSidebarBackdrop = document.getElementById('sidebarBackdrop');
-      const mobileSidebarToggle = document.getElementById('mobileSidebarToggle');
-      
-      function toggleSidebar() {
-        if (window.dashboardSidebar && window.dashboardSidebarBackdrop) {
-          window.dashboardSidebar.classList.toggle('show');
-          window.dashboardSidebarBackdrop.classList.toggle('show');
-        }
-      }
-      
-      if (mobileSidebarToggle) {
-        mobileSidebarToggle.addEventListener('click', toggleSidebar);
-      }
-      
-      // Close sidebar when backdrop is clicked
-      if (window.dashboardSidebarBackdrop) {
-        window.dashboardSidebarBackdrop.addEventListener('click', function() {
-          window.dashboardSidebar.classList.remove('show');
-          window.dashboardSidebarBackdrop.classList.remove('show');
-        });
-      }
-      
-      // Close sidebar on window resize if in desktop mode
-      window.addEventListener('resize', function() {
-        if (window.innerWidth >= 768 && window.dashboardSidebar && window.dashboardSidebar.classList.contains('show')) {
-          window.dashboardSidebar.classList.remove('show');
-          if (window.dashboardSidebarBackdrop) {
-            window.dashboardSidebarBackdrop.classList.remove('show');
-          }
-        }
-      });
+      // Note: Mobile sidebar functionality is now handled by the dashboard controller
       
       // Video search functionality
       const videoSearchInput = document.getElementById('videoSearch');

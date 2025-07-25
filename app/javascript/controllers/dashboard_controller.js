@@ -4,8 +4,14 @@ export default class extends Controller {
   static values = { userId: String }
 
   connect() {
+    console.log('📊 Dashboard controller connected')
+    
     this.syncConnectionStatus()
-    this.setupMobileSidebar()
+    
+    // Small delay to ensure all DOM elements are ready
+    setTimeout(() => {
+      this.setupMobileSidebar()
+    }, 100)
     
     // Sync connection status between main and mobile elements
     const mainStatus = document.getElementById('connection-status-indicator')
@@ -57,8 +63,12 @@ export default class extends Controller {
     const sidebarToggle = document.getElementById('mobileSidebarToggle')
     const sidebar = document.getElementById('sidebar')
     
+    console.log('📱 Setting up mobile sidebar...')
+    console.log('📱 Sidebar toggle element:', sidebarToggle)
+    console.log('📱 Sidebar element:', sidebar)
+    
     if (sidebarToggle && sidebar) {
-      console.log('📱 Setting up mobile sidebar functionality')
+      console.log('📱 ✅ Both elements found, setting up functionality')
       
       // Create backdrop if it doesn't exist
       let backdrop = document.querySelector('.sidebar-backdrop')
@@ -67,6 +77,8 @@ export default class extends Controller {
         backdrop.className = 'sidebar-backdrop'
         document.body.appendChild(backdrop)
         console.log('📱 Created mobile sidebar backdrop')
+      } else {
+        console.log('📱 Using existing sidebar backdrop')
       }
       
       // Remove any existing event listeners
@@ -79,11 +91,14 @@ export default class extends Controller {
         e.stopPropagation()
         const isShown = sidebar.classList.contains('show')
         
-        console.log('📱 Hamburger menu clicked, sidebar shown:', isShown)
+        console.log('📱 🍔 Hamburger menu clicked! Sidebar currently shown:', isShown)
+        console.log('📱 🍔 Sidebar classes:', sidebar.classList.toString())
         
         if (isShown) {
+          console.log('📱 🍔 Hiding sidebar...')
           this.hideMobileSidebar()
         } else {
+          console.log('📱 🍔 Showing sidebar...')
           this.showMobileSidebar()
         }
       })

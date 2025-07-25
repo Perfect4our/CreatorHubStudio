@@ -1029,7 +1029,7 @@ body {
 /* Responsive adjustments */
 @media (max-width: 767.98px) {
   .sidebar {
-    position: fixed;
+    position: fixed !important;
     top: 56px;
     left: -100%;
     width: 85%;
@@ -1043,7 +1043,7 @@ body {
   }
   
   .sidebar.show {
-    left: 0;
+    left: 0 !important;
   }
   
   .sidebar-backdrop {
@@ -1056,10 +1056,13 @@ body {
     z-index: 1020;
     display: none;
     backdrop-filter: blur(2px);
+    opacity: 0;
+    transition: opacity 0.3s ease;
   }
   
   .sidebar-backdrop.show {
     display: block;
+    opacity: 1;
   }
   
   /* Dark mode mobile sidebar */
@@ -1298,12 +1301,28 @@ body {
   
   .navbar-toggler {
     border: none;
-    padding: 0.25rem 0.5rem;
+    padding: 0.5rem;
     font-size: 1rem;
+    min-width: 44px;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
   
   .navbar-toggler:focus {
     box-shadow: none;
+  }
+  
+  .navbar-toggler:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+  }
+  
+  /* Hamburger menu icon styling */
+  .navbar-toggler-icon {
+    width: 24px;
+    height: 24px;
+    background-size: 24px 24px;
   }
 }
 
