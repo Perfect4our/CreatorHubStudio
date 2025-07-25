@@ -523,15 +523,7 @@
         window.location.href = urlForTimeWindow.toString();
       };
       
-      document.querySelectorAll('[data-chart-period]').forEach(button => {
-        button.addEventListener('click', function() {
-          document.querySelectorAll('[data-chart-period]').forEach(btn => btn.classList.remove('active'));
-          this.classList.add('active');
-          
-          const period = this.getAttribute('data-chart-period');
-          updateChart(period);
-        });
-      });
+      // Note: Time selector buttons are handled by the time-selector Stimulus controller
       
       // Share and Export buttons
       const shareBtn = document.getElementById('shareBtn');

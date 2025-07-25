@@ -13,8 +13,9 @@ class YoutubeDailyMetricsService
     YoutubeAuth.ensure_fresh_token(@user)
     return YoutubeDailyMetric.none unless @subscription
 
-    # YouTube Analytics API has 1-2 day delay, so end 2 days ago instead of yesterday
-    end_date = 2.days.ago.to_date
+    # Use yesterday as end date to match YouTube Studio behavior
+    # The estimation logic will handle filling in missing recent data due to API delay
+    end_date = Date.yesterday
     start_date = end_date - (WINDOW_DAYS - 1).days
 
     Rails.logger.info "[YT::Metrics] get_last_28_days user=#{@user.id} range=#{start_date}..#{end_date}"
@@ -70,8 +71,8 @@ class YoutubeDailyMetricsService
     return [] unless user
 
     begin
-      # YouTube Analytics API has 1-2 day delay, so end 2 days ago instead of yesterday
-      end_date = 2.days.ago.to_date
+      # Use yesterday as end date to match YouTube Studio behavior  
+      end_date = Date.yesterday
       start_date = end_date - (WINDOW_DAYS - 1).days
       
       metrics = YoutubeDailyMetric.where(user_id: user.id)

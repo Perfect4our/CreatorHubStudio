@@ -251,8 +251,11 @@ class SubscriptionsController < ApplicationController
     # Set connection start time BEFORE checking job trigger cache
     connection_start_time = Rails.cache.read("youtube_connection_start_#{@subscription.id}")
     unless connection_start_time
-      Rails.cache.write("youtube_connection_start_#{@subscription.id}", Time.current, expires_in: 10.minutes)
       connection_start_time = Time.current
+      Rails.cache.write("youtube_connection_start_#{@subscription.id}", connection_start_time, expires_in: 10.minutes)
+      Rails.logger.info "[YouTube::Timer] Started connection timer at #{connection_start_time}"
+    else
+      Rails.logger.info "[YouTube::Timer] Using existing connection timer from #{connection_start_time}"
     end
 
     # Check if this is the first time visiting the loading screen (trigger background jobs)
@@ -304,7 +307,8 @@ class SubscriptionsController < ApplicationController
       end
     end
     
-    # Get current progress data
+    # Get current progress data - use same date range as YoutubeDailyMetricsService
+    # Use yesterday as end date to match YouTube Studio behavior
     end_date = Date.yesterday
     start_date = end_date - 27.days
     
