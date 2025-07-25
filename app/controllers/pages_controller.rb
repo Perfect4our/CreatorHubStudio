@@ -136,8 +136,16 @@ class PagesController < ApplicationController
     # 2. RETURN VISITS → Remember their last platform preference
     # If user was on a specific platform before, return them there
     if session[:last_dashboard_platform].present?
-      Rails.logger.info "🔄 Return visit - restoring platform: #{session[:last_dashboard_platform]}"
-      return session[:last_dashboard_platform]
+      platform = session[:last_dashboard_platform].to_s
+      # Ensure session value is valid
+      valid_platforms = ['', 'youtube', 'tiktok']
+      if valid_platforms.include?(platform)
+        Rails.logger.info "🔄 Return visit - restoring platform: #{platform}"
+        return platform
+      else
+        Rails.logger.warn "🚨 Invalid session platform: #{platform}, resetting to default"
+        session[:last_dashboard_platform] = ''
+      end
     end
     
     # 3. CONTEXT CLUES → Coming from platform-specific pages
@@ -213,7 +221,23 @@ class PagesController < ApplicationController
       @chart_points = demo_views_between(@range_start, @range_end)
       return
     end
-    @selected_platform = (params[:platform] || 'youtube').to_s
+    # Sanitize platform parameter - only allow valid platform names
+    raw_platform = params[:platform].to_s.strip.downcase
+    valid_platforms = ['', 'youtube', 'tiktok', 'all']
+    
+    # Debug logging for invalid platform parameters
+    if !valid_platforms.include?(raw_platform) && raw_platform.present?
+      Rails.logger.warn "🚨 Invalid platform parameter received: '#{params[:platform]}' (#{params[:platform].class})"
+      Rails.logger.warn "🚨 Request URL: #{request.url}"
+      Rails.logger.warn "🚨 Referer: #{request.referer}"
+    end
+    
+    @selected_platform = if valid_platforms.include?(raw_platform)
+                          raw_platform == 'all' ? '' : raw_platform
+                        else
+                          'youtube'  # Default fallback
+                        end
+    
     @selected_time_window = params[:time_window] || params[:period] || '28'
     @has_permanent_access = current_user.has_permanent_subscription?
     

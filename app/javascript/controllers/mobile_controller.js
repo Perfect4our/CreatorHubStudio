@@ -3,7 +3,10 @@ import { Controller } from "@hotwired/stimulus"
 // Global mobile optimizations and touch interactions
 export default class extends Controller {
   connect() {
-    console.log('📱 Mobile controller connected')
+    console.log('📱 Mobile controller connected successfully')
+    console.log('📱 User agent:', navigator.userAgent)
+    console.log('📱 Screen dimensions:', window.innerWidth, 'x', window.innerHeight)
+    
     this.setupGlobalMobileOptimizations()
     this.setupTouchInteractions()
     this.setupKeyboardHandling()

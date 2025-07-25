@@ -3,8 +3,8 @@ class ApplicationController < ActionController::Base
   helper DemoDataUtils
   include DemoModeHelper
   helper DemoModeHelper
-  # Only allow modern browsers supporting webp images, web push, badges, import maps, CSS nesting, and CSS :has()
-  allow_browser versions: :modern
+  # Browser compatibility - temporarily disabled to avoid 406 errors
+  # allow_browser versions: :modern
 
   # CSRF protection
   protect_from_forgery with: :exception
