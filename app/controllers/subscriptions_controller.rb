@@ -554,11 +554,49 @@ class SubscriptionsController < ApplicationController
 
   def destroy
     platform_name = @subscription.platform
-    @subscription.destroy
     
-    respond_to do |format|
-      format.html { redirect_to subscriptions_path, notice: "#{platform_name.capitalize} account disconnected successfully." }
-      format.json { head :no_content }
+    begin
+      # Perform destruction in a transaction to ensure consistency
+      ActiveRecord::Base.transaction do
+        # Log the disconnection attempt
+        Rails.logger.info "🔌 Disconnecting #{platform_name} account for user #{current_user.id} (subscription #{@subscription.id})"
+        
+        # Destroy the subscription (dependent records will be destroyed automatically)
+        @subscription.destroy!
+        
+        Rails.logger.info "✅ Successfully disconnected #{platform_name} account"
+      end
+      
+      respond_to do |format|
+        format.html { redirect_to subscriptions_path, notice: "#{platform_name.capitalize} account disconnected successfully." }
+        format.json { head :no_content }
+      end
+      
+    rescue ActiveRecord::RecordNotDestroyed => e
+      Rails.logger.error "❌ Failed to disconnect #{platform_name} account: #{e.message}"
+      Rails.logger.error "Validation errors: #{@subscription.errors.full_messages.join(', ')}" if @subscription.errors.any?
+      
+      respond_to do |format|
+        format.html { redirect_to subscriptions_path, alert: "Failed to disconnect #{platform_name} account. Please try again or contact support." }
+        format.json { render json: { error: "Failed to disconnect account" }, status: :unprocessable_entity }
+      end
+      
+    rescue ActiveRecord::InvalidForeignKey => e
+      Rails.logger.error "❌ Foreign key constraint error disconnecting #{platform_name}: #{e.message}"
+      
+      respond_to do |format|
+        format.html { redirect_to subscriptions_path, alert: "Cannot disconnect account due to existing data. Please contact support." }
+        format.json { render json: { error: "Foreign key constraint error" }, status: :unprocessable_entity }
+      end
+      
+    rescue StandardError => e
+      Rails.logger.error "❌ Unexpected error disconnecting #{platform_name}: #{e.message}"
+      Rails.logger.error "Backtrace: #{e.backtrace.first(5).join('\n')}"
+      
+      respond_to do |format|
+        format.html { redirect_to subscriptions_path, alert: "An unexpected error occurred. Please try again or contact support." }
+        format.json { render json: { error: "Unexpected error" }, status: :internal_server_error }
+      end
     end
   end
   
