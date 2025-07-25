@@ -234,6 +234,12 @@ class User < ApplicationRecord
   # Seed demo data for new users when demo mode is enabled
   after_create :seed_demo_data, if: -> { DemoMode.enabled? }
 
+  def demo_mode?
+    # Handle case where demo_mode column doesn't exist yet (migration not applied)
+    return false unless respond_to?(:demo_mode) && has_attribute?(:demo_mode)
+    !!self.demo_mode
+  end
+
   private
   def seed_demo_data
     Rails.logger.info "🌱 Seeding demo data for user ##{id}"

@@ -49,7 +49,7 @@
           </div>
         <% end %>
         
-        <% if demo_mode? %>
+        <% if current_user.demo_mode? %>
           <!-- Demo Mode: Show placeholder accounts -->
           <div class="alert alert-info mb-4">
             <div class="d-flex align-items-center">

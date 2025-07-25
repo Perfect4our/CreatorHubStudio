@@ -9,7 +9,7 @@
     <div class="col-md-10 main-content">
       <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
         <h1 class="h2">Linked Accounts</h1>
-        <% if demo_mode? %>
+        <% if current_user.demo_mode? %>
           <div class="alert alert-info mb-0">
             <i class="fas fa-eye me-2"></i>
             You are currently viewing demo data. Your actual account connections remain intact.
@@ -37,7 +37,7 @@
             </div>
           </div>
         </div>
-      <% elsif current_user.subscriptions.where(active: true).exists? && !demo_mode? %>
+      <% elsif current_user.subscriptions.where(active: true).exists? && !current_user.demo_mode? %>
         <div class="alert alert-info mb-4">
           <div class="d-flex align-items-center">
             <i class="fas fa-check-circle me-2"></i>
@@ -47,7 +47,7 @@
             </div>
           </div>
         </div>
-      <% elsif !demo_mode? %>
+      <% elsif !current_user.demo_mode? %>
         <div class="alert alert-warning mb-4">
           <div class="d-flex align-items-center">
             <i class="fas fa-exclamation-triangle me-2"></i>
@@ -59,7 +59,7 @@
         </div>
       <% end %>
       
-      <% if demo_mode? %>
+      <% if current_user.demo_mode? %>
         <!-- Demo Mode: Show placeholder accounts -->
         <div class="alert alert-info mb-4">
           <div class="d-flex align-items-center">
@@ -201,7 +201,7 @@
       <% else %>
         <!-- No accounts connected and not in demo mode -->
         <div class="text-center py-5">
-          <% if demo_mode? %>
+          <% if current_user.demo_mode? %>
             <div class="alert alert-info">You are currently viewing demo data.</div>
           <% else %>
             <div class="mb-4">

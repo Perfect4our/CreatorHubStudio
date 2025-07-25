@@ -913,7 +913,10 @@ class PagesController < ApplicationController
   private
   def demo_mode?
     # If user explicitly disabled demo mode, respect that choice
-    return false if current_user&.demo_mode == false
+    # Handle case where demo_mode column doesn't exist yet
+    if current_user&.respond_to?(:demo_mode) && current_user&.has_attribute?(:demo_mode)
+      return false if current_user.demo_mode == false
+    end
     
     # Otherwise, use user preference or global setting
     if current_user

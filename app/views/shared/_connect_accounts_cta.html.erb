@@ -1,4 +1,4 @@
-<% if !demo_mode? && current_user.subscriptions.active.empty? && !current_user.has_active_subscription? %>
+<% if !current_user.demo_mode? && current_user.subscriptions.active.empty? && !current_user.has_active_subscription? %>
   <div class="alert alert-info alert-dismissible fade show mb-3" role="alert" id="connect-accounts-banner">
     <div class="d-flex align-items-center">
       <i class="fas fa-plus-circle me-2"></i>

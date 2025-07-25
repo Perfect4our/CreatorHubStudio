@@ -174,7 +174,10 @@ module Api
       # Prioritize user preference over global setting
       def demo_mode_active?
         # If user explicitly disabled demo mode, respect that choice
-        return false if current_user&.demo_mode == false
+        # Handle case where demo_mode column doesn't exist yet
+        if current_user&.respond_to?(:demo_mode) && current_user&.has_attribute?(:demo_mode)
+          return false if current_user.demo_mode == false
+        end
         
         # Otherwise, use global demo mode setting or user preference
         current_user&.demo_mode? || DemoMode.enabled?
