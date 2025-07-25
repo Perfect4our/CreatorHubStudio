@@ -248,6 +248,13 @@ class SubscriptionsController < ApplicationController
       return
     end
     
+    # Set connection start time BEFORE checking job trigger cache
+    connection_start_time = Rails.cache.read("youtube_connection_start_#{@subscription.id}")
+    unless connection_start_time
+      Rails.cache.write("youtube_connection_start_#{@subscription.id}", Time.current, expires_in: 10.minutes)
+      connection_start_time = Time.current
+    end
+
     # Check if this is the first time visiting the loading screen (trigger background jobs)
     cache_key = "youtube_jobs_triggered_#{@subscription.id}"
     unless Rails.cache.read(cache_key)
@@ -321,13 +328,7 @@ class SubscriptionsController < ApplicationController
     
     videos_count = @subscription.youtube_videos.count
     
-    # Check how long the connection has been active
-    connection_start_time = Rails.cache.read("youtube_connection_start_#{@subscription.id}")
-    unless connection_start_time
-      Rails.cache.write("youtube_connection_start_#{@subscription.id}", Time.current, expires_in: 10.minutes)
-      connection_start_time = Time.current
-    end
-    
+    # Calculate connection duration (connection_start_time already set above)
     connection_duration = Time.current - connection_start_time
     
     # Determine current step and progress
