@@ -37,6 +37,46 @@ class User < ApplicationRecord
     has_permanent_subscription? || subscriptions.where(active: true).exists? || stripe_subscribed?
   end
   
+  # New onboarding helper methods
+  def user_has_active_subscription?
+    has_active_subscription? || has_free_plan?
+  end
+  
+  def has_free_plan?
+    plan_name == 'Free Plan' && subscription_status == 'active'
+  end
+  
+  def has_pro_plan?
+    plan_name&.include?('Pro') && subscription_status == 'active'
+  end
+  
+  def has_elite_plan?
+    plan_name&.include?('Elite') && subscription_status == 'active'
+  end
+  
+  def needs_subscription_selection?
+    !user_has_active_subscription? && !demo_mode?
+  end
+  
+  # Activate free plan for user
+  def activate_free_plan!
+    update!(
+      subscription_status: 'active',
+      plan_name: 'Free Plan',
+      current_period_end: nil # Free plans don't expire
+    )
+    
+    # Create a subscription record for consistency
+    subscriptions.create!(
+      platform: 'free',
+      active: true,
+      auth_token: 'free_plan_token',
+      channel_id: "free_#{id}",
+      account_name: 'Free Plan',
+      account_username: email.split('@').first
+    )
+  end
+  
 
   
   # Stripe subscription methods
@@ -146,6 +186,38 @@ class User < ApplicationRecord
     recording_count > max_recordings
   end
   
+  # YouTube Analytics Integration Methods
+  def total_views_last_28_days
+    return 0 unless subscriptions.active.where(platform: 'youtube').exists?
+    
+    # Use YoutubeDailyMetric for accurate analytics data
+    end_date = Date.yesterday # YouTube API has 1-2 day delay
+    start_date = end_date - 27.days
+    
+    total_views = youtube_daily_metrics
+                    .where(analytics_date: start_date..end_date, api_status: 'success')
+                    .sum(:views)
+    
+    # Fallback to DailyViewTracking if no analytics data
+    if total_views.zero?
+      youtube_subscription = subscriptions.active.find_by(platform: 'youtube')
+      if youtube_subscription
+        latest_tracking = youtube_subscription.daily_view_trackings
+                                            .where(tracked_date: start_date..end_date)
+                                            .order(:tracked_date)
+                                            .last
+        
+        total_views = latest_tracking&.total_views || 0
+      end
+    end
+    
+    total_views
+  end
+
+  def youtube_connected?
+    subscriptions.active.where(platform: 'youtube').exists?
+  end
+
   # Allow name to be updated through Devise
   def self.find_for_database_authentication(warden_conditions)
     conditions = warden_conditions.dup
@@ -159,5 +231,15 @@ class User < ApplicationRecord
   # Default scope to exclude deleted users
   scope :active, -> { where(deleted_at: nil) }
   
+  # Seed demo data for new users when demo mode is enabled
+  after_create :seed_demo_data, if: -> { DemoMode.enabled? }
+
   private
+  def seed_demo_data
+    Rails.logger.info "🌱 Seeding demo data for user ##{id}"
+    seed_file = Rails.root.join('db', 'seeds', 'demo_youtube_data.rb')
+    load(seed_file) if File.exist?(seed_file)
+  rescue => e
+    Rails.logger.error "Error seeding demo data: #{e.message}"
+  end
 end

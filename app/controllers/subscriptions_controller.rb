@@ -22,7 +22,9 @@ class SubscriptionsController < ApplicationController
     # Handle both regular form submissions and OAuth callbacks
     if params[:subscription].present?
       # Regular form submission
-      @subscription = current_user.subscriptions.new(subscription_params)
+      attrs = subscription_params
+      attrs[:platform] ||= params[:platform] if params[:platform].present?
+      @subscription = current_user.subscriptions.new(attrs)
       
       if @subscription.save
         # Start the background job to fetch data based on platform
@@ -115,23 +117,61 @@ class SubscriptionsController < ApplicationController
         has_analytics_scope = token_data['scope']&.include?('yt-analytics.readonly') || false
         
         if existing
-          # Update the existing subscription
+          # Update the existing subscription with latest channel details
           existing.update!(
             auth_token: token_data['access_token'],
             refresh_token: token_data['refresh_token'],
             expires_at: Time.current + token_data['expires_in'].seconds,
             scope: token_data['scope'],
+            account_name: channel_info[:title],
             active: true
           )
-          
-          # Refresh YouTube data immediately
+
+          # Store latest credentials in YoutubeAnalyticsData table
+          YoutubeAnalyticsData.find_or_initialize_by(subscription_id: existing.id, date: Date.current).update!(
+            channel_id: channel_info[:channel_id],
+            access_token: token_data['access_token'],
+            refresh_token: token_data['refresh_token'],
+            expires_at: Time.current + token_data['expires_in'].seconds,
+            fetched_at: Time.current
+          )
+
+          # PRIORITY: Fetch official Analytics API data immediately for reconnection
           begin
-            FetchYoutubeDataJob.new.perform(existing.id)
+            Rails.logger.info "🔄 [YouTube::Reconnect] Starting immediate Analytics API fetch for user ##{current_user.id}"
+            
+            youtube_service = YoutubeService.new(existing)
+            if youtube_service.analytics_api_available?
+              Rails.logger.info "✅ [YouTube::Reconnect] Analytics API available - fetching official data"
+              
+              # Fetch full 28 days for reconnection (comprehensive data)
+              end_date = Date.yesterday
+              start_date = end_date - 27.days
+              
+              success = youtube_service.fetch_and_store_analytics_data(start_date, end_date)
+              if success
+                Rails.logger.info "✅ [YouTube::Reconnect] Analytics API fetch completed successfully"
+              else
+                Rails.logger.warn "⚠️ [YouTube::Reconnect] Analytics API fetch failed, using background job"
+                FetchYoutubeDataJob.perform_async(existing.id)
+              end
+            else
+              Rails.logger.warn "⚠️ [YouTube::Reconnect] Analytics API not available, using background job"
+              FetchYoutubeDataJob.perform_async(existing.id)
+            end
           rescue => e
-            Rails.logger.error "Failed to refresh YouTube data immediately: #{e.message}"
-            FetchYoutubeDataJob.perform_later(existing.id)
+            Rails.logger.error "❌ [YouTube::Reconnect] Failed to refresh data immediately: #{e.message}"
+            FetchYoutubeDataJob.perform_async(existing.id)
           end
-          
+
+          # Enqueue video fetch job
+          # Fetch videos immediately for better UX
+          begin
+            FetchYoutubeVideosJob.new.perform(existing.id)
+          rescue => e
+            Rails.logger.error "Failed to fetch YouTube videos immediately: #{e.message}"
+            FetchYoutubeVideosJob.perform_later(existing.id)
+          end
           message = "YouTube account reconnected successfully."
           message += " Analytics API enabled!" if has_analytics_scope
           redirect_to dashboard_path, notice: message
@@ -150,6 +190,15 @@ class SubscriptionsController < ApplicationController
             active: true,
             enable_realtime: true
           )
+
+          # Save credentials to YoutubeAnalyticsData table
+          YoutubeAnalyticsData.find_or_initialize_by(subscription_id: subscription.id, date: Date.current).update!(
+            channel_id: channel_info[:channel_id],
+            access_token: token_data['access_token'],
+            refresh_token: token_data['refresh_token'],
+            expires_at: Time.current + token_data['expires_in'].seconds,
+            fetched_at: Time.current
+          )
           
           # Track platform connection server-side (critical event)
           PosthogService.track_platform_connection(
@@ -162,28 +211,170 @@ class SubscriptionsController < ApplicationController
           # Create initial analytics snapshot to avoid validation errors
           create_initial_snapshot(subscription)
           
-          # Start fetching YouTube data immediately (since Sidekiq may not be running)
-          begin
-            FetchYoutubeDataJob.new.perform(subscription.id)
-          rescue => e
-            Rails.logger.error "Failed to fetch YouTube data immediately: #{e.message}"
-            # Fallback to background job if available
-            FetchYoutubeDataJob.perform_later(subscription.id)
-          end
+          # Store subscription ID in session for background processing
+          session[:youtube_connecting_subscription_id] = subscription.id
+          
+          Rails.logger.info "🚀 [YouTube::NewConnection] User ##{current_user.id} - redirecting to loading screen immediately"
           
           message = "YouTube account connected successfully."
           message += " Analytics API enabled!" if has_analytics_scope
-          redirect_to dashboard_path, notice: message
+          
+          # IMMEDIATE redirect to loading screen - no heavy processing before this
+          redirect_to youtube_connecting_path(subscription_id: subscription.id), notice: message
         end
       else
         # No code parameter - this shouldn't happen in callback, but handle gracefully
-        Rails.logger.error "YouTube OAuth Callback - No authorization code received"
-        redirect_to subscriptions_path, alert: "YouTube authorization was not completed. Please try again."
+        Rails.logger.error "YouTube callback error: No authorization code received"
+        redirect_to subscriptions_path, alert: "YouTube authorization was cancelled or failed. Please try again."
       end
     rescue => e
       Rails.logger.error "YouTube callback error: #{e.message}"
       Rails.logger.error "YouTube callback backtrace: #{e.backtrace.first(5).join('\n')}"
       redirect_to subscriptions_path, alert: "Failed to connect YouTube account: #{e.message}. Please try again."
+    end
+  end
+
+  def youtube_connecting
+    # Loading page that shows progress while data is being fetched
+    @subscription_id = params[:subscription_id] || session[:youtube_connecting_subscription_id]
+    @subscription = current_user.subscriptions.find_by(id: @subscription_id) if @subscription_id
+    
+    unless @subscription
+      if request.xhr?
+        render json: { error: "YouTube connection session expired." }, status: 404
+      else
+        redirect_to dashboard_path, alert: "YouTube connection session expired."
+      end
+      return
+    end
+    
+    # Check if this is the first time visiting the loading screen (trigger background jobs)
+    cache_key = "youtube_jobs_triggered_#{@subscription.id}"
+    unless Rails.cache.read(cache_key)
+      Rails.logger.info "🚀 [YouTube::LoadingScreen] Starting comprehensive data fetch for user ##{current_user.id}"
+      
+      # Set cache to prevent duplicate job triggers
+      Rails.cache.write(cache_key, true, expires_in: 10.minutes)
+      
+      # PRIORITY 1: Fetch official Analytics API data in background
+      begin
+        Rails.logger.info "✅ [YouTube::LoadingScreen] Scheduling Analytics API fetch"
+        # Try immediate fetch first, then fallback to background if it takes too long
+        youtube_service = YoutubeService.new(@subscription)
+        if youtube_service.analytics_api_available?
+          # Use background job to avoid blocking the loading page
+          FetchYoutubeAnalyticsJob.perform_async(current_user.id)
+        end
+      rescue => e
+        Rails.logger.error "❌ [YouTube::LoadingScreen] Failed to schedule analytics fetch: #{e.message}"
+      end
+      
+      # PRIORITY 2: Fetch videos in background
+      begin
+        Rails.logger.info "✅ [YouTube::LoadingScreen] Scheduling video fetch"
+        FetchYoutubeVideosJob.perform_async(@subscription.id)
+      rescue => e
+        Rails.logger.error "❌ [YouTube::LoadingScreen] Failed to schedule video fetch: #{e.message}"
+      end
+      
+      # PRIORITY 3: Generate view snapshots for estimation
+      begin
+        Rails.logger.info "✅ [YouTube::LoadingScreen] Scheduling view snapshots"
+        YoutubeViewSnapshotJob.perform_async(current_user.id)
+      rescue => e
+        Rails.logger.error "❌ [YouTube::LoadingScreen] Failed to schedule snapshot job: #{e.message}"
+      end
+      
+      # PRIORITY 4: Schedule a follow-up job to populate estimates after analytics data arrives
+      begin
+        Rails.logger.info "✅ [YouTube::LoadingScreen] Scheduling metrics population"
+        # Delay this slightly to let analytics data populate first
+        GenerateDailyViewTrackingJob.set(wait: 30.seconds).perform_later(current_user.id) if defined?(GenerateDailyViewTrackingJob)
+      rescue => e
+        Rails.logger.error "❌ [YouTube::LoadingScreen] Failed to schedule metrics job: #{e.message}"
+      end
+    end
+    
+    # Get current progress data
+    end_date = Date.yesterday
+    start_date = end_date - 27.days
+    
+    # Get real analytics data (from YouTube API)
+    real_metrics_count = current_user.youtube_daily_metrics
+                                    .where(analytics_date: start_date..end_date)
+                                    .where(api_status: 'success')
+                                    .count
+    
+    # Get estimated data
+    estimated_metrics_count = current_user.youtube_daily_metrics
+                                         .where(analytics_date: start_date..end_date)
+                                         .where(api_status: 'estimated')
+                                         .count
+    
+    # Get total metrics (real + estimated)
+    total_metrics_count = current_user.youtube_daily_metrics
+                                     .where(analytics_date: start_date..end_date)
+                                     .where(api_status: ['success', 'estimated'])
+                                     .count
+    
+    videos_count = @subscription.youtube_videos.count
+    
+    # Check how long the connection has been active
+    connection_start_time = Rails.cache.read("youtube_connection_start_#{@subscription.id}")
+    unless connection_start_time
+      Rails.cache.write("youtube_connection_start_#{@subscription.id}", Time.current, expires_in: 10.minutes)
+      connection_start_time = Time.current
+    end
+    
+    connection_duration = Time.current - connection_start_time
+    
+    # Determine current step and progress
+    current_step, step_message, progress_percentage = determine_connection_step(
+      real_metrics_count, estimated_metrics_count, total_metrics_count, videos_count, connection_duration
+    )
+    
+    # Consider connection complete when we have sufficient data and enough time has passed
+    has_sufficient_data = total_metrics_count >= 20 || (total_metrics_count >= 15 && videos_count >= 10)
+    has_been_running_long_enough = connection_duration >= 45.seconds
+    data_sufficient = has_sufficient_data && has_been_running_long_enough
+    
+    Rails.logger.info "[YouTube::Connecting] Step: #{current_step}, Real: #{real_metrics_count}, Estimated: #{estimated_metrics_count}, Videos: #{videos_count}, Duration: #{connection_duration.round}s, Sufficient: #{data_sufficient}"
+    
+    # Handle AJAX requests for progress updates
+    if request.xhr?
+      render json: {
+        current_step: current_step,
+        step_message: step_message,
+        real_metrics_count: real_metrics_count,
+        estimated_metrics_count: estimated_metrics_count,
+        total_metrics_count: total_metrics_count,
+        videos_count: videos_count,
+        progress_percentage: progress_percentage,
+        data_sufficient: data_sufficient,
+        connection_duration: connection_duration.round,
+        status: data_sufficient ? 'completed' : 'in_progress'
+      }
+      return
+    end
+    
+    if data_sufficient
+      # Data fetching complete, clear session and redirect to dashboard
+      session.delete(:youtube_connecting_subscription_id)
+      Rails.cache.delete("youtube_jobs_triggered_#{@subscription.id}")
+      Rails.cache.delete("youtube_connection_start_#{@subscription.id}")
+      Rails.logger.info "[YouTube::Connecting] Data loading complete - redirecting to dashboard"
+      redirect_to dashboard_path, notice: "YouTube analytics data loaded successfully!"
+    else
+      # Still loading, show progress page with step-based messaging
+      @current_step = current_step
+      @step_message = step_message
+      @progress_percentage = progress_percentage
+      @real_metrics_count = real_metrics_count
+      @estimated_metrics_count = estimated_metrics_count
+      @total_metrics_count = total_metrics_count
+      @videos_count = videos_count
+      @connection_duration = connection_duration.round
+      @estimated_time = calculate_estimated_time(current_step, connection_duration)
     end
   end
   
@@ -255,6 +446,14 @@ class SubscriptionsController < ApplicationController
                 scope: token_data['scope'],
                 account_name: user_info[:display_name],
                 active: true
+              )
+
+              YoutubeAnalyticsData.find_or_initialize_by(subscription_id: existing.id, date: Date.current).update!(
+                channel_id: user_info[:open_id],
+                access_token: token_data['access_token'],
+                refresh_token: token_data['refresh_token'],
+                expires_at: Time.current + token_data['expires_in'].seconds,
+                fetched_at: Time.current
               )
               
               # Refresh TikTok data immediately
@@ -394,8 +593,67 @@ class SubscriptionsController < ApplicationController
         date: today,
         views: 0,
         followers: 0,
-        revenue: 0
+        revenue: 0,
+        platform: subscription.platform
       )
     end
+  end
+
+  def calculate_progress_percentage(metrics_count, videos_count)
+    metrics_progress = [(metrics_count.to_f / 28) * 80, 80].min # 80% for metrics
+    videos_progress = videos_count > 0 ? 15 : 0 # 15% for videos
+    setup_progress = (metrics_count >= 15) ? 5 : 0 # 5% for setup
+    
+    [metrics_progress + videos_progress + setup_progress, 100].min.round
+  end
+
+  def determine_connection_step(real_metrics_count, estimated_metrics_count, total_metrics_count, videos_count, connection_duration)
+    # Step 4: Dashboard ready - sufficient data and time
+    if (total_metrics_count >= 20 || (total_metrics_count >= 15 && videos_count >= 10)) && connection_duration >= 45.seconds
+      progress = 100
+      return 4, "Loading dashboard", progress
+    end
+    
+    # Step 3: Loading videos - have some analytics, now getting videos
+    if real_metrics_count >= 10 || estimated_metrics_count >= 10
+      progress = 60 + [(videos_count.to_f / 50) * 30, 30].min # 60-90%
+      return 3, "Loading videos", progress.round
+    end
+    
+    # Step 2: Estimating views - have some real data, generating estimates
+    if real_metrics_count >= 5
+      progress = 30 + [(estimated_metrics_count.to_f / 20) * 30, 30].min # 30-60%
+      return 2, "Estimating views...", progress.round
+    end
+    
+    # Step 1: Pulling real views - initial analytics fetch
+    if connection_duration >= 5.seconds
+      progress = 5 + [(real_metrics_count.to_f / 28) * 25, 25].min # 5-30%
+      return 1, "Pulling real views", progress.round
+    end
+    
+    # Step 0: Initializing
+    progress = [connection_duration.to_f / 10 * 5, 5].min # 0-5%
+    return 0, "Connecting to YouTube", progress.round
+  end
+
+  def calculate_estimated_time(current_step, connection_duration)
+    remaining_time = case current_step
+    when 0
+      60 - connection_duration
+    when 1
+      50 - connection_duration
+    when 2
+      40 - connection_duration
+    when 3
+      20 - connection_duration
+    when 4
+      5
+    else
+      30
+    end
+    
+    remaining_time = [remaining_time.round, 5].max
+    "About #{remaining_time} seconds remaining"
   end
 end

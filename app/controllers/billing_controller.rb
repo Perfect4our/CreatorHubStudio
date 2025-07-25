@@ -3,7 +3,35 @@ class BillingController < ApplicationController
   before_action :set_stripe_key
   
   def pricing
-    # Display pricing plans
+    # Display pricing plans - no authentication required
+  end
+  
+  # New endpoint for free plan activation
+  def activate_free_plan
+    unless user_signed_in?
+      redirect_to new_user_session_path, alert: 'Please sign in to activate your free plan.'
+      return
+    end
+    
+    if current_user.user_has_active_subscription?
+      redirect_to dashboard_path, notice: 'You already have an active subscription.'
+      return
+    end
+    
+    current_user.activate_free_plan!
+    
+    # Track free plan activation
+    begin
+      PosthogService.track_subscription_created(
+        user: current_user,
+        plan: 'free',
+        source: 'pricing_page'
+      )
+    rescue => e
+      Rails.logger.warn "PostHog tracking failed: #{e.message}"
+    end
+    
+    redirect_to dashboard_path, notice: 'Welcome to CreatorHub Studio! Your free plan is now active.'
   end
 
   def index
@@ -352,23 +380,27 @@ class BillingController < ApplicationController
   end
   
   def valid_plan?(plan)
-    %w[monthly yearly].include?(plan)
+    %w[monthly_pro yearly_pro monthly_elite yearly_elite].include?(plan)
   end
   
   def price_id_for_plan(plan)
     case plan
-    when 'monthly'
-      # Priority: ENV vars -> credentials -> fallback
-      ENV['STRIPE_MONTHLY_PRICE_ID'] ||
-      Rails.application.credentials.dig(:stripe, :monthly_price_id) ||
-      Rails.application.credentials.dig(:stripe, :live_monthly_price_id) ||
-      'price_placeholder_monthly'
-    when 'yearly'
-      # Priority: ENV vars -> credentials -> fallback
-      ENV['STRIPE_YEARLY_PRICE_ID'] ||
-      Rails.application.credentials.dig(:stripe, :yearly_price_id) ||
-      Rails.application.credentials.dig(:stripe, :live_yearly_price_id) ||
-      'price_placeholder_yearly'
+    when 'monthly_pro'
+      ENV['MONTHLY_CREATOR_PRO_ID'] ||
+      Rails.application.credentials.dig(:stripe, :monthly_pro_price_id) ||
+      'price_1Re1pfLAZxXQlCoPT8F843o4'
+    when 'yearly_pro'
+      ENV['YEARLY_CREATOR_PRO_ID'] ||
+      Rails.application.credentials.dig(:stripe, :yearly_pro_price_id) ||
+      'price_1Re1pzLAZxXQlCoPYEWUDLfv'
+    when 'monthly_elite'
+      ENV['MONTHLY_CREATOR_ELITE'] ||
+      Rails.application.credentials.dig(:stripe, :monthly_elite_price_id) ||
+      'price_1RguVKLAZxXQlCoPKmrlj83I'
+    when 'yearly_elite'
+      ENV['YEARLY_CREATOR_ELITE'] ||
+      Rails.application.credentials.dig(:stripe, :yearly_elite_price_id) ||
+      'price_1RguUrLAZxXQlCoP2ea7vpA2'
     end
   end
 end 

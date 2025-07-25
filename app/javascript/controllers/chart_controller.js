@@ -24,7 +24,9 @@ export default class extends Controller {
       // Fetch analytics data and override Stimulus values
       try {
         const period = window.dashboardCurrentTimeWindow || '28';
-        const response = await fetch(`/api/v1/analytics?period=${period}`, {
+        // Format period correctly for API
+        const formattedPeriod = period.startsWith('last_') ? period : `last_${period}`;
+        const response = await fetch(`/api/v1/analytics?period=${formattedPeriod}`, {
           method: 'GET',
           headers: {
             'Accept': 'application/json',
@@ -52,6 +54,10 @@ export default class extends Controller {
         }
       } catch (fetchError) {
         console.error("Failed to fetch analytics data:", fetchError);
+        // Show fallback chart with empty data
+        this.chartDataValue = { total: { views: [] } };
+        this.chartLabelsValue = [];
+        this.hasEnoughDataValue = false;
       }
 
       // Debug logs for data flow

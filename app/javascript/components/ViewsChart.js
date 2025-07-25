@@ -1,8 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import "chart.js/auto";
-import * as jspdf from 'jspdf';
-import * as html2canvas from 'html2canvas';
-
+import EmptyChartMessage from "components/EmptyChartMessage";
 
 // Note: This component is written in plain JS with React.createElement
 // because the current importmap setup does not support JSX compilation.
@@ -10,133 +8,360 @@ import * as html2canvas from 'html2canvas';
 export default function ViewsChart({ metrics, summary, theme }) {
     const canvasRef = useRef(null);
     const chartRef = useRef(null);
+    const [isLoading, setIsLoading] = useState(true);
+    const [error, setError] = useState(null);
     const h = React.createElement;
 
-    useEffect(() => {
-        if (!canvasRef.current || !metrics || metrics.length === 0) return;
-        const buildChart = async () => {
-          const ChartLib = (await import("chart.js/auto")).default;
+    useLayoutEffect(() => {
+        console.log('ViewsChart received metrics:', metrics);
+        console.log('ViewsChart received summary:', summary);
+        
+        // Handle both array and object data formats
+        let chartMetrics = [];
+        if (Array.isArray(metrics)) {
+            chartMetrics = metrics;
+        } else if (metrics && typeof metrics === 'object') {
+            // Convert object to array if needed
+            chartMetrics = Object.values(metrics);
+        }
 
-          const colors = {
-            text: theme === 'dark' ? '#e5e7eb' : '#374151',
-            grid: theme === 'dark' ? 'rgba(156,163,175,0.2)' : 'rgba(209,213,219,0.4)', // subtle grid
-            primaryBorder: theme === 'dark' ? '#4ade80' : '#2563eb',
-            primaryFillStart: theme === 'dark' ? 'rgba(74,222,128,0.4)' : 'rgba(37,99,235,0.3)',
-            primaryFillEnd: theme === 'dark' ? 'rgba(74,222,128,0.0)' : 'rgba(37,99,235,0.0)',
-            tooltipBg: theme === 'dark' ? '#1f2937' : '#ffffff',
-            spikeUp: 'rgba(34, 197, 94, 0.9)',
-            spikeDown: 'rgba(239, 68, 68, 0.9)',
-          };
+        console.log('Processed chartMetrics:', chartMetrics);
 
-          const ctx = canvasRef.current.getContext("2d");
-          // Build gradient for area fill
-          const gradient = ctx.createLinearGradient(0, 0, 0, canvasRef.current.height);
-          gradient.addColorStop(0, colors.primaryFillStart);
-          gradient.addColorStop(1, colors.primaryFillEnd);
+        // 🧪 Debug raw metrics and fallback shaping
+        console.log("🧪 Sample raw metric:", metrics?.[0]);
+        console.log("📊 Chart preview:", metrics.map(m => ({
+          date: m.analytics_date || m.date || m.day,
+          views: m.views || m.total_views || m.daily_views,
+          raw: m
+        })));
 
-          if (chartRef.current) chartRef.current.destroy();
+        const chartMetricsFixed = metrics?.map(m => ({
+          date: m.analytics_date || m.date || m.day,
+          views: m.views || m.total_views || m.daily_views || 0,
+        })).filter(m => m.date && m.views !== undefined);
 
-          const labels = metrics.map(m => new Date(m.date).toLocaleDateString(undefined, { month: "short", day: "numeric" }));
-          const viewsData = metrics.map(m => m.views);
+        console.log("✅ Final chart metrics to render:", chartMetricsFixed);
 
-          const datasets = [{
-            label: "Views",
-            data: viewsData,
-            borderColor: colors.primaryBorder,
-            backgroundColor: gradient,
-            fill: true,
-            tension: 0.4,
-            cubicInterpolationMode: 'monotone',
-            pointRadius: 4,
-            pointHoverRadius: 6,
-          }];
+        // Apply fallback if original chartMetrics is empty
+        if ((!chartMetrics || chartMetrics.length === 0) && chartMetricsFixed.length) {
+          chartMetrics = chartMetricsFixed;
+        }
 
-          if (summary.can_view_spikes && summary.spikes?.length) {
-            datasets.push({
-              type: "scatter",
-              label: "Spikes",
-              data: summary.spikes.map(spike => {
-                const idx = metrics.findIndex(m => m.date === spike.date);
-                return idx !== -1 ? { x: idx, y: metrics[idx].views, _custom: spike } : null;
-              }).filter(Boolean),
-              pointBackgroundColor: (ctx) => (ctx.raw?._custom.type === 'up' ? colors.spikeUp : colors.spikeDown),
-              pointRadius: 6,
-              pointHoverRadius: 8,
-            });
-          }
+        if (!chartMetrics || chartMetrics.length === 0) {
+            console.warn('No chart metrics available');
+            setIsLoading(false);
+            return;
+        }
 
-          chartRef.current = new ChartLib(ctx, {
-            type: "line",
-            data: { labels, datasets },
-            options: {
-              responsive: true,
-              maintainAspectRatio: false,
-              plugins: {
-                legend: { display: false },
-                tooltip: {
-                  enabled: true,
-                  backgroundColor: colors.tooltipBg,
-                  titleColor: colors.text,
-                  bodyColor: colors.text,
-                  borderColor: colors.grid,
-                  borderWidth: 1,
-                  callbacks: {
-                    title: (c) => {
-                        // For spikes, show a custom title
-                        if (c[0].dataset.label === 'Spikes') return c[0].raw._custom.type === 'up' ? '📈 View Spike' : '📉 View Drop';
-                        return '';
-                    },
-                    label: (c) => {
-                      if (c.dataset.label === 'Spikes') return `Spike: ${c.raw._custom.message}`;
-                      const fullDate = new Date(metrics[c.dataIndex].date).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-                      return `${fullDate}: ${c.formattedValue} views`;
-                    },
-                    afterLabel: (c) => c.dataset.label === 'Spikes' ? c.raw._custom.insight : null
-                  },
-                },
-              },
-              scales: {
-                y: {
-                  beginAtZero: true,
-                  ticks: { color: colors.text, callback: (v) => (v >= 1e6 ? `${v/1e6}M` : v >= 1e3 ? `${v/1e3}K` : v) },
-                  grid: { color: colors.grid, borderWidth: 0 },
-                },
-                x: { ticks: { color: colors.text }, grid: { display: false }, title: { display: false } },
-              },
-            },
-          });
+        let isMounted = true;
+
+        // Add a small delay to ensure the canvas ref is available
+        const initChart = () => {
+            if (!canvasRef.current) {
+                console.warn('Canvas ref not available, retrying...');
+                // Retry after a short delay
+                setTimeout(() => {
+                    if (isMounted && canvasRef.current) {
+                        buildChart();
+                    } else if (isMounted) {
+                        console.error('Canvas ref still not available after retry');
+                        setError('Chart initialization failed');
+                        setIsLoading(false);
+                    }
+                }, 100);
+                return;
+            }
+            buildChart();
         };
-        buildChart();
-        return () => chartRef.current?.destroy();
-    }, [metrics, theme]);
 
-    const openAIHelp = () => {
-        const btn = document.getElementById('chat-button');
-        if (btn) btn.click();
+        const buildChart = async () => {
+            try {
+                setIsLoading(true);
+                setError(null);
+
+                const ChartLib = (await import("chart.js/auto")).default;
+
+                if (!isMounted || !canvasRef.current) return; // Component unmounted or ref missing
+
+                const colors = {
+                    text: theme === 'dark' ? '#e5e7eb' : '#374151',
+                    grid: theme === 'dark' ? 'rgba(156,163,175,0.2)' : 'rgba(209,213,219,0.4)',
+                    primaryBorder: theme === 'dark' ? '#4ade80' : '#2563eb',
+                    primaryFillStart: theme === 'dark' ? 'rgba(74,222,128,0.4)' : 'rgba(37,99,235,0.3)',
+                    primaryFillEnd: theme === 'dark' ? 'rgba(74,222,128,0.0)' : 'rgba(37,99,235,0.0)',
+                    estimatedBorder: theme === 'dark' ? '#fbbf24' : '#f59e42',
+                    tooltipBg: theme === 'dark' ? '#1f2937' : '#ffffff',
+                    spikeUp: 'rgba(34, 197, 94, 0.9)',
+                    spikeDown: 'rgba(239, 68, 68, 0.9)',
+                };
+
+                const ctx = canvasRef.current.getContext("2d");
+                if (!ctx) {
+                    console.error('Failed to get canvas context');
+                    setError('Failed to initialize chart context');
+                    setIsLoading(false);
+                    return;
+                }
+
+                // Build gradient for area fill
+                const gradient = ctx.createLinearGradient(0, 0, 0, canvasRef.current.height);
+                gradient.addColorStop(0, colors.primaryFillStart);
+                gradient.addColorStop(1, colors.primaryFillEnd);
+
+                // Destroy existing chart
+                if (chartRef.current) {
+                    chartRef.current.destroy();
+                    chartRef.current = null;
+                }
+
+                // Process data and create labels
+                const labels = chartMetrics.map(m => {
+                    try {
+                        const date = m.date || m.tracked_date;
+                        // Parse the date directly without timezone conversion
+                        const parsedDate = new Date(date + 'T00:00:00');
+                        return parsedDate.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+                    } catch (e) {
+                        console.warn('Date parsing error:', e, m);
+                        return m.date || 'Unknown';
+                    }
+                });
+
+                // Split data into official and estimated
+                const officialData = [];
+                const estimatedData = [];
+                
+                chartMetrics.forEach((m, index) => {
+                    const views = m.views || m.total_views || 0;
+                    if (m.estimated === true) {
+                        estimatedData.push({ x: index, y: views });
+                        officialData.push({ x: index, y: null });
+                    } else {
+                        officialData.push({ x: index, y: views });
+                        estimatedData.push({ x: index, y: null });
+                    }
+                });
+
+                const datasets = [];
+
+                // Official data line
+                if (officialData.some(d => d.y !== null)) {
+                    datasets.push({
+                        label: "Official Views",
+                        data: officialData,
+                        borderColor: colors.primaryBorder,
+                        backgroundColor: gradient,
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        spanGaps: false
+                    });
+                }
+
+                // Estimated data line (dashed)
+                if (estimatedData.some(d => d.y !== null)) {
+                    datasets.push({
+                        label: "Estimated Views",
+                        data: estimatedData,
+                        borderColor: colors.estimatedBorder,
+                        backgroundColor: 'transparent',
+                        borderDash: [5, 5],
+                        fill: false,
+                        tension: 0.4,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        spanGaps: false
+                    });
+                }
+
+                // Fallback: single dataset if no estimated/official distinction
+                if (datasets.length === 0) {
+                    const viewsData = chartMetrics.map(m => m.views || m.total_views || 0);
+                    datasets.push({
+                        label: "Views",
+                        data: viewsData,
+                        borderColor: colors.primaryBorder,
+                        backgroundColor: gradient,
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                    });
+                }
+
+                // Add spikes if available
+                if (summary?.can_view_spikes && summary?.spikes?.length) {
+                    datasets.push({
+                        type: "scatter",
+                        label: "Spikes",
+                        data: summary.spikes.map(spike => {
+                            const idx = chartMetrics.findIndex(m => (m.date || m.tracked_date) === spike.date);
+                            if (idx !== -1) {
+                                const views = chartMetrics[idx].views || chartMetrics[idx].total_views || 0;
+                                return { x: idx, y: views, _custom: spike };
+                            }
+                            return null;
+                        }).filter(Boolean),
+                        pointBackgroundColor: (ctx) => (ctx.raw?._custom?.type === 'up' ? colors.spikeUp : colors.spikeDown),
+                        pointRadius: 6,
+                        pointHoverRadius: 8,
+                    });
+                }
+
+                if (!isMounted || !canvasRef.current) return;
+
+                console.log('Creating chart with datasets:', datasets);
+                console.log('Chart labels:', labels);
+
+                chartRef.current = new ChartLib(ctx, {
+                    type: "line",
+                    data: { labels, datasets },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: {
+                            intersect: false, // Show tooltip even when not directly over a point
+                            mode: 'index',    // Find closest data point by X axis
+                            axis: 'x'         // Only consider X axis for finding closest point
+                        },
+                        plugins: {
+                            legend: { 
+                                display: datasets.length > 1,
+                                position: 'bottom'
+                            },
+                            tooltip: {
+                                enabled: true,
+                                backgroundColor: colors.tooltipBg,
+                                titleColor: colors.text,
+                                bodyColor: colors.text,
+                                borderColor: colors.grid,
+                                borderWidth: 1,
+                                position: 'nearest', // Position tooltip near cursor
+                                caretPadding: 10,     // Add padding around tooltip
+                                displayColors: true,   // Show dataset colors in tooltip
+                                callbacks: {
+                                    title: (c) => {
+                                        try {
+                                            if (c[0]?.dataset?.label === 'Spikes') {
+                                                return c[0]?.raw?._custom?.type === 'up' ? '📈 View Spike' : '📉 View Drop';
+                                            }
+                                            const index = c[0]?.dataIndex;
+                                            if (index !== undefined && chartMetrics[index]) {
+                                                const date = chartMetrics[index].date || chartMetrics[index].tracked_date;
+                                                // Parse the date directly without timezone conversion
+                                                const parsedDate = new Date(date + 'T00:00:00');
+                                                return parsedDate.toLocaleDateString(undefined, { 
+                                                    weekday: 'long',
+                                                    year: 'numeric', 
+                                                    month: 'long', 
+                                                    day: 'numeric' 
+                                                });
+                                            }
+                                            return '';
+                                        } catch (e) {
+                                            return '';
+                                        }
+                                    },
+                                    label: (c) => {
+                                        try {
+                                            if (c.dataset?.label === 'Spikes') {
+                                                return `Spike: ${c.raw?._custom?.message || 'View change detected'}`;
+                                            }
+                                            const value = c.parsed?.y || c.raw?.y || 0;
+                                            const isEstimated = c.dataset?.label?.includes('Estimated');
+                                            return `${value.toLocaleString()} views${isEstimated ? ' (estimated)' : ''}`;
+                                        } catch (e) {
+                                            return `${c.formattedValue} views`;
+                                        }
+                                    },
+                                    afterLabel: (c) => {
+                                        try {
+                                            if (c.dataset?.label === 'Spikes') {
+                                                return c.raw?._custom?.insight;
+                                            }
+                                            const index = c.dataIndex;
+                                            if (index !== undefined && chartMetrics[index]?.estimated) {
+                                                return 'Estimated from public data';
+                                            }
+                                            return null;
+                                        } catch (e) {
+                                            return null;
+                                        }
+                                    }
+                                },
+                            },
+                        },
+                        onHover: (event, elements) => {
+                            // Change cursor to pointer when hovering over chart area
+                            canvasRef.current.style.cursor = 'crosshair';
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: { 
+                                    color: colors.text, 
+                                    callback: (v) => (v >= 1e6 ? `${(v/1e6).toFixed(1)}M` : v >= 1e3 ? `${(v/1e3).toFixed(1)}K` : v) 
+                                },
+                                grid: { color: colors.grid, borderWidth: 0 },
+                            },
+                            x: { 
+                                ticks: { color: colors.text }, 
+                                grid: { display: false }, 
+                                title: { display: false } 
+                            },
+                        },
+                    },
+                });
+
+                console.log('Chart created successfully');
+                setIsLoading(false);
+            } catch (error) {
+                console.error("Failed to build chart", error);
+                setError(error.message);
+                setIsLoading(false);
+            }
+        };
+
+        // Start initialization after layout to ensure DOM is committed
+        initChart();
+
+        return () => {
+            isMounted = false;
+            if (chartRef.current) {
+                chartRef.current.destroy();
+                chartRef.current = null;
+            }
+        };
+    }, [metrics, theme, summary]);
+
+    // Render function always includes the canvas container
+    const containerStyle = { position: 'relative', height: '300px' };
+    const overlayStyle = {
+      position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      backgroundColor: 'rgba(255,255,255,0.8)',
+      zIndex: 1
     };
 
-    const formatTrend = (change) => {
-        if (change === null || change === undefined) return h('span', { className: 'text-gray-500' }, '–');
-        const color = change > 0 ? 'text-green-500' : 'text-red-500';
-        const arrow = change > 0 ? '▲' : '▼';
-        return h('span', { className: color }, `${arrow} ${Math.abs(change)}%`);
-    };
-    
-    // --- RENDER LOGIC ---
-    const { views, watch_time, subscribers, revenue } = summary || {};
+    return (
+      h('div', { style: containerStyle, key: 'chart-wrapper' }, [
+        // Always render the canvas
+        h('canvas', { ref: canvasRef, key: 'chart-canvas', style: { width: '100%', height: '100%' } }),
 
-    let kpiMessage = 'Your views are holding steady. Keep it up!';
-    let kpiColor = 'text-gray-600 dark:text-gray-300';
+        // Error overlay
+        error && h('div', { style: overlayStyle, key: 'chart-error' }, [
+          h('div', { style: { textAlign: 'center' } }, [
+            h('div', { style: { fontSize: '2rem', marginBottom: '8px' } }, '⚠️'),
+            h('p', { style: { margin: 0, color: '#6b7280' } }, `Chart error: ${error}`)
+          ])
+        ]),
 
-    if (views && views.change > 3) {
-        kpiMessage = `Nice! Your views are up ${views.change}% from last period.`;
-        kpiColor = 'text-green-600 dark:text-green-400';
-    } else if (views && views.change < -3) {
-        kpiMessage = `Your views dropped ${Math.abs(views.change)}% compared to last period. Open the AI strategist for help.`;
-        kpiColor = 'text-red-600 dark:text-red-400';
-    }
-
-    return h('div', { className: 'relative h-72 md:h-80' },
-        h('canvas', { ref: canvasRef })
+        // Loading overlay
+        isLoading && !error && h('div', { style: overlayStyle, key: 'chart-loading' }, [
+          h('div', { style: { color: theme === 'dark' ? '#9ca3af' : '#6b7280' } }, 'Loading chart…')
+        ])
+      ])
     );
+
 } 

@@ -18,7 +18,7 @@ function debounce(fn, delay = 300) {
   let t; return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), delay); }
 }
 
-const dateFmt = (dStr) => new Date(dStr).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+const dateFmt = (dStr) => new Date(dStr + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
 export default function ViewsOverTimeChart({
   dataEndpoint = '/api/v1/youtube_daily_metrics',
@@ -242,11 +242,18 @@ export default function ViewsOverTimeChart({
     }
   };
 
-  // Prepare chart data (exclude today, order ascending)
+  // Prepare chart data (backend already excludes today, just sort by date)
+  // Backend sends correct date range (yesterday through X days ago), no need to filter
   const chartData = metrics
-    .filter(m => m.date && m.date !== new Date().toISOString().split('T')[0])
-    .map(m => ({ ...m, label: dateFmt(m.date), safeViews: m.views }))
+    .filter(m => m.date) // Only filter out entries without dates
     .sort((a, b) => new Date(a.date) - new Date(b.date));
+  // If no chart data, show a fallback message
+  if (!Array.isArray(chartData) || chartData.length === 0) {
+    return <p>No demo chart data available</p>;
+  }
+
+  // X-axis labels: use the date field from each metric directly
+  const xLabels = chartData.map(m => dateFmt(m.date));
 
   // Split data into official and estimated segments for separate lines
   const officialSegments = [];
@@ -326,7 +333,7 @@ export default function ViewsOverTimeChart({
     const upload = uploadByLabel[p.label];
 
     return <div className="bg-white dark:bg-neutral-900 text-xs p-2 rounded shadow-lg border border-gray-200 dark:border-gray-700 max-w-[240px]">
-      <p className="font-semibold mb-1">{new Date(p.date).toLocaleDateString(undefined, { weekday:'long', year:'numeric', month:'long', day:'numeric' })}</p>
+      <p className="font-semibold mb-1">{new Date(p.date + 'T00:00:00').toLocaleDateString(undefined, { weekday:'long', year:'numeric', month:'long', day:'numeric' })}</p>
       <p>{(p.views||0).toLocaleString()} views</p>
       {p.watch_time != null && <p>{p.watch_time.toFixed(1)} hours watch time</p>}
       {canViewSpikes && p.revenue != null && <p>${p.revenue.toFixed(2)} revenue</p>}
@@ -343,6 +350,10 @@ export default function ViewsOverTimeChart({
     // Dev-only verbose logs
     // eslint-disable-next-line no-console
     console.log('[ViewsChart] props', { metricsCount: metrics.length, missingDates, spikes, uploads });
+    // eslint-disable-next-line no-console
+    console.log('[ViewsChart] chartData.dates:', chartData.map(d => d.date));
+    // eslint-disable-next-line no-console
+    console.log('[ViewsChart] chartData.labels:', chartData.map(d => d.label));
   }
 
   const AnimatedNumber = ({ value }) => {
@@ -392,7 +403,8 @@ export default function ViewsOverTimeChart({
       <ResponsiveContainer width="100%" height={300}>
         <LineChart data={chartData} margin={{ top: 20, right: 30, left: 10, bottom: 30 }}>
           <CartesianGrid strokeDasharray="3 3" stroke={theme === 'dark' ? '#374151' : '#e5e7eb'} />
-          <XAxis dataKey="label" tick={{ fill: theme === 'dark' ? '#e5e7eb' : '#374151', fontSize: 12 }} interval={3} angle={-15} textAnchor="end" height={50} />
+          {/* Force XAxis to use exact labels from chartData, no interval skipping */}
+          <XAxis dataKey="label" tick={{ fill: theme === 'dark' ? '#e5e7eb' : '#374151', fontSize: 12 }} angle={-15} textAnchor="end" height={50} interval={0} />
           <YAxis tick={{ fill: theme === 'dark' ? '#e5e7eb' : '#374151' }} tickFormatter={(v) => v >= 1_000_000 ? v / 1_000_000 + 'M' : v >= 1_000 ? v / 1_000 + 'K' : v} />
           <Tooltip content={<CustomTooltip />} />
           {/* Spike highlight bands */}

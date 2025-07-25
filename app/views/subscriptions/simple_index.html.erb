@@ -49,58 +49,71 @@
           </div>
         <% end %>
         
-        <!-- Connected Accounts -->
-        <% if @subscriptions.any? %>
-          <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+        <% if demo_mode? %>
+          <!-- Demo Mode: Show placeholder accounts -->
+          <div class="alert alert-info mb-4">
+            <div class="d-flex align-items-center">
+              <i class="fas fa-info-circle me-2"></i>
+              <div>
+                <h5 class="alert-heading mb-1">Demo Mode Active</h5>
+                <p class="mb-0">Displaying sample account connections. Your actual connected accounts are preserved.</p>
+              </div>
+            </div>
+          </div>
+          
+          <div class="row">
+            <div class="col-md-6 mb-3">
+              <div class="card">
+                <div class="card-body text-center">
+                  <i class="fab fa-youtube fa-3x text-danger mb-3"></i>
+                  <h5>Demo Creator Channel</h5>
+                  <p class="text-muted">YouTube • @democreator</p>
+                  <span class="badge bg-success">Demo Active</span>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6 mb-3">
+              <div class="card">
+                <div class="card-body text-center">
+                  <i class="fab fa-tiktok fa-3x text-dark mb-3"></i>
+                  <h5>Demo TikTok Creator</h5>
+                  <p class="text-muted">TikTok • @demotiktok</p>
+                  <span class="badge bg-success">Demo Active</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        <% elsif @subscriptions && @subscriptions.any? %>
+          <!-- Real Mode: Show actual subscriptions -->
+          <div class="row">
             <% @subscriptions.each do |subscription| %>
-              <div class="col">
-                <div class="card h-100">
-                  <div class="card-body">
-                    <div class="d-flex align-items-center mb-3">
-                      <div class="flex-shrink-0">
-                        <% case subscription.platform %>
-                        <% when 'youtube' %>
-                          <i class="fab fa-youtube fa-2x text-danger"></i>
-                        <% when 'tiktok' %>
-                          <i class="fab fa-tiktok fa-2x text-dark"></i>
-                        <% else %>
-                          <i class="fas fa-video fa-2x text-secondary"></i>
-                        <% end %>
-                      </div>
-                      <div class="flex-grow-1 ms-3">
-                        <h5 class="card-title mb-0"><%= subscription.display_name %></h5>
-                        <p class="card-text text-muted small">
-                          <%= subscription.platform&.capitalize || 'Unknown' %>
-                          <% if subscription.account_username.present? %>
-                            • <%= subscription.account_username %>
-                          <% end %>
-                        </p>
-                      </div>
-                    </div>
-                    <p class="card-text">
-                      <small class="text-muted">Connected on: <%= subscription.created_at.strftime("%B %d, %Y") %></small>
-                    </p>
-                    <% if subscription.expires_at %>
-                      <p class="card-text">
-                        <small class="text-<%= subscription.token_expired? ? 'danger' : 'success' %>">
-                          Token <%= subscription.token_expired? ? 'expired' : 'expires' %> 
-                          <%= subscription.token_expired? ? 'on' : 'in' %> 
-                          <%= time_ago_in_words(subscription.expires_at) %>
-                          <%= subscription.token_expired? ? 'ago' : 'from now' %>
-                        </small>
-                      </p>
+              <div class="col-md-6 mb-3">
+                <div class="card">
+                  <div class="card-body text-center">
+                    <% case subscription.platform %>
+                    <% when 'youtube' %>
+                      <i class="fab fa-youtube fa-3x text-danger mb-3"></i>
+                    <% when 'tiktok' %>
+                      <i class="fab fa-tiktok fa-3x text-dark mb-3"></i>
+                    <% when 'instagram' %>
+                      <i class="fab fa-instagram fa-3x text-primary mb-3"></i>
+                    <% when 'twitter' %>
+                      <i class="fab fa-twitter fa-3x text-info mb-3"></i>
+                    <% when 'facebook' %>
+                      <i class="fab fa-facebook fa-3x text-primary mb-3"></i>
+                    <% when 'linkedin' %>
+                      <i class="fab fa-linkedin fa-3x text-primary mb-3"></i>
+                    <% when 'twitch' %>
+                      <i class="fab fa-twitch fa-3x text-purple mb-3"></i>
+                    <% else %>
+                      <i class="fas fa-video fa-3x text-secondary mb-3"></i>
                     <% end %>
-                  </div>
-                  <div class="card-footer bg-transparent d-flex justify-content-between">
-                    <%= link_to dashboard_path(subscription_id: subscription.id), class: "btn btn-sm btn-outline-primary" do %>
-                      <i class="fas fa-chart-line me-1"></i>View Analytics
-                    <% end %>
-                    
-                    <!-- Simple DELETE form without JavaScript -->
-                    <%= form_tag subscription_path(subscription), method: :delete, 
-                        onsubmit: "return confirm('Are you sure you want to disconnect this #{subscription.platform&.capitalize} account?')",
-                        style: "display: inline;" do %>
-                      <%= submit_tag "Disconnect", class: "btn btn-sm btn-outline-danger" %>
+                    <h5><%= subscription.display_name %></h5>
+                    <p class="text-muted"><%= subscription.platform&.capitalize || 'Unknown' %></p>
+                    <% if subscription.active? %>
+                      <span class="badge bg-success">Active</span>
+                    <% else %>
+                      <span class="badge bg-secondary">Inactive</span>
                     <% end %>
                   </div>
                 </div>
@@ -114,7 +127,6 @@
               <h4>No Accounts Connected</h4>
               <p class="text-muted">Connect your social media accounts to see your analytics dashboard.</p>
             </div>
-            
             <div class="row justify-content-center">
               <div class="col-md-6">
                 <div class="d-flex gap-3 justify-content-center">

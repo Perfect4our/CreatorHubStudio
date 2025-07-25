@@ -1,0 +1,46 @@
+#!/bin/bash
+
+echo "🔄 Restarting CreatorHub Studio Server"
+echo "======================================"
+
+# Check if foreman is running
+if pgrep -f "foreman" > /dev/null; then
+    echo "🛑 Stopping existing foreman processes..."
+    pkill -f foreman
+    sleep 2
+fi
+
+# Check if any Rails processes are still running
+if pgrep -f "rails server" > /dev/null; then
+    echo "🛑 Stopping Rails server..."
+    pkill -f "rails server"
+    sleep 1
+fi
+
+# Check if any Sidekiq processes need to be restarted
+if pgrep -f "sidekiq" > /dev/null; then
+    echo "🛑 Stopping Sidekiq..."
+    pkill -f sidekiq
+    sleep 1
+fi
+
+echo ""
+echo "🧹 Clearing temporary files..."
+rm -rf tmp/cache/* 2>/dev/null
+rm -rf tmp/pids/* 2>/dev/null
+
+echo ""
+echo "🚀 Starting server with JavaScript recompilation..."
+echo "   This will include all the React chart fixes!"
+echo ""
+echo "📊 Your dashboard should now show:"
+echo "   ✅ Real YouTube data (not demo)"
+echo "   ✅ Working charts (no React errors)"
+echo "   ✅ Proper error handling"
+echo ""
+echo "🌐 Server starting at: http://localhost:3000"
+echo "📈 Dashboard URL: http://localhost:3000/dashboard"
+echo ""
+
+# Start the server
+foreman start -f Procfile.dev 

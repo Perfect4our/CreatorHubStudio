@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2025_07_10_193000) do
+ActiveRecord::Schema[8.0].define(version: 2025_07_24_143000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -166,6 +166,7 @@ ActiveRecord::Schema[8.0].define(version: 2025_07_10_193000) do
     t.datetime "subscription_status_acknowledged_at"
     t.string "uid"
     t.string "timezone"
+    t.boolean "demo_mode", default: false, null: false
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
   end
 
@@ -185,6 +186,9 @@ ActiveRecord::Schema[8.0].define(version: 2025_07_10_193000) do
     t.datetime "fetched_at", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.text "access_token"
+    t.text "refresh_token"
+    t.datetime "expires_at"
     t.index ["channel_id", "date"], name: "index_youtube_analytics_data_on_channel_id_and_date"
     t.index ["date"], name: "index_youtube_analytics_data_on_date"
     t.index ["fetched_at"], name: "index_youtube_analytics_data_on_fetched_at"
@@ -287,6 +291,22 @@ ActiveRecord::Schema[8.0].define(version: 2025_07_10_193000) do
     t.index ["user_id"], name: "index_youtube_summaries_on_user_id"
   end
 
+  create_table "youtube_videos", force: :cascade do |t|
+    t.bigint "subscription_id", null: false
+    t.string "video_id", null: false
+    t.string "title", null: false
+    t.text "description"
+    t.integer "view_count"
+    t.integer "like_count"
+    t.integer "comment_count"
+    t.datetime "published_at"
+    t.string "thumbnail_url"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["subscription_id", "video_id"], name: "index_youtube_videos_on_subscription_id_and_video_id", unique: true
+    t.index ["subscription_id"], name: "index_youtube_videos_on_subscription_id"
+  end
+
   create_table "youtube_view_snapshots", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.date "snapshot_date", null: false
@@ -326,6 +346,7 @@ ActiveRecord::Schema[8.0].define(version: 2025_07_10_193000) do
   add_foreign_key "youtube_channel_stats", "users"
   add_foreign_key "youtube_daily_metrics", "users"
   add_foreign_key "youtube_summaries", "users"
+  add_foreign_key "youtube_videos", "subscriptions"
   add_foreign_key "youtube_view_snapshots", "users"
   add_foreign_key "youtube_view_spikes", "users"
 end

@@ -1,4 +1,5 @@
 module ApplicationHelper
+  include DemoDataUtils
   def admin_user?
     user_signed_in? && current_user.email == 'perfect4ouryt@gmail.com'
   end

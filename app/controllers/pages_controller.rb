@@ -1,12 +1,48 @@
+require 'ostruct'
 class PagesController < ApplicationController
+  include DemoDataUtils
+  include PagesHelper
+  helper_method :demo_mode?
+  
+  # Define allowed date ranges for dashboard filters (YouTube Studio style)
+  # YouTube Studio shows yesterday through X days before that (not including today)
+  DATE_RANGES = {
+    last_7:    7.days.ago.to_date..1.day.ago.to_date,
+    last_28:   28.days.ago.to_date..1.day.ago.to_date,
+    last_90:   90.days.ago.to_date..1.day.ago.to_date,
+    last_365:  365.days.ago.to_date..1.day.ago.to_date,
+    y2025:     Date.new(2025,1,1)..Date.today,
+    y2024:     Date.new(2024,1,1)..Date.new(2024,12,31)
+  }.freeze
+
+  before_action :inject_demo_data, if: -> { demo_mode? }
   before_action :authenticate_user!, except: [:home, :privacy, :terms, :posthog_test, :button_test]
+  # Set the date range filters for dashboard
+  before_action :set_date_range, only: :dashboard
   
   def home
-    redirect_to dashboard_path if user_signed_in?
+    if user_signed_in?
+      platform_param = determine_default_platform
+      redirect_to dashboard_path(period: 'last_28', platform: platform_param)
+    end
   end
 
   def dashboard
     if user_signed_in?
+      # Force re-auth for YouTube if missing analytics scope
+      yt_sub = current_user.subscriptions.active.find_by(platform: 'youtube')
+      if yt_sub&.missing_youtube_analytics_scope?
+        redirect_to auth_youtube_path(analytics: 'true'), allow_other_host: true
+        return
+      end
+
+      # Redirect to proper URL with default parameters if none provided
+      if params[:period].blank? && params[:platform].blank?
+        platform_param = determine_default_platform
+        redirect_to dashboard_path(period: 'last_28', platform: platform_param)
+        return
+      end
+
       load_dashboard_data
     else
       redirect_to new_user_session_path, alert: 'Please sign in to access your dashboard.'
@@ -48,53 +84,6 @@ class PagesController < ApplicationController
     render json: yearly_data
   end
 
-  # AJAX endpoint for updating dashboard data when time period changes
-  def update_dashboard_data
-    return head :unauthorized unless user_signed_in?
-    
-    @selected_platform = params[:platform]
-    @selected_time_window = params[:time_window] || '28'
-    
-    # Guard: Only allow 'custom' if both dates are present
-    if @selected_time_window == 'custom'
-      if params[:start_date].blank? || params[:end_date].blank?
-        @selected_time_window = '28'
-      else
-        @start_date = Date.parse(params[:start_date]) rescue 30.days.ago.to_date
-        @end_date = Date.parse(params[:end_date]) rescue Date.current
-      end
-    end
-    
-    @subscriptions = current_user.subscriptions.active.includes(:daily_stats, :daily_view_trackings)
-    
-    # Filter subscriptions by platform if specified
-    if @selected_platform.present?
-      @subscriptions = @subscriptions.where(platform: @selected_platform)
-    end
-    
-    # Quick cache for the new data
-    cache_key = "dashboard_update_#{current_user.id}_#{@selected_platform}_#{@selected_time_window}_#{@start_date}_#{@end_date}"
-    data = Rails.cache.fetch(cache_key, expires_in: 2.minutes) do
-      {
-        stats: calculate_quick_stats,
-        platform_stats: calculate_platform_stats,
-        chart_data: calculate_chart_data,
-        top_videos: calculate_top_videos,
-        summary_title: calculate_summary_title
-      }
-    end
-    
-    render json: {
-      stats: data[:stats],
-      platform_stats: data[:platform_stats],
-      chart_data: data[:chart_data][:chart_data],
-      chart_labels: data[:chart_data][:chart_labels],
-      platform_data: data[:chart_data][:platform_data],
-      top_videos: data[:top_videos],
-      summary_title: data[:summary_title]
-    }
-  end
-
   def privacy
     # Privacy policy page - publicly accessible
   end
@@ -108,7 +97,22 @@ class PagesController < ApplicationController
   end
 
   def button_test
-    # Button management test page - accessible to signed-in users and visitors
+    # Test page for various button styles and interactions
+  end
+
+  def demo_live_data
+    # API endpoint for live demo data updates
+    if demo_mode?
+      render json: {
+        live_subscribers: generate_live_subscriber_count,
+        platform_stats: generate_demo_platform_stats,
+        hourly_views_48h: generate_demo_48h_hourly_views,
+        insight: generate_demo_insights,
+        timestamp: Time.current.to_i
+      }
+    else
+      render json: { error: 'Demo mode not enabled' }, status: 403
+    end
   end
 
   def revenue
@@ -118,20 +122,114 @@ class PagesController < ApplicationController
   end
 
   private
+
+  # Determine the default platform parameter for URL redirects with smart reasoning
+  def determine_default_platform
+    # 1. FIRST-TIME VISITS / NEW CONNECTIONS → Always go to All Platforms
+    # Check if this is a fresh connection (from OAuth callback or first dashboard visit)
+    if is_fresh_connection?
+      Rails.logger.info "🆕 Fresh connection detected - directing to All Platforms dashboard"
+      session[:last_dashboard_platform] = ''  # Reset session
+      return ''
+    end
+    
+    # 2. RETURN VISITS → Remember their last platform preference
+    # If user was on a specific platform before, return them there
+    if session[:last_dashboard_platform].present?
+      Rails.logger.info "🔄 Return visit - restoring platform: #{session[:last_dashboard_platform]}"
+      return session[:last_dashboard_platform]
+    end
+    
+    # 3. CONTEXT CLUES → Coming from platform-specific pages
+    if request.referer&.include?('platform=youtube') || request.referer&.include?('/youtube')
+      session[:last_dashboard_platform] = 'youtube'
+      return 'youtube'
+    end
+    
+    # 4. DEFAULT → All Platforms for ambiguous cases
+    Rails.logger.info "🌐 Default routing - directing to All Platforms dashboard"
+    session[:last_dashboard_platform] = ''
+    ''
+  end
+  
+  # Detect if this is a fresh connection (new account, reconnection, etc.)
+  def is_fresh_connection?
+    # Check various indicators of fresh connections
+    referrer = request.referer
+    
+    # Coming from OAuth callback URLs
+    return true if referrer&.include?('/auth/') || referrer&.include?('/callback')
+    
+    # Coming from settings/accounts connection page
+    return true if referrer&.include?('/settings') || referrer&.include?('/subscriptions')
+    
+    # First visit to dashboard (no session history)
+    return true if session[:last_dashboard_platform].nil?
+    
+    # User just connected a new platform (check recent subscriptions)
+    recent_connection = current_user.subscriptions.where('created_at > ?', 5.minutes.ago).exists?
+    return true if recent_connection
+    
+    false
+  end
+
+  def demo_recent_views_48hr(trackings = nil)
+    now = Time.current
+    (0..47).map do |i|
+      hour = now - i.hours
+      {
+        timestamp: hour.beginning_of_hour.to_i,
+        views: (Math.sin(i / 6.0) * 100 + rand(80..150)).round
+      }
+    end.reverse
+  end
+
+  # Inject synthetic demo KPIs and 48h points when in demo mode
+  def inject_demo_data
+    kpis = generate_demo_kpis
+    @demo_views28      = kpis[:views]
+    @demo_watch28      = kpis[:watch_hours]
+    @demo_subs28       = kpis[:subscribers]
+    @demo_rev28        = kpis[:revenue]
+    @recent_views_48hr = generate_demo_48h_points
+    
+    # Enhanced demo data for live features
+    @live_subscribers = generate_live_subscriber_count
+    @hourly_views_48h = generate_demo_48h_hourly_views
+    @platform_stats = generate_demo_platform_stats
+    @demo_insight = generate_demo_insights
+    
+    # Calculate totals for 48-hour summary
+    @total_views_48hr = @hourly_views_48h[:data].sum
+    @total_watch_time = (@total_views_48hr * 0.1).round(1) # Estimated watch time
+    @subscriber_gain = rand(15..45) # New subscribers in 48h
+  end
   
   def load_dashboard_data
     @subscriptions = current_user.subscriptions.active.includes(:daily_stats, :daily_view_trackings)
+    # Demo override for demo user: dynamic KPIs and chart points
+    if demo_mode?
+      @kpi          = demo_kpis_for(@range_key, @range_start, @range_end)
+      @chart_points = demo_views_between(@range_start, @range_end)
+      return
+    end
     @selected_platform = params[:platform]
-    @selected_time_window = params[:time_window] || '28'
+    @selected_time_window = params[:time_window] || params[:period] || '28'
     @has_permanent_access = current_user.has_permanent_subscription?
+    
+    # Remember the current platform in session for smart routing
+    session[:last_dashboard_platform] = @selected_platform || ''
     
     # Guard: Only allow 'custom' if both dates are present
     if @selected_time_window == 'custom'
       if params[:start_date].blank? || params[:end_date].blank?
         @selected_time_window = '28'
       else
-        @start_date = Date.parse(params[:start_date]) rescue 30.days.ago.to_date
-        @end_date = Date.parse(params[:end_date]) rescue Date.current
+        # Accept both param names for back-compat
+        start_param = params[:start_date] || params[:start]
+        end_param   = params[:end_date]   || params[:end]
+        @start_date = Date.parse(start_param) rescue 30.days.ago.to_date
+        @end_date   = Date.parse(end_param)   rescue Date.current
       end
     end
     
@@ -180,9 +278,49 @@ class PagesController < ApplicationController
       # Skip heavy yearly history calculation - will be loaded via AJAX
       @yearly_history = {}
       
+      # Build KPI summary for real YouTube data by summing YoutubeDailyMetric entries,
+      # falling back to chart_data for other platforms
+      if @selected_platform.blank? || @selected_platform == 'youtube'
+        # Query YouTube daily metrics for date range
+        metrics = YoutubeDailyMetric.where(user: current_user)
+                                    .where(analytics_date: @range_start..@range_end)
+        total_views = metrics.sum(:views) || 0
+        # Prefer watch_time_hours, fallback to minutes
+        total_watch_hours = metrics.sum(:watch_time_hours).to_f
+        if total_watch_hours.zero?
+          total_watch_hours = metrics.sum(:watch_time_minutes).to_f / 60.0
+        end
+        total_subs = metrics.sum(:subscribers) || 0
+        total_revenue = metrics.sum(:revenue).to_f || 0
+        @kpi = {
+          views:       total_views.to_i,
+          watch_hours: total_watch_hours.round(1),
+          subs:        total_subs.to_i,
+          revenue:     total_revenue.round(2)
+        }
+      else
+        # Fallback: sum chart_data arrays for non-YouTube or multi-platform
+        if @selected_platform.present? && @chart_data[@selected_platform]
+          data = @chart_data[@selected_platform]
+          total_views = data[:views].sum
+          total_subs  = data[:followers].sum
+          total_revenue = data[:revenue].sum
+        else
+          total_views = @chart_data.values.sum { |d| d[:views].sum }
+          total_subs  = @chart_data.values.sum { |d| d[:followers].sum }
+          total_revenue = @chart_data.values.sum { |d| d[:revenue].sum }
+        end
+        @kpi = {
+          views:       total_views.to_i,
+          watch_hours: 0,
+          subs:        total_subs.to_i,
+          revenue:     total_revenue.to_f.round(2)
+        }
+      end
     else
       # No subscriptions yet
       @stats = { views: 0, followers: 0, revenue: 0, combined_followers: 0, recent_views_48hr: {}, realtime_enabled: false }
+      @kpi = nil
       @platform_stats = {}
       @chart_data = {}
       @chart_labels = []
@@ -193,6 +331,32 @@ class PagesController < ApplicationController
       @analytics_data = {}
       @youtube_summary = nil
     end
+  end
+  
+  # Demo dashboard loader for user 1
+  def load_demo_dashboard_data
+    # Static demo summary metrics
+    @views_28       = 100_000
+    @watch_time     = '820h'
+    @subs_28        = 1452
+    @revenue        = 875.23
+    # Static platform breakdown
+    @platform_stats = [
+      { name: 'YouTube', views: 78_000, followers: 1200 },
+      { name: 'TikTok', views: 18_000, followers: 210 },
+      { name: 'Instagram', views: 4_200, followers: 42 }
+    ]
+    # Static 48-hour views
+    @recent_views_48hr = [
+      { time: 48.hours.ago.strftime('%Y-%m-%d %H:%M'), views: 1200 },
+      { time: 24.hours.ago.strftime('%Y-%m-%d %H:%M'), views: 2100 },
+      { time: Time.current.strftime('%Y-%m-%d %H:%M'), views: 900 }
+    ]
+  end
+
+  # Only demo user matches this static demo mode
+  def demo_user?
+    current_user&.email == 'creatorhub@demo.com'
   end
   
   def calculate_quick_stats
@@ -212,7 +376,7 @@ class PagesController < ApplicationController
       else
         @time_window_days = @selected_time_window.to_i
         start_date = @time_window_days.days.ago.to_date
-        end_date = Date.current
+        end_date = 1.day.ago.to_date  # YouTube Studio style: yesterday is the last day shown
       end
       
     if @selected_platform.present?
@@ -329,6 +493,46 @@ class PagesController < ApplicationController
   end
   
   def calculate_chart_data
+    # DEMO OVERRIDE when demo mode is enabled
+    if demo_mode?
+      Rails.logger.info "📊 Using demo analytics for demo mode (#{current_user.email})"
+      subscription = current_user.subscriptions.find_by(platform: 'youtube')
+      demo_data = []
+      if subscription
+        demo_data = DailyViewTracking.where(subscription_id: subscription.id, platform: 'youtube')
+          .where("tracked_date >= ?", 28.days.ago.to_date)
+          .order(:tracked_date)
+          .pluck(:tracked_date, :total_views)
+      end
+      chart_labels = demo_data.map { |row| row[0].strftime('%Y-%m-%d') }
+      platform_views = demo_data.map { |row| row[1] || 0 }
+      chart_data = {
+        'youtube' => {
+          dates: chart_labels,
+          views: platform_views,
+          followers: Array.new(chart_labels.length, 0),
+          revenue: Array.new(chart_labels.length, 0)
+        }
+      }
+      platform_data = {
+        'youtube' => {
+          has_tracking_data: true,
+          total_views: platform_views.last || 0,
+          total_subscribers: 0,
+          chart_data: chart_data['youtube'],
+          stats: {
+            views: platform_views.last || 0,
+            followers: 0,
+            revenue: 0
+          }
+        }
+      }
+      return {
+        chart_data: chart_data,
+        chart_labels: chart_labels,
+        platform_data: platform_data
+      }
+    end
     # Determine date range
     case @selected_time_window
     when 'custom'
@@ -343,7 +547,7 @@ class PagesController < ApplicationController
     else
       @time_window_days = @selected_time_window.to_i
       start_date = @time_window_days.days.ago.to_date
-      end_date = Date.current
+      end_date = 1.day.ago.to_date  # YouTube Studio style: yesterday is the last day shown
     end
     
     chart_labels = (start_date..end_date).map { |date| date.strftime('%Y-%m-%d') }
@@ -466,27 +670,36 @@ class PagesController < ApplicationController
                                                 .to_a
         end
       when 'youtube'
-        # Get YouTube videos from API
-        begin
-          youtube_service = YoutubeService.new(subscription)
-          youtube_videos = youtube_service.get_videos(5) # Get top 5 videos
-          platform_videos[platform] = youtube_videos.map do |video|
-            {
-              video_id: video[:video_id],
-              title: video[:title],
-              description: video[:description],
-              view_count: video[:view_count],
-              like_count: video[:like_count],
-              comment_count: video[:comment_count],
-              created_at_tiktok: video[:published_at],
-              thumbnail_url: video[:thumbnail_url],
-              platform: 'youtube',
-              source: 'api'
-            }
+        # Ensure YouTube videos are fetched and cached first
+        if subscription.youtube_videos.none?
+          Rails.logger.info "Dashboard: No cached YouTube videos found for subscription #{subscription.id}, fetching now"
+          begin
+            FetchYoutubeVideosJob.new.perform(subscription.id)
+          rescue => e
+            Rails.logger.error "Error fetching YouTube videos in dashboard: #{e.message}"
+            # Fallback to background job
+            FetchYoutubeVideosJob.perform_later(subscription.id)
           end
-        rescue => e
-          Rails.logger.error "Error fetching YouTube videos for dashboard: #{e.message}"
-          platform_videos[platform] = []
+        end
+        
+        # Get YouTube videos from database (top 5 by view count)
+        youtube_videos = subscription.youtube_videos
+                                    .order(view_count: :desc)
+                                    .limit(5)
+        
+        platform_videos[platform] = youtube_videos.map do |video|
+          {
+            video_id: video.video_id,
+            title: video.title,
+            description: video.description,
+            view_count: video.view_count,
+            like_count: video.like_count,
+            comment_count: video.comment_count,
+            created_at_tiktok: video.published_at,
+            thumbnail_url: video.thumbnail_url,
+            platform: 'youtube',
+            source: 'database'
+          }
         end
       else
         platform_videos[platform] = []
@@ -694,5 +907,81 @@ class PagesController < ApplicationController
     else
       "Last #{@selected_time_window} Days Summary"
     end
+  end
+
+  # Public helper to detect demo mode
+  private
+  def demo_mode?
+    # If user explicitly disabled demo mode, respect that choice
+    return false if current_user&.demo_mode == false
+    
+    # Otherwise, use user preference or global setting
+    if current_user
+      current_user.demo_mode?
+    else
+      DemoMode.enabled?
+    end
+  end
+
+  # Generate 28 days of demo view data
+  def demo_views_last_28_days
+    start_date = 27.days.ago.to_date
+    (0..27).map do |i|
+      {
+        date: (start_date + i).to_s,
+        views: rand(800..2500)
+      }
+    end
+  end
+
+  # Determine the selected date range for dashboard
+  def set_date_range
+    # Preferred param is `period` coming from the Turbo-enabled dropdown.
+    input_key = (params[:period] || params[:range]).presence || 'last_28'
+
+    case input_key.to_s
+    when 'last_7'
+      key = :last_7
+      range = 7.days.ago.to_date..1.day.ago.to_date
+    when 'last_90'
+      key = :last_90
+      range = 90.days.ago.to_date..1.day.ago.to_date
+    when 'last_365'
+      key = :last_365
+      range = 365.days.ago.to_date..1.day.ago.to_date
+    when 'custom'
+      # Custom ranges rely on explicit dates passed in; fall back safely.
+      start_param = params[:start_date] || params[:start]
+      end_param   = params[:end_date]   || params[:end]
+
+      begin
+        start_date = Date.parse(start_param) if start_param.present?
+        end_date   = Date.parse(end_param)   if end_param.present?
+      rescue ArgumentError
+        # If parsing fails, ignore and fall through to default 28-day range.
+      end
+
+      if start_date && end_date
+        key   = :custom
+        range = start_date..end_date
+      else
+        key   = :last_28
+        range = 28.days.ago.to_date..1.day.ago.to_date
+      end
+    else
+      # Default and legacy mappings
+      key   = :last_28 if input_key.to_s == 'last_28'
+      key ||= input_key.to_sym rescue :last_28
+      range = DATE_RANGES.fetch(key, DATE_RANGES[:last_28])
+    end
+
+    @range_key    = key
+    @range_start  = range.first
+    @range_end    = range.last
+  end
+
+  # Generate demo chart points for any date range
+  def demo_views_between(start_date, end_date)
+    (start_date..end_date).map { |date| { date: date.to_s, views: rand(800..2500) } }
   end
 end

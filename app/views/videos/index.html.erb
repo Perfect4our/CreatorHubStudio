@@ -51,6 +51,12 @@
               <li><a class="dropdown-item <%= @sort_by == 'engagement' ? 'active' : '' %>" href="<%= videos_path(platform: @selected_platform, sort_by: 'engagement', search: @search_query) %>">Engagement rate</a></li>
             </ul>
           </div>
+          
+          <!-- Refresh Videos Button -->
+          <button type="button" id="videos-refresh-btn" class="btn btn-sm btn-outline-primary btn-ripple ms-2" onclick="window.triggerVideosRefresh && window.triggerVideosRefresh(this)" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Refresh videos from connected platforms">
+            <span id="videos-refresh-spinner" class="spinner-border spinner-border-sm d-none me-1" role="status" aria-hidden="true"></span>
+            <i class="fas fa-sync-alt me-1"></i> Refresh Videos
+          </button>
         </div>
       </div>
       
@@ -150,6 +156,25 @@
               <h4 class="text-muted">No videos found</h4>
               <p class="text-muted">No videos match your search "<%= @search_query %>"</p>
               <a href="<%= videos_path(platform: @selected_platform, sort_by: @sort_by) %>" class="btn btn-outline-primary">Clear Search</a>
+            <% elsif @selected_platform == 'youtube' %>
+              <i class="fab fa-youtube text-muted mb-3" style="font-size: 3rem;"></i>
+              <% if current_user.subscriptions.active.exists?(platform: 'youtube') %>
+                <h4 class="text-muted">No videos found for your connected YouTube channel</h4>
+                <p class="text-muted">
+                  <% youtube_video_count = current_user.subscriptions.active.where(platform: 'youtube').sum { |s| s.youtube_videos.count } %>
+                  <% if youtube_video_count == 0 %>
+                    Your videos are being fetched from YouTube. This may take a few moments.<br>
+                    If no videos appear, check that your channel has public videos.
+                  <% else %>
+                    Try refreshing or checking your channel privacy settings.
+                  <% end %>
+                </p>
+                <a href="<%= videos_path(platform: 'youtube', search: @search_query, sort_by: @sort_by) %>" class="btn btn-outline-primary">Refresh</a>
+              <% else %>
+                <h4 class="text-muted">No YouTube account connected</h4>
+                <p class="text-muted">Connect your YouTube account to see your videos here.</p>
+                <a href="<%= subscriptions_path %>" class="btn btn-primary">Connect YouTube</a>
+              <% end %>
             <% elsif @selected_platform != 'all' %>
               <i class="fab fa-<%= @selected_platform %> text-muted mb-3" style="font-size: 3rem;"></i>
               <h4 class="text-muted">No <%= @selected_platform.capitalize %> videos</h4>

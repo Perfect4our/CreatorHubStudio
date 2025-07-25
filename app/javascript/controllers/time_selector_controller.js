@@ -118,8 +118,16 @@ export default class extends Controller {
     this.showLoadingState()
 
     try {
-      // Make AJAX request to update dashboard data
-      await this.updateDashboardData(period)
+      // Dispatch event for other controllers (like KPI) to listen to
+      this.dispatch('period-changed', { 
+        detail: { 
+          period: period, 
+          platform: this.platformValue || '' 
+        } 
+      })
+      
+      // Build new URL and let Turbo replace the page
+      this.visitDashboard(period)
     } catch (error) {
       console.error('Failed to update dashboard:', error)
       this.showErrorState()
@@ -190,8 +198,7 @@ export default class extends Controller {
     this.showLoadingState()
 
     try {
-      // Make AJAX request with custom dates
-      await this.updateDashboardData('custom', startDate, endDate)
+      this.visitDashboard('custom', startDate, endDate)
     } catch (error) {
       console.error('Failed to update dashboard:', error)
       this.showErrorState()
@@ -888,6 +895,26 @@ export default class extends Controller {
       } catch (e) {
         console.log('Error disposing dropdown:', e)
       }
+    }
+  }
+
+  visitDashboard(timeWindow, startDate = null, endDate = null) {
+    const params = new URLSearchParams({
+      period: timeWindow,
+      platform: this.platformValue || ''
+    })
+
+    if (timeWindow === 'custom' && startDate && endDate) {
+      params.append('start_date', startDate)
+      params.append('end_date', endDate)
+    }
+
+    const url = `/dashboard?${params.toString()}`
+
+    try {
+      Turbo.visit(url, { action: 'replace' })
+    } catch (e) {
+      window.location.href = url
     }
   }
 }

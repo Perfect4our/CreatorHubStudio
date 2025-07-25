@@ -1,4 +1,8 @@
 class ApplicationController < ActionController::Base
+  include DemoDataUtils
+  helper DemoDataUtils
+  include DemoModeHelper
+  helper DemoModeHelper
   # Only allow modern browsers supporting webp images, web push, badges, import maps, CSS nesting, and CSS :has()
   allow_browser versions: :modern
 
@@ -12,6 +16,7 @@ class ApplicationController < ActionController::Base
   before_action :configure_permitted_parameters, if: :devise_controller?
   before_action :track_user_activity, unless: :skip_activity_tracking?
   before_action :set_api_keys
+  before_action :enforce_subscription_selection, unless: :skip_subscription_enforcement?
 
   # Check if user is admin
   def admin_user?
@@ -77,5 +82,39 @@ class ApplicationController < ActionController::Base
   def current_user_subscriptions
     return [] unless user_signed_in?
     current_user.subscriptions.active
+  end
+  
+  def enforce_subscription_selection
+    return unless user_signed_in?
+    return if current_user.needs_subscription_selection? == false
+    
+    # Don't redirect if user is already on pricing page or related flows
+    return if pricing_or_billing_page?
+    
+    # Don't redirect during authentication flows
+    return if devise_controller?
+    
+    # Don't redirect for AJAX requests or API calls
+    return if request.xhr? || request.format.json?
+    
+    # Redirect to pricing page for subscription selection
+    redirect_to pricing_path, notice: 'Please choose a plan to get started with CreatorHub Studio.'
+  end
+  
+  def skip_subscription_enforcement?
+    # Skip for CSP reports and other non-user actions
+    action_name == 'csp_report' ||
+    # Skip for analytics tracking
+    (controller_name == 'analytics' && action_name == 'track_event') ||
+    # Skip for subscription deletion for maximum speed
+    (controller_name == 'subscriptions' && action_name == 'destroy') ||
+    # Skip for activity tracking
+    skip_activity_tracking?
+  end
+  
+  def pricing_or_billing_page?
+    (controller_name == 'billing' && %w[pricing activate_free_plan create_checkout_session success cancel dev_bypass].include?(action_name)) ||
+    (controller_name == 'pages' && action_name == 'pricing') ||
+    request.path.start_with?('/billing')
   end
 end

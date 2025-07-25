@@ -38,35 +38,41 @@ cleanup_posthog_recordings:
   cron: "0 */6 * * *"     # Every 6 hours
   args: []
 
-sync_youtube_analytics:
-  class: SyncYoutubeAnalyticsJob
-  queue: default
-  cron: "0 * * * *"       # Hourly
-  args: []
+# ===============================================
+# REBUILT YOUTUBE ANALYTICS JOBS - PRODUCTION READY
+# ===============================================
 
-youtube_analytics_hourly:
-  class: YoutubeAnalyticsHourlyJob
+refresh_youtube_tokens:
+  class: RefreshYoutubeTokensJob
   queue: default
-  cron: "0 * * * *"       # Hourly
+  cron: "*/10 * * * *"    # Every 10 minutes - refresh expiring tokens
   args: []
 
 refresh_views_batch:
   class: RefreshViewsBatchJob
   queue: default
-  cron: "*/30 * * * *"    # Every 30 minutes
+  cron: "*/30 * * * *"    # Every 30 minutes - batch fetch analytics
   args: []
 
-fetch_youtube_summary:
-  class: FetchYoutubeAnalyticsSummaryJob
+sync_youtube_analytics:
+  class: SyncYoutubeAnalyticsJob
   queue: default
-  cron: "*/30 * * * *"
+  cron: "0 * * * *"       # Hourly - sync all user analytics data
   args: []
 
-refresh_youtube_tokens:
-  class: RefreshYoutubeTokensJob
+youtube_analytics_hourly:
+  class: YoutubeAnalyticsHourlyJob
   queue: default
-  cron: "*/10 * * * *"    # Every 10 minutes
+  cron: "30 * * * *"      # Hourly at :30 - trending stats & finalization
   args: []
+
+youtube_view_snapshots:
+  class: YoutubeViewSnapshotJob
+  queue: default
+  cron: "0 2 * * *"       # Daily at 2 AM - create daily view snapshots
+  args: []
+
+# Removed: fetch_youtube_summary (replaced by integrated analytics)
 
 backfill_missing_view_data:
   class: BackfillMissingViewDataJob

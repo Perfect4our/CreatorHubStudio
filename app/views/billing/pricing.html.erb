@@ -2,7 +2,7 @@
   <div class="container py-5">
     <div class="text-center mb-5">
       <h1 class="display-4 fw-bold gradient-text">Choose Your Plan</h1>
-      <p class="lead text-muted">Unlock the full power of CreatorHub Studio</p>
+      <p class="lead text-muted">Start free, upgrade when you're ready to grow</p>
     </div>
     
     <% if ENV["STRIPE_SECRET_KEY"].blank? || ENV["STRIPE_PUBLISHABLE_KEY"].blank? %>
@@ -66,50 +66,77 @@
       </div>
     <% end %>
     
+    <!-- Billing Toggle -->
+    <div class="text-center mb-4">
+      <div class="billing-toggle">
+        <span class="toggle-label monthly active">Monthly</span>
+        <div class="toggle-switch" id="billingToggle">
+          <div class="toggle-slider"></div>
+        </div>
+        <span class="toggle-label yearly">
+          Yearly 
+          <span class="save-badge">Save 20%</span>
+        </span>
+      </div>
+    </div>
+    
     <div class="row justify-content-center">
-      <!-- Monthly Plan -->
+      <!-- Free Plan -->
       <div class="col-lg-4 col-md-6 mb-4">
         <div class="pricing-card h-100">
           <div class="card-header text-center">
-            <h3 class="plan-name">Monthly Pro</h3>
+            <h3 class="plan-name">Free</h3>
             <div class="price">
               <span class="currency">$</span>
-              <span class="amount">9.99</span>
-              <span class="period">/month</span>
+              <span class="amount">0</span>
+              <span class="period">/forever</span>
             </div>
-            <p class="text-muted">Perfect for growing creators</p>
+            <p class="text-muted">Perfect for getting started</p>
           </div>
           
           <div class="card-body">
             <ul class="features-list">
-              <li><i class="fas fa-check"></i> Multi-platform analytics</li>
-              <li><i class="fas fa-check"></i> Real-time stats tracking</li>
-              <li><i class="fas fa-check"></i> Advanced demographics</li>
-              <li><i class="fas fa-check"></i> Revenue insights</li>
-              <li><i class="fas fa-check"></i> Export data & reports</li>
-              <li><i class="fas fa-check"></i> Priority support</li>
-              <li><i class="fas fa-check"></i> API access</li>
+              <li><i class="fas fa-check"></i> 1 platform connection</li>
+              <li><i class="fas fa-check"></i> Basic analytics</li>
+              <li><i class="fas fa-check"></i> 7-day data history</li>
+              <li><i class="fas fa-check"></i> Community support</li>
+              <li><i class="fas fa-times text-muted"></i> Real-time stats</li>
+              <li><i class="fas fa-times text-muted"></i> Advanced demographics</li>
+              <li><i class="fas fa-times text-muted"></i> Revenue insights</li>
             </ul>
           </div>
           
           <div class="card-footer">
             <% if user_signed_in? %>
-              <%= form_with url: create_checkout_session_path, method: :post, local: true, class: "w-100", data: { turbo: false } do |form| %>
-                <%= form.hidden_field :plan, value: "monthly", id: "monthly_plan" %>
-                <%= form.submit "Start Monthly Plan", 
-                                class: "btn btn-primary btn-lg w-100",
-                                disabled: ENV["STRIPE_SECRET_KEY"].blank? || ENV["STRIPE_PUBLISHABLE_KEY"].blank? %>
+              <% if current_user.user_has_active_subscription? %>
+                <% if current_user.has_free_plan? %>
+                  <button class="btn btn-success btn-lg w-100" disabled>
+                    <i class="fas fa-check me-2"></i>Current Plan
+                  </button>
+                <% else %>
+                  <button class="btn btn-outline-secondary btn-lg w-100" disabled>
+                    <i class="fas fa-arrow-up me-2"></i>Upgrade Available
+                  </button>
+                <% end %>
+              <% else %>
+                <%= form_with url: activate_free_plan_path, method: :post, local: true, class: "w-100" do |form| %>
+                  <%= form.submit "Get Started for Free", 
+                                  class: "btn btn-success btn-lg w-100",
+                                  style: "background: #28a745; border: none; box-shadow: 0 3px 10px rgba(40, 167, 69, 0.2);" %>
+                <% end %>
+                <small class="text-muted d-block mt-2 text-center">No credit card required</small>
               <% end %>
             <% else %>
-              <%= link_to "Start Monthly Plan", new_user_session_path, 
-                          class: "btn btn-primary btn-lg w-100" %>
-              <small class="text-muted d-block mt-2">Sign in to continue</small>
+              <%= link_to "Get Started for Free", new_user_session_path, 
+                          class: "btn btn-success btn-lg w-100",
+                          style: "background: #28a745; border: none; box-shadow: 0 3px 10px rgba(40, 167, 69, 0.2);" %>
+              <small class="text-muted d-block mt-2 text-center">Sign up to continue • No credit card required</small>
             <% end %>
           </div>
         </div>
       </div>
       
-      <!-- Yearly Plan (Popular) -->
+      <!-- Pro Plan (Popular) -->
       <div class="col-lg-4 col-md-6 mb-4">
         <div class="pricing-card h-100 popular">
           <div class="popular-badge">
@@ -117,40 +144,99 @@
           </div>
           
           <div class="card-header text-center">
-            <h3 class="plan-name">Yearly Pro</h3>
+            <h3 class="plan-name">Pro</h3>
             <div class="price">
               <span class="currency">$</span>
-              <span class="amount">100</span>
-              <span class="period">/year</span>
+              <span class="amount monthly-price">9.99</span>
+              <span class="amount yearly-price" style="display: none;">100</span>
+              <span class="period monthly-period">/month</span>
+              <span class="period yearly-period" style="display: none;">/year</span>
             </div>
-            <p class="text-success mb-2">
+            <p class="text-success mb-2 yearly-savings" style="display: none;">
               <strong>Save $20/year!</strong>
             </p>
-            <p class="text-muted">Best value for serious creators</p>
+            <p class="text-muted">Best for growing creators</p>
           </div>
           
           <div class="card-body">
             <ul class="features-list">
-              <li><i class="fas fa-check"></i> Everything in Monthly Pro</li>
-              <li><i class="fas fa-check"></i> <strong>1 week FREE trial</strong></li>
-              <li><i class="fas fa-check"></i> Advanced AI insights</li>
-              <li><i class="fas fa-check"></i> Custom branding</li>
-              <li><i class="fas fa-check"></i> White-label reports</li>
-              <li><i class="fas fa-check"></i> Dedicated account manager</li>
-              <li><i class="fas fa-check"></i> Early access to new features</li>
+              <li><i class="fas fa-check"></i> Everything in Free</li>
+              <li><i class="fas fa-check"></i> <strong>5 platform connections</strong></li>
+              <li><i class="fas fa-check"></i> Real-time stats tracking</li>
+              <li><i class="fas fa-check"></i> Advanced demographics</li>
+              <li><i class="fas fa-check"></i> Revenue insights</li>
+              <li><i class="fas fa-check"></i> 90-day data history</li>
+              <li><i class="fas fa-check"></i> Priority support</li>
+              <li><i class="fas fa-check"></i> Export data & reports</li>
             </ul>
           </div>
           
           <div class="card-footer">
             <% if user_signed_in? %>
               <%= form_with url: create_checkout_session_path, method: :post, local: true, class: "w-100", data: { turbo: false } do |form| %>
-                <%= form.hidden_field :plan, value: "yearly", id: "yearly_plan" %>
-                <%= form.submit "Start Yearly Plan", 
-                                class: "btn btn-success btn-lg w-100",
+                <%= form.hidden_field :plan, value: "monthly_pro", id: "pro_plan", class: "plan-input" %>
+                <%= form.submit "Subscribe Monthly", 
+                                class: "btn btn-primary btn-lg w-100 pro-btn-monthly",
+                                disabled: ENV["STRIPE_SECRET_KEY"].blank? || ENV["STRIPE_PUBLISHABLE_KEY"].blank? %>
+                <%= form.submit "Subscribe Yearly", 
+                                class: "btn btn-primary btn-lg w-100 pro-btn-yearly",
+                                style: "display: none;",
                                 disabled: ENV["STRIPE_SECRET_KEY"].blank? || ENV["STRIPE_PUBLISHABLE_KEY"].blank? %>
               <% end %>
             <% else %>
-              <%= link_to "Start Yearly Plan", new_user_session_path, 
+              <%= link_to "Subscribe to Pro", new_user_session_path, 
+                          class: "btn btn-primary btn-lg w-100" %>
+              <small class="text-muted d-block mt-2">Sign in to continue</small>
+            <% end %>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Elite Plan -->
+      <div class="col-lg-4 col-md-6 mb-4">
+        <div class="pricing-card h-100 elite">
+          <div class="card-header text-center">
+            <h3 class="plan-name">Elite</h3>
+            <div class="price">
+              <span class="currency">$</span>
+              <span class="amount monthly-price">29.99</span>
+              <span class="amount yearly-price" style="display: none;">249.99</span>
+              <span class="period monthly-period">/month</span>
+              <span class="period yearly-period" style="display: none;">/year</span>
+            </div>
+            <p class="text-success mb-2 yearly-savings" style="display: none;">
+              <strong>Save $110/year!</strong>
+            </p>
+            <p class="text-muted">For serious creators & agencies</p>
+          </div>
+          
+          <div class="card-body">
+            <ul class="features-list">
+              <li><i class="fas fa-check"></i> Everything in Pro</li>
+              <li><i class="fas fa-check"></i> <strong>Unlimited connections</strong></li>
+              <li><i class="fas fa-check"></i> Advanced AI insights</li>
+              <li><i class="fas fa-check"></i> Custom branding</li>
+              <li><i class="fas fa-check"></i> White-label reports</li>
+              <li><i class="fas fa-check"></i> Dedicated account manager</li>
+              <li><i class="fas fa-check"></i> API access</li>
+              <li><i class="fas fa-check"></i> Early access to features</li>
+            </ul>
+          </div>
+          
+          <div class="card-footer">
+            <% if user_signed_in? %>
+              <%= form_with url: create_checkout_session_path, method: :post, local: true, class: "w-100", data: { turbo: false } do |form| %>
+                <%= form.hidden_field :plan, value: "monthly_elite", id: "elite_plan", class: "plan-input" %>
+                <%= form.submit "Subscribe Monthly", 
+                                class: "btn btn-success btn-lg w-100 elite-btn-monthly",
+                                disabled: ENV["STRIPE_SECRET_KEY"].blank? || ENV["STRIPE_PUBLISHABLE_KEY"].blank? %>
+                <%= form.submit "Subscribe Yearly", 
+                                class: "btn btn-success btn-lg w-100 elite-btn-yearly",
+                                style: "display: none;",
+                                disabled: ENV["STRIPE_SECRET_KEY"].blank? || ENV["STRIPE_PUBLISHABLE_KEY"].blank? %>
+              <% end %>
+            <% else %>
+              <%= link_to "Subscribe to Elite", new_user_session_path, 
                           class: "btn btn-success btn-lg w-100" %>
               <small class="text-muted d-block mt-2">Sign in to continue</small>
             <% end %>
@@ -158,6 +244,40 @@
         </div>
       </div>
     </div>
+    
+    <!-- Subtle Skip Option for Users Who Want to Continue Free -->
+    <% if user_signed_in? && !current_user.user_has_active_subscription? %>
+      <div class="text-center mt-4 mb-5">
+        <div class="skip-section">
+          <p class="text-muted mb-2">Not ready to choose a plan?</p>
+          <%= form_with url: activate_free_plan_path, method: :post, local: true, class: "d-inline" do |form| %>
+            <%= form.submit "Skip for now, continue with Free plan", 
+                            class: "btn btn-link text-decoration-none",
+                            style: "color: #6c757d; font-size: 0.9rem; padding: 0.5rem 1rem;",
+                            data: { confirm: "Continue with the Free plan? You can upgrade anytime from your dashboard." } %>
+          <% end %>
+          <br>
+          <small class="text-muted" style="font-size: 0.8rem;">
+            <i class="fas fa-info-circle me-1"></i>
+            You can upgrade to Pro or Elite anytime from your dashboard
+          </small>
+        </div>
+      </div>
+    <% elsif !user_signed_in? %>
+      <div class="text-center mt-4 mb-5">
+        <div class="skip-section">
+          <p class="text-muted mb-2">Just want to look around first?</p>
+          <%= link_to "Explore with Free account", new_user_session_path + "?plan=free", 
+                      class: "btn btn-link text-decoration-none",
+                      style: "color: #6c757d; font-size: 0.9rem; padding: 0.5rem 1rem;" %>
+          <br>
+          <small class="text-muted" style="font-size: 0.8rem;">
+            <i class="fas fa-info-circle me-1"></i>
+            Sign up free, no credit card needed
+          </small>
+        </div>
+      </div>
+    <% end %>
     
     <!-- FAQ Section -->
     <div class="row mt-5">
@@ -181,12 +301,12 @@
           <div class="accordion-item">
             <h2 class="accordion-header">
               <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2">
-                Do you offer refunds?
+                Can I upgrade or downgrade my plan?
               </button>
             </h2>
             <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#pricingFAQ">
               <div class="accordion-body">
-                We offer a 7-day money-back guarantee. If you're not satisfied within the first 7 days, contact support for a full refund.
+                Absolutely! You can upgrade or downgrade your plan at any time. Changes take effect immediately, and we'll prorate the billing.
               </div>
             </div>
           </div>
@@ -199,7 +319,7 @@
             </h2>
             <div id="faq3" class="accordion-collapse collapse" data-bs-parent="#pricingFAQ">
               <div class="accordion-body">
-                We support TikTok, YouTube, Instagram, Twitter, Twitch, LinkedIn, and Facebook. More platforms are added regularly.
+                We support TikTok, YouTube, Instagram, Twitter, Twitch, LinkedIn, and Facebook. More platforms are added regularly based on user feedback.
               </div>
             </div>
           </div>
@@ -256,12 +376,73 @@
   background-clip: text;
 }
 
+/* Billing Toggle */
+.billing-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin: 2rem 0;
+}
+
+.toggle-label {
+  font-weight: 600;
+  color: #6c757d;
+  transition: color 0.3s ease;
+  cursor: pointer;
+}
+
+.toggle-label.active {
+  color: #007bff;
+}
+
+.toggle-switch {
+  position: relative;
+  width: 60px;
+  height: 30px;
+  background: #e9ecef;
+  border-radius: 15px;
+  cursor: pointer;
+  transition: background-color 0.3s ease;
+}
+
+.toggle-switch.yearly {
+  background: #007bff;
+}
+
+.toggle-slider {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  background: white;
+  border-radius: 50%;
+  transition: transform 0.3s ease;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+}
+
+.toggle-switch.yearly .toggle-slider {
+  transform: translateX(30px);
+}
+
+.save-badge {
+  background: #28a745;
+  color: white;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-left: 0.5rem;
+}
+
+/* Pricing Cards */
 .pricing-card {
   background: white;
   border-radius: 20px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
   border: 1px solid rgba(0, 0, 0, 0.05);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
   position: relative;
   overflow: hidden;
   height: 100%;
@@ -276,21 +457,29 @@
 }
 
 .pricing-card.popular {
-  border: 2px solid #28a745;
+  border: 2px solid #007bff;
   transform: scale(1.03);
-  box-shadow: 0 6px 25px rgba(40, 167, 69, 0.15);
+  box-shadow: 0 6px 25px rgba(0, 123, 255, 0.15);
 }
 
 .pricing-card.popular:hover {
   transform: scale(1.03) translateY(-8px);
-  box-shadow: 0 10px 35px rgba(40, 167, 69, 0.2);
+  box-shadow: 0 10px 35px rgba(0, 123, 255, 0.2);
+}
+
+.pricing-card.elite {
+  border: 2px solid #28a745;
+}
+
+.pricing-card.elite:hover {
+  box-shadow: 0 8px 30px rgba(40, 167, 69, 0.15);
 }
 
 .popular-badge {
   position: absolute;
   top: 25px;
   right: -40px;
-  background: #28a745;
+  background: #007bff;
   color: white;
   padding: 10px 50px;
   font-size: 13px;
@@ -332,12 +521,14 @@
   font-weight: 800;
   color: #2c3e50;
   line-height: 1;
+  transition: opacity 0.3s ease;
 }
 
 .price .period {
   font-size: 1.1rem;
   color: #6c757d;
   font-weight: 500;
+  transition: opacity 0.3s ease;
 }
 
 .card-body {
@@ -366,7 +557,6 @@
 }
 
 .features-list i {
-  color: #28a745;
   margin-right: 1rem;
   width: 20px;
   height: 20px;
@@ -375,6 +565,14 @@
   justify-content: center;
   font-size: 14px;
   flex-shrink: 0;
+}
+
+.features-list i.fa-check {
+  color: #28a745;
+}
+
+.features-list i.fa-times {
+  color: #dc3545;
 }
 
 .card-footer {
@@ -393,6 +591,18 @@
   text-transform: none;
   letter-spacing: 0.5px;
   will-change: transform;
+}
+
+.card-footer .btn-outline-primary {
+  border: 2px solid #007bff;
+  color: #007bff;
+}
+
+.card-footer .btn-outline-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 15px rgba(0, 123, 255, 0.3);
+  background: #007bff;
+  color: white;
 }
 
 .card-footer .btn-primary {
@@ -501,15 +711,141 @@
   .price .amount {
     font-size: 3rem;
   }
+  
+  .billing-toggle {
+    flex-direction: column;
+    gap: 0.5rem;
   }
-  </style>
+}
+
+/* Skip Section Styling */
+.skip-section {
+  padding: 1.5rem;
+  background: rgba(248, 249, 250, 0.8);
+  border-radius: 12px;
+  border: 1px dashed #dee2e6;
+  max-width: 400px;
+  margin: 0 auto;
+}
+
+.skip-section .btn-link:hover {
+  color: #495057 !important;
+  text-decoration: underline !important;
+}
+
+.skip-section p {
+  margin-bottom: 0.75rem;
+}
+</style>
   
   <script>
     // Prevent duplicate initialization
-    if (!window.bypassInitialized) {
-      window.bypassInitialized = true;
+    if (!window.pricingPageInitialized) {
+      window.pricingPageInitialized = true;
       
       document.addEventListener('DOMContentLoaded', function() {
+        
+        // Billing Toggle Functionality
+        const billingToggle = document.getElementById('billingToggle');
+        const monthlyLabels = document.querySelectorAll('.toggle-label.monthly');
+        const yearlyLabels = document.querySelectorAll('.toggle-label.yearly');
+        let isYearly = false;
+        
+        console.log('🔄 Billing toggle elements found:', {
+          billingToggle: !!billingToggle,
+          monthlyLabels: monthlyLabels.length,
+          yearlyLabels: yearlyLabels.length
+        });
+        
+        function updatePricing(yearly = false) {
+          console.log('🔄 updatePricing called with yearly:', yearly);
+          isYearly = yearly;
+          
+          // Update toggle appearance
+          if (billingToggle) {
+            if (yearly) {
+              billingToggle.classList.add('yearly');
+              monthlyLabels.forEach(label => label.classList.remove('active'));
+              yearlyLabels.forEach(label => label.classList.add('active'));
+            } else {
+              billingToggle.classList.remove('yearly');
+              monthlyLabels.forEach(label => label.classList.add('active'));
+              yearlyLabels.forEach(label => label.classList.remove('active'));
+            }
+          }
+          
+          // Update visible prices and buttons
+          document.querySelectorAll('.monthly-price').forEach(el => {
+            el.style.display = yearly ? 'none' : 'inline';
+          });
+          document.querySelectorAll('.yearly-price').forEach(el => {
+            el.style.display = yearly ? 'inline' : 'none';
+          });
+          document.querySelectorAll('.monthly-period').forEach(el => {
+            el.style.display = yearly ? 'none' : 'inline';
+          });
+          document.querySelectorAll('.yearly-period').forEach(el => {
+            el.style.display = yearly ? 'inline' : 'none';
+          });
+          document.querySelectorAll('.yearly-savings').forEach(el => {
+            el.style.display = yearly ? 'block' : 'none';
+          });
+          
+          // Update buttons
+          document.querySelectorAll('.pro-btn-monthly').forEach(btn => {
+            btn.style.display = yearly ? 'none' : 'block';
+          });
+          document.querySelectorAll('.pro-btn-yearly').forEach(btn => {
+            btn.style.display = yearly ? 'block' : 'none';
+          });
+          document.querySelectorAll('.elite-btn-monthly').forEach(btn => {
+            btn.style.display = yearly ? 'none' : 'block';
+          });
+          document.querySelectorAll('.elite-btn-yearly').forEach(btn => {
+            btn.style.display = yearly ? 'block' : 'none';
+          });
+          
+          // Update hidden form inputs
+          const proInput = document.getElementById('pro_plan');
+          const eliteInput = document.getElementById('elite_plan');
+          if (proInput) proInput.value = yearly ? 'yearly_pro' : 'monthly_pro';
+          if (eliteInput) eliteInput.value = yearly ? 'yearly_elite' : 'monthly_elite';
+          
+          console.log('✅ Pricing updated successfully');
+        }
+        
+        // Toggle click handlers
+        if (billingToggle) {
+          billingToggle.addEventListener('click', function() {
+            console.log('🖱️ Toggle clicked, current isYearly:', isYearly);
+            updatePricing(!isYearly);
+            
+            // Track toggle interaction
+            trackPricingEvent('billing_toggle_switched', {
+              selected_billing: isYearly ? 'yearly' : 'monthly',
+              page_location: 'pricing'
+            });
+          });
+          console.log('✅ Toggle click handler attached');
+        } else {
+          console.error('❌ billingToggle element not found');
+        }
+        
+        // Label click handlers
+        monthlyLabels.forEach(label => {
+          label.addEventListener('click', () => {
+            console.log('🖱️ Monthly label clicked');
+            updatePricing(false);
+          });
+        });
+        yearlyLabels.forEach(label => {
+          label.addEventListener('click', () => {
+            console.log('🖱️ Yearly label clicked');
+            updatePricing(true);
+          });
+        });
+        
+        // Development Bypass Logic
         const bypassInput = document.getElementById('bypassCode');
         const applyBtn = document.getElementById('applyBypass');
         
@@ -591,7 +927,6 @@
               })
               .catch(error => {
                 console.error('❌ Bypass error:', error);
-                // Check if it's an authentication error
                 if (error.message.includes('401') || error.message.includes('Please sign in')) {
                   applyBtn.innerHTML = '<i class="fas fa-sign-in-alt me-1"></i>Sign In Required';
                   applyBtn.className = 'btn btn-warning';
@@ -619,7 +954,6 @@
             applyBtn.innerHTML = '<i class="fas fa-times me-1"></i>Error';
             applyBtn.className = 'btn btn-danger';
             
-            // Optional: Show error message to user
             console.error('Dev bypass error:', message);
             
             setTimeout(() => {
@@ -631,16 +965,14 @@
         }
       });
     }
-    
-    // Local PostHog capture wrapper - renamed to avoid recursion
+
+    // Analytics tracking function
     function trackPricingEvent(event, properties = {}) {
       try {
-        // Use the global safe capture function if available
         if (window.safePosthogCapture && typeof window.safePosthogCapture === 'function') {
           window.safePosthogCapture(event, properties);
         } else {
           console.warn('Global safe PostHog capture not available, using fallback');
-          // Fallback to local analytics endpoint
           fetch('/analytics/track', {
             method: 'POST',
             headers: {
@@ -657,35 +989,35 @@
         }
       } catch (error) {
         console.error('Error in trackPricingEvent:', error);
-        // Silent fail - don't break the UI
       }
     }
 
-    // PostHog Analytics - Track pricing page interaction
     // Track pricing page view
     trackPricingEvent('pricing_page_viewed', {
       <% if user_signed_in? %>
       user_authenticated: true,
       user_id: "<%= current_user.id %>",
-      has_existing_subscription: <%= current_user.stripe_subscribed? %>,
+      has_existing_subscription: <%= current_user.user_has_active_subscription? %>,
+      current_plan: "<%= current_user.plan_name || 'none' %>",
       <% else %>
       user_authenticated: false,
       <% end %>
       page_location: 'pricing',
-      stripe_configured: <%= !@stripe_publishable_key&.include?('placeholder') %>
+      stripe_configured: <%= !ENV["STRIPE_SECRET_KEY"].blank? && !ENV["STRIPE_PUBLISHABLE_KEY"].blank? %>
     });
-    
-    // Track plan button clicks with error handling
-    document.querySelectorAll('form[action*="create_checkout_session"]').forEach(form => {
+
+    // Track plan button clicks
+    document.querySelectorAll('form[action*="create_checkout_session"], form[action*="activate_free_plan"]').forEach(form => {
       form.addEventListener('submit', function(e) {
         const planInput = this.querySelector('input[name="plan"]');
-        const planType = planInput ? planInput.value : 'unknown';
+        const planType = planInput ? planInput.value : 'free';
         const submitButton = this.querySelector('input[type="submit"]');
         
-        // Check if Stripe is configured
+        // Check if Stripe is configured for paid plans
+        const isPaidPlan = planType !== 'free';
         const stripeConfigured = <%= !ENV["STRIPE_SECRET_KEY"].blank? && !ENV["STRIPE_PUBLISHABLE_KEY"].blank? %>;
         
-        if (!stripeConfigured) {
+        if (isPaidPlan && !stripeConfigured) {
           e.preventDefault();
           alert('Billing system is not configured yet. Please contact support.');
           return false;
@@ -693,14 +1025,20 @@
         
         // Show loading state
         if (submitButton) {
+          const originalValue = submitButton.value;
           submitButton.disabled = true;
-          submitButton.value = 'Processing...';
+          
+          if (planType === 'free') {
+            submitButton.value = 'Activating...';
+          } else {
+            submitButton.value = 'Processing...';
+          }
           
           // Reset button after timeout in case of error
           setTimeout(() => {
             if (submitButton.disabled) {
               submitButton.disabled = false;
-              submitButton.value = submitButton.dataset.originalValue || 'Start Plan';
+              submitButton.value = originalValue;
             }
           }, 10000);
         }
@@ -712,15 +1050,10 @@
           user_email: "<%= current_user.email %>",
           <% end %>
           page_location: 'pricing',
-          conversion_step: 'checkout_initiated',
+          conversion_step: isPaidPlan ? 'checkout_initiated' : 'free_plan_activated',
           stripe_configured: stripeConfigured
         });
       });
-    });
-    
-    // Store original button values for reset
-    document.querySelectorAll('input[type="submit"]').forEach(button => {
-      button.dataset.originalValue = button.value;
     });
     
     // Track sign-in link clicks for unauthenticated users

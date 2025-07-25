@@ -1,0 +1,33 @@
+{
+  "defaultModel": "gpt-4o-mini",
+  "modelRouting": {
+    "gpt-4o-mini": {
+      "default": true,
+      "fileRead": true,
+      "codegen": true,
+      "search": true,
+      "cursor": true,
+      "reasoning": true
+    },
+    "gpt-4o": {
+      "complexTasks": true,
+      "deepMultiFileRefactor": true,
+      "crossFilePatternMatch": true,
+      "projectWideRefactor": true,
+      "externalAPIAnalysis": true
+    }
+  },
+  "promptInjection": {
+    "main": "./.cursor/rules/main.mdc",
+    "enabled": true
+  },
+  "rules": {
+    "performance": {
+      "preferShortContext": true,
+      "avoidDeepReads": true
+    },
+    "cost": {
+      "limitPerPrompt": 0.20
+    }
+  }
+}

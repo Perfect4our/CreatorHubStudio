@@ -4880,3 +4880,118 @@ body {
     max-height: 80vh;
   }
 }
+
+/*--------------------------------------------------------------
+# Demo Mode Floating Indicator Fix
+--------------------------------------------------------------*/
+/* Fix demo mode indicator positioning to avoid sidebar overlap */
+.demo-mode-indicator,
+[data-demo-indicator],
+.floating-demo-toggle,
+.demo-toggle-floating {
+  position: fixed !important;
+  bottom: 25px !important;
+  right: 270px !important; /* Move left of sidebar (240px + 30px margin) */
+  z-index: 9999 !important;
+  background: rgba(0, 0, 0, 0.8) !important;
+  color: white !important;
+  padding: 8px 12px !important;
+  border-radius: 6px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  pointer-events: auto !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+}
+
+/* Mobile responsiveness for demo indicator */
+@media (max-width: 991.98px) {
+  .demo-mode-indicator,
+  [data-demo-indicator],
+  .floating-demo-toggle,
+  .demo-toggle-floating {
+    right: 25px !important; /* On mobile, no sidebar so normal positioning */
+  }
+}
+
+/* If the indicator contains "Demo OFF" or "Demo ON" text */
+[data-content*="Demo"],
+[title*="Demo"] {
+  position: fixed !important;
+  bottom: 25px !important;
+  right: 270px !important;
+  z-index: 9999 !important;
+}
+
+@media (max-width: 991.98px) {
+  [data-content*="Demo"],
+  [title*="Demo"] {
+    right: 25px !important;
+  }
+}
+
+/* Fix TOP-RIGHT positioned demo indicators (like "Demo OFF" in top corner) */
+.position-fixed[style*="top"][style*="right"]:not(.chat-toggle-button):not(.chat-window):not(.recording-indicator) {
+  right: 270px !important; /* Move left of sidebar */
+}
+
+@media (max-width: 991.98px) {
+  .position-fixed[style*="top"][style*="right"]:not(.chat-toggle-button):not(.chat-window):not(.recording-indicator) {
+    right: 25px !important; /* On mobile, normal positioning */
+  }
+}
+
+/* Specific targeting for demo mode indicators in top-right */
+*[style*="position: fixed"][style*="top:"][style*="right:"] {
+  right: 270px !important;
+}
+
+@media (max-width: 991.98px) {
+  *[style*="position: fixed"][style*="top:"][style*="right:"] {
+    right: 25px !important;
+  }
+}
+
+/* Catch demo indicators by common positioning patterns */
+*[style*="position: fixed"][style*="top: 20px"][style*="right"],
+*[style*="position: fixed"][style*="top:20px"][style*="right"],
+*[style*="position:fixed"][style*="top: 20px"][style*="right"],
+*[style*="position:fixed"][style*="top:20px"][style*="right"] {
+  right: 270px !important;
+}
+
+@media (max-width: 991.98px) {
+  *[style*="position: fixed"][style*="top: 20px"][style*="right"],
+  *[style*="position: fixed"][style*="top:20px"][style*="right"],
+  *[style*="position:fixed"][style*="top: 20px"][style*="right"],
+  *[style*="position:fixed"][style*="top:20px"][style*="right"] {
+    right: 25px !important;
+  }
+}
+
+/* Universal demo indicator fix - any fixed positioned element in top or bottom right */
+[style*="position:fixed"][style*="right"]:not(.chat-toggle-button):not(.chat-window) {
+  right: 270px !important;
+}
+
+@media (max-width: 991.98px) {
+  [style*="position:fixed"][style*="right"]:not(.chat-toggle-button):not(.chat-window) {
+    right: 25px !important;
+  }
+}
+
+/* Alternative selector for any element containing "Demo" text */
+body::after {
+  content: "";
+}
+
+/* Fix any bottom-right positioned elements that might be demo indicators */
+.position-fixed[style*="bottom"][style*="right"]:not(.chat-toggle-button):not(.chat-window) {
+  right: 270px !important;
+}
+
+@media (max-width: 991.98px) {
+  .position-fixed[style*="bottom"][style*="right"]:not(.chat-toggle-button):not(.chat-window) {
+    right: 25px !important;
+  }
+}

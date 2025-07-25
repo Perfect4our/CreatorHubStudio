@@ -3,6 +3,23 @@
 <% @platform_stats ||= {} %>
 <% @chart_data ||= {} %>
 <% @chart_labels ||= [] %>
+<% if demo_mode? %>
+  <%= javascript_tag do %>
+    window.realtimeChartData = <%= @recent_views_48hr.to_json.html_safe %>;
+    // Ensure we have valid chart data for 48h views
+    <% if @hourly_views_48h && @hourly_views_48h[:data] %>
+      window.hourlyViews48h = <%= @hourly_views_48h.to_json.html_safe %>;
+    <% else %>
+      // Fallback data if @hourly_views_48h is not available
+      window.hourlyViews48h = {
+        labels: <%= (0..47).to_a.to_json.html_safe %>,
+        data: <%= Array.new(48) { rand(100..800) }.to_json.html_safe %>
+      };
+    <% end %>
+    window.demoMode = true;
+    console.log('Demo mode initialized with 48h data:', window.hourlyViews48h);
+  <% end %>
+<% end %>
 
 <div class="realtime-stats">
   <!-- Live Subscriber Count -->
@@ -15,12 +32,50 @@
     </div>
     <div class="card-body text-center">
       <h3 class="mb-0 counter-pulse" id="liveSubscriberCount">
-                  <%= format_large_number(stats&.dig(:followers) || 0) %>
+        <% if demo_mode? %>
+          <%= number_with_delimiter(@live_subscribers || 0) %>
+        <% else %>
+          <%= format_large_number(stats&.dig(:followers) || 0) %>
+        <% end %>
       </h3>
       <small class="text-muted">Total across all platforms</small>
     </div>
   </div>
   
+  <% if demo_mode? %>
+    <!-- YouTube Studio Style 48-Hour Views Chart (Light Mode) -->
+    <div class="card mb-3" style="background: #ffffff; border: 1px solid #e5e7eb; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+      <div class="card-body" style="color: #1f2937; padding: 24px;">
+        <!-- Large total views number (smaller than Live Subscribers for better hierarchy) -->
+        <div class="text-center mb-3">
+          <div style="font-size: 1.8rem; font-weight: 500; line-height: 1; color: #111827;" id="total48hViewsDisplay">
+            17677
+          </div>
+          <div style="font-size: 0.85rem; color: #6b7280; margin-top: 4px;">
+            Views • Last 48 hours
+          </div>
+        </div>
+        
+        <!-- Chart Container - Render separate partial -->
+        <div class="position-relative" style="height: 120px; margin-top: 24px;">
+          <%= render 'shared/48hour_chart' %>
+          
+          <!-- Time labels -->
+          <div class="d-flex justify-content-between position-absolute w-100" style="bottom: -20px; font-size: 0.75rem; color: #6b7280;">
+            <span>-48h</span>
+            <span>Now</span>
+          </div>
+        </div>
+        
+        <!-- Update indicator -->
+        <div class="text-center mt-3" style="font-size: 0.75rem; color: #6b7280;">
+          <i class="fas fa-circle me-1" style="font-size: 0.5rem; color: #10b981;"></i>
+          <span id="lastUpdateTime">Just updated</span>
+        </div>
+      </div>
+    </div>
+
+  <% else %>
   <!-- 48-Hour Views Chart -->
   <div class="card mb-3">
     <div class="card-header d-flex justify-content-between align-items-center">
@@ -102,6 +157,7 @@
       <% end %>
     </div>
   </div>
+  <% end %>  <!-- end demo_mode else block -->
   
   <% if defined?(@platform_stats) && @platform_stats.any? %>
     <!-- Platform Breakdown -->
@@ -586,82 +642,11 @@
   <% end %>
 <% end %>
 
-<% content_for :page_scripts do %>
-  <script>
-    // Use a unique namespace to avoid conflicts
-    window.TikTokStudio = window.TikTokStudio || {};
-    
-    function initializeRealtimeStats() {
-      // Realtime Views Chart (48-hour bar chart)
-      const realtimeCanvas = document.getElementById('realtimeViewsChart');
-      if (realtimeCanvas && typeof Chart !== 'undefined') {
-        // Destroy any existing chart instance
-        if (window.TikTokStudio.realtimeChart) {
-          window.TikTokStudio.realtimeChart.destroy();
-          window.TikTokStudio.realtimeChart = null;
-        }
-        
-        // Also check Chart.js registry for existing charts
-        const existingChart = Chart.getChart(realtimeCanvas);
-        if (existingChart) {
-          existingChart.destroy();
-        }
-        
-        try {
-          const realtimeCtx = realtimeCanvas.getContext('2d');
-          if (realtimeCtx) {
-            window.TikTokStudio.realtimeChart = new Chart(realtimeCtx, {
-              type: 'bar',
-              data: {
-                labels: Array.from({length: 48}, (_, i) => `${i}h`),
-                datasets: [{
-                  label: 'Views',
-                  data: Array.from({length: 48}, () => Math.floor(Math.random() * 1000)),
-                  backgroundColor: '#007bff',
-                  borderRadius: 2
-                }]
-              },
-              options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                  legend: {
-                    display: false
-                  }
-                },
-                scales: {
-                  x: {
-                    display: false
-                  },
-                  y: {
-                    display: false
-                  }
-                }
-              }
-            });
-          }
-        } catch (error) {
-          console.warn('Could not initialize realtime chart:', error);
-        }
-      }
-      
-      // Platform row click
-      document.querySelectorAll('.platform-row').forEach(row => {
-        row.addEventListener('click', function() {
-          const platform = this.getAttribute('data-platform');
-          console.log('Selected platform:', platform);
-        });
-      });
-    }
-    
-    // Initialize when DOM is ready
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', initializeRealtimeStats);
-    } else {
-      initializeRealtimeStats();
-    }
-    
-    // Also initialize on Turbo page loads (for Rails with Turbo)
-    document.addEventListener('turbo:load', initializeRealtimeStats);
-  </script>
-<% end %>
+<!-- Simple styling for the chart area -->
+<style>
+  .chart-container {
+    background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
+    border-radius: 8px;
+    padding: 15px;
+  }
+</style>

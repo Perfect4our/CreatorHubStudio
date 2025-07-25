@@ -1,0 +1,48 @@
+#!/usr/bin/env ruby
+
+require_relative '../config/environment'
+
+puts "🧪 Testing Dashboard API"
+puts "=" * 30
+
+user = User.find_by(email: 'perfect4ouryt@gmail.com')
+puts "User: #{user.email}"
+puts "Demo mode: #{user.demo_mode?}"
+puts ""
+
+# Test the API endpoint that the frontend calls
+puts "Testing /api/v1/youtube_daily_metrics..."
+
+controller = Api::V1::YoutubeDailyMetricsController.new
+controller.instance_variable_set(:@current_user, user)
+
+# Simulate the request
+begin
+  # This is what the controller calls
+  service_data = YoutubeDailyMetricsService.get_last_28_days_with_estimates(user)
+  metrics_array = service_data.map { |m| { date: m[:date].to_s, views: m[:views] || 0, estimated: m[:estimated] } }
+  
+  total_views = metrics_array.sum { |m| m[:views] }
+  
+  puts "✅ API Response:"
+  puts "  Total days: #{metrics_array.length}"
+  puts "  Total views: #{total_views}"
+  puts "  Has data: #{total_views > 0 ? 'YES' : 'NO'}"
+  puts ""
+  
+  if total_views > 0
+    puts "Sample data (first 5 days):"
+    metrics_array.first(5).each do |day|
+      status = day[:estimated] ? " (estimated)" : " (real)"
+      puts "  #{day[:date]}: #{day[:views]} views#{status}"
+    end
+  else
+    puts "❌ No view data available"
+  end
+  
+rescue => e
+  puts "❌ Error: #{e.message}"
+end
+
+puts ""
+puts "🎯 Result: #{total_views > 0 ? 'SUCCESS - Dashboard should show real data!' : 'FAILED - Still no data'}" 

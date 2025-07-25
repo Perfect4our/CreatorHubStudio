@@ -44,16 +44,16 @@ class FetchYoutubeAnalyticsJob
       return
     end
 
-    # Force refresh: fetch last 7 days of data regardless of existing status
-    Rails.logger.info "[YouTubeJob] 🔄 Force refreshing last 7 days for user ##{user.id}"
+    # Force refresh: fetch last 28 days of data regardless of existing status
+    Rails.logger.info "[YouTubeJob] 🔄 Force refreshing last 28 days for user ##{user.id}"
     
     end_date = Date.yesterday
-    start_date = end_date - 6.days
+    start_date = end_date - 27.days
     
     service = YoutubeService.new(subscription)
     if service.analytics_api_available?
       begin
-        # Force fetch fresh data for the last 7 days
+        # Force fetch fresh data for the last 28 days
         service.fetch_and_store_analytics_data(start_date, end_date)
         Rails.logger.info "[YouTubeJob] ✅ Successfully refreshed data for user ##{user.id}"
 

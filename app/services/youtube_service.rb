@@ -1,5 +1,8 @@
 require 'net/http'
 require 'json'
+require 'google/apis/youtube_v3'
+require 'google/apis/youtube_analytics_v2'
+require 'signet/oauth_2/client'
 
 class YoutubeService < BasePlatformService
   YOUTUBE_API_BASE_URL = 'https://www.googleapis.com/youtube/v3'
@@ -15,10 +18,34 @@ class YoutubeService < BasePlatformService
     @client_secret = get_credential('youtube', 'client_secret') || ENV['YOUTUBE_CLIENT_SECRET']
   end
   
+  # Lazily-initialized Google YouTube Analytics client
+  # Uses the subscription’s auth token but will reuse the same client for
+  # subsequent calls. The caller is responsible for refreshing tokens if
+  # necessary.
+  def api_client
+    @api_client ||= begin
+      service = Google::Apis::YoutubeAnalyticsV2::YouTubeAnalyticsService.new
+      service.client_options.application_name    = 'CreatorHub Studio'
+      service.client_options.application_version = '1.0'
+
+      service.authorization = Signet::OAuth2::Client.new(
+        access_token: @subscription&.auth_token,
+        client_id:    @client_id,
+        client_secret: @client_secret,
+        refresh_token: @subscription&.refresh_token,
+        expires_at:   @subscription&.expires_at
+      )
+      service
+    end
+  end
+  
   # Generate OAuth URL for YouTube with Analytics API scopes
   def oauth_url(redirect_uri, analytics_enabled = false)
     # Base scope for reading channel data
     scopes = ['https://www.googleapis.com/auth/youtube.readonly']
+
+    # Ensure analytics readonly scope is always included
+    scopes << 'https://www.googleapis.com/auth/yt-analytics.readonly' unless scopes.include?('https://www.googleapis.com/auth/yt-analytics.readonly')
     
     # Add Analytics API scope if enabled (requires Google approval)
     if analytics_enabled
@@ -66,125 +93,132 @@ class YoutubeService < BasePlatformService
     end
   end
   
-  # Get channel information
+  # Get channel information using Google API client
   def get_channel_info(access_token = nil)
-    token = access_token || @subscription&.auth_token
-    
-    unless token && @api_key
-      Rails.logger.warn("Missing YouTube API credentials - token: #{!!token}, api_key: #{!!@api_key}")
-      return mock_channel_info
+    # OAuth callback path: if raw access_token provided, fetch user's channel directly
+    if access_token.present?
+      service = Google::Apis::YoutubeV3::YouTubeService.new
+      service.client_options.application_name    = 'CreatorHub Studio'
+      service.client_options.application_version = '1.0'
+      service.authorization = Signet::OAuth2::Client.new(access_token: access_token)
+      service.key = get_credential(:youtube, :api_key) || ENV['YOUTUBE_API_KEY']
+
+      # Fetch the authenticated user's channel using 'mine'
+      response = service.list_channels('snippet,statistics', mine: true)
+      item = response.items.first
+      return {} unless item
+
+      stats = item.statistics
+      return {
+        channel_id: item.id,
+        title: item.snippet.title,
+        view_count: stats.view_count.to_i,
+        subscriber_count: stats.subscriber_count.to_i,
+        video_count: stats.video_count.to_i
+      }
     end
-    
-    uri = URI("#{YOUTUBE_API_BASE_URL}/channels")
-    params = {
-      part: 'snippet,statistics',
-      mine: 'true',
-      key: @api_key
-    }
-    uri.query = URI.encode_www_form(params)
-    
-    http = Net::HTTP.new(uri.host, uri.port)
-    http.use_ssl = true
-    
-    request = Net::HTTP::Get.new(uri)
-    request['Authorization'] = "Bearer #{token}"
-    
-    response = http.request(request)
-    
-    if response.code == '200'
-      data = JSON.parse(response.body)
-      if data['items'] && data['items'].any?
-        channel = data['items'].first
-        {
-          channel_id: channel['id'],
-          title: channel['snippet']['title'],
-          description: channel['snippet']['description'],
-          subscriber_count: channel['statistics']['subscriberCount'].to_i,
-          view_count: channel['statistics']['viewCount'].to_i,
-          video_count: channel['statistics']['videoCount'].to_i,
-          thumbnail_url: channel['snippet']['thumbnails']['default']['url']
-        }
-      else
-        Rails.logger.error "No YouTube channel found for authenticated user"
-        mock_channel_info
-      end
+
+    # Fallback: use subscription-based credentials
+    return {} unless @subscription&.respond_to?(:valid_youtube_credentials?) && @subscription.valid_youtube_credentials?
+
+    Rails.logger.info "[YT::Service] Starting get_channel_info for subscription #{@subscription.id}"
+
+    service = Google::Apis::YoutubeV3::YouTubeService.new
+    service.authorization = @subscription.google_account_token
+
+    # Log token status
+    if service.authorization.expired?
+      Rails.logger.warn "[YT::Service] Access token for subscription #{@subscription.id} is expired."
     else
-      Rails.logger.error "YouTube channel API error: #{response.body}"
-      mock_channel_info
+      Rails.logger.info "[YT::Service] Access token is active for subscription #{@subscription.id}."
     end
+
+    service.key = Rails.application.credentials.dig(:youtube, :api_key)
+
+    channel_id = @subscription.channel_id
+    response = service.list_channels('statistics', id: channel_id)
+
+    stats = response.items.first&.statistics
+    {
+      view_count: stats&.view_count&.to_i,
+      subscriber_count: stats&.subscriber_count&.to_i,
+      video_count: stats&.video_count&.to_i
+    }
+  rescue => e
+    Rails.logger.error "[YT::Service] get_channel_info failed: #{e.message}"
+    {}
   end
   
   # Get channel videos
   def get_videos(max_results = 50)
+    # Safety check to prevent missing method errors
+    return mock_videos unless @subscription&.respond_to?(:valid_youtube_credentials?) && @subscription.valid_youtube_credentials?
     return mock_videos unless @subscription&.auth_token && @api_key
-    
-    begin
-      # First get the channel info to get the uploads playlist ID
-      channel_info = get_channel_info
-      return [] unless channel_info && channel_info[:channel_id]
-      
-      # Convert channel ID to uploads playlist ID (UCxxx -> UUxxx)
-      uploads_playlist_id = "UU#{channel_info[:channel_id][2..-1]}"
-      
-      uri = URI("#{YOUTUBE_API_BASE_URL}/playlistItems")
+
+    videos = []
+    # Use channel_id directly from subscription
+    channel_id = @subscription.channel_id
+    return [] unless channel_id
+
+    uploads_playlist_id = "UU#{channel_id[2..-1]}"
+    page_token = nil
+
+    while videos.size < max_results
       params = {
         part: 'snippet,contentDetails',
         playlistId: uploads_playlist_id,
-        maxResults: [max_results, 50].min, # Cap at 50 to avoid quota issues
+        maxResults: [max_results - videos.size, 50].min,
         key: @api_key
       }
+      params[:pageToken] = page_token if page_token
+
+      uri = URI("#{YOUTUBE_API_BASE_URL}/playlistItems")
       uri.query = URI.encode_www_form(params)
-      
+
       http = Net::HTTP.new(uri.host, uri.port)
       http.use_ssl = true
-      
+
       request = Net::HTTP::Get.new(uri)
       request['Authorization'] = "Bearer #{@subscription.auth_token}"
-      
+
       response = http.request(request)
-      
-      if response.code == '200'
-        data = JSON.parse(response.body)
-        videos = []
-        
-        data['items']&.each do |item|
-          next unless item['contentDetails'] && item['contentDetails']['videoId']
-          
-          video_id = item['contentDetails']['videoId']
-          snippet = item['snippet']
-          
-          # Get video statistics (with error handling)
-          video_stats = get_video_statistics(video_id)
-          
-          # Get thumbnail URL safely
-          thumbnail_url = snippet.dig('thumbnails', 'medium', 'url') || 
-                         snippet.dig('thumbnails', 'default', 'url') || 
-                         snippet.dig('thumbnails', 'high', 'url')
-          
-          videos << {
-            video_id: video_id,
-            title: snippet['title'] || 'Untitled Video',
-            description: snippet['description'] || '',
-            published_at: snippet['publishedAt'] ? Time.parse(snippet['publishedAt']) : Time.current,
-            thumbnail_url: thumbnail_url,
-            view_count: video_stats[:view_count] || 0,
-            like_count: video_stats[:like_count] || 0,
-            comment_count: video_stats[:comment_count] || 0
-          }
-        end
-        
-        videos
-      elsif response.code == '404'
-        Rails.logger.warn "YouTube uploads playlist not found for channel #{channel_info[:channel_id]}"
-        []
-      else
-        Rails.logger.error "YouTube videos API error (#{response.code}): #{response.body}"
-        []
+      break unless response.code == '200'
+
+      data = JSON.parse(response.body)
+      items = data['items'] || []
+      break if items.empty?
+
+      items.each do |item|
+        break if videos.size >= max_results
+        next unless item['contentDetails'] && item['contentDetails']['videoId']
+
+        video_id = item['contentDetails']['videoId']
+        snippet = item['snippet']
+        video_stats = get_video_statistics(video_id)
+        thumbnail_url = snippet.dig('thumbnails', 'medium', 'url') ||
+                       snippet.dig('thumbnails', 'default', 'url') ||
+                       snippet.dig('thumbnails', 'high', 'url')
+
+        videos << {
+          video_id: video_id,
+          title: snippet['title'] || 'Untitled Video',
+          description: snippet['description'] || '',
+          published_at: snippet['publishedAt'] ? Time.parse(snippet['publishedAt']) : Time.current,
+          thumbnail_url: thumbnail_url,
+          view_count: video_stats[:view_count] || 0,
+          like_count: video_stats[:like_count] || 0,
+          comment_count: video_stats[:comment_count] || 0
+        }
       end
-    rescue => e
-      Rails.logger.error "Error fetching YouTube videos: #{e.message}"
-      []
+
+      page_token = data['nextPageToken']
+      break unless page_token
     end
+
+    videos
+  rescue => e
+    Rails.logger.error "Error fetching YouTube videos: #{e.message}"
+    []
   end
   
   # Get video statistics
@@ -259,20 +293,32 @@ class YoutubeService < BasePlatformService
   # Main method to fetch and update all analytics data for a date range.
   # This is a public method intended to be called by other services.
   def fetch_and_store_analytics_data(start_date, end_date)
+    Rails.logger.info "[YT::Analytics] 🔄 Starting Analytics API fetch for #{start_date} to #{end_date}"
     return false unless analytics_api_available?
 
     channel_id = @subscription.channel_id
     unless channel_id
-      Rails.logger.warn "No channel ID for subscription ##{@subscription.id}"
+      Rails.logger.warn "[YT::Analytics] ❌ No channel ID for subscription ##{@subscription.id}"
       return false
     end
 
+    Rails.logger.info "[YT::Analytics] 📡 Fetching Analytics API data for channel #{channel_id}"
+    
     # Fetch all required analytics data types in parallel
-    views_data, subs_data, revenue_data = Parallel.map([
-      -> { get_views_analytics(channel_id, start_date, end_date) },
-      -> { get_subscriber_analytics(channel_id, start_date, end_date) },
-      -> { get_revenue_analytics(channel_id, start_date, end_date) }
-    ], in_threads: 3, &:call)
+    begin
+      views_data = get_views_analytics(channel_id, start_date, end_date)
+      Rails.logger.info "[YT::Analytics] 📊 Views data: #{views_data&.count || 0} records"
+      
+      subs_data = get_subscriber_analytics(channel_id, start_date, end_date)
+      Rails.logger.info "[YT::Analytics] 👥 Subscriber data: #{subs_data&.count || 0} records"
+      
+      revenue_data = get_revenue_analytics(channel_id, start_date, end_date)
+      Rails.logger.info "[YT::Analytics] 💰 Revenue data: #{revenue_data&.count || 0} records"
+    rescue => e
+      Rails.logger.error "[YT::Analytics] ❌ Failed to fetch Analytics API data: #{e.message}"
+      Rails.logger.error "[YT::Analytics] ❌ Error details: #{e.backtrace.first(3).join('\n')}"
+      return false
+    end
 
     # Use a hash for efficient data merging
     metrics_by_date = {}
@@ -281,17 +327,45 @@ class YoutubeService < BasePlatformService
     init_date = ->(date) { metrics_by_date[date] ||= { date: date } }
 
     # Process and merge data
-    views_data&.each { |d| init_date[d[:date]]; metrics_by_date[d[:date]][:views] = d[:value] }
-    subs_data&.each { |d| init_date[d[:date]]; metrics_by_date[d[:date]][:net_subscribers] = d[:value] }
-    revenue_data&.each { |d| init_date[d[:date]]; metrics_by_date[d[:date]][:estimated_revenue] = d[:value] }
+    views_data&.each do |d| 
+      init_date[d[:date]]
+      metrics_by_date[d[:date]][:views] = d[:value]
+      Rails.logger.debug "[YT::Analytics] 📈 #{d[:date]}: #{d[:value]} views"
+    end
+    
+    subs_data&.each do |d|
+      init_date[d[:date]]
+      metrics_by_date[d[:date]][:net_subscribers] = d[:value]
+      Rails.logger.debug "[YT::Analytics] 👤 #{d[:date]}: #{d[:value]} net subscribers"
+    end
+    
+    revenue_data&.each do |d|
+      init_date[d[:date]]
+      metrics_by_date[d[:date]][:estimated_revenue] = d[:value]
+      Rails.logger.debug "[YT::Analytics] 💵 #{d[:date]}: $#{d[:value]} revenue"
+    end
+     
+    Rails.logger.info "[YT::Analytics] 📋 Total dates with data: #{metrics_by_date.keys.count}"
     
     # Save the consolidated data to the database
     # This will create or update records for each date in the range.
+    saved_count = 0
     metrics_by_date.each do |date, data|
+      # Ensure channel_id is included (required by model validation)
+      data[:channel_id] = channel_id
+      data[:fetched_at] = Time.current
+      
       record = @subscription.youtube_analytics_data.find_or_initialize_by(date: date)
-      record.update(data)
+      if record.update(data)
+        saved_count += 1
+        Rails.logger.debug "[YT::Analytics] ✅ Saved data for #{date}"
+      else
+        Rails.logger.error "[YT::Analytics] ❌ Failed to save data for #{date}: #{record.errors.full_messages}"
+        Rails.logger.debug "[YT::Analytics] 🐞 Attempted data: #{data.inspect}"
+      end
     end
 
+    Rails.logger.info "[YT::Analytics] ✅ Successfully saved #{saved_count} records to YoutubeAnalyticsData"
     true
   end
   # Get revenue analytics (requires monetary scope)
@@ -329,6 +403,7 @@ class YoutubeService < BasePlatformService
 
    # Get views analytics from YouTube Analytics API
    def get_views_analytics(channel_id, start_date, end_date)
+    Rails.logger.info "[YT::Analytics] 🔍 Fetching views for #{channel_id} from #{start_date} to #{end_date}"
     uri = URI("#{YOUTUBE_ANALYTICS_API_BASE_URL}/reports")
     params = {
       ids: "channel==#{channel_id}",
@@ -340,7 +415,10 @@ class YoutubeService < BasePlatformService
     uri.query = URI.encode_www_form(params)
     
     response = make_analytics_request(uri)
-    parse_time_series_data(response, 'views')
+    result = parse_time_series_data(response, 'views')
+    Rails.logger.info "[YT::Analytics] 📊 Views API response: #{result&.count || 0} records"
+    Rails.logger.debug "[YT::Analytics] 🔍 Raw response: #{response.inspect}" if result.nil? || result.empty?
+    result
    end
   
   private
@@ -436,13 +514,14 @@ class YoutubeService < BasePlatformService
       # Calculate stats from real channel data
       total_views = channel_data[:view_count].to_i
       follower_count = channel_data[:subscriber_count].to_i
-    revenue = calculate_estimated_revenue(total_views)
-    
-      # Get today's date
-      today = Date.current
+      # Fallback revenue since calculate_estimated_revenue is unavailable
+      revenue = 0
+
+      # For consistency with dashboard (which ends at Date.yesterday)
+      target_date = Date.yesterday
       
       # Update or create daily stat with real data
-      daily_stat = subscription.daily_stats.find_or_initialize_by(date: today)
+      daily_stat = subscription.daily_stats.find_or_initialize_by(date: target_date)
       daily_stat.assign_attributes(
       views: total_views,
       followers: follower_count,
@@ -463,6 +542,25 @@ class YoutubeService < BasePlatformService
         )
         snapshot.save
         
+        # Also write/update DailyViewTracking so dashboards pick up data immediately
+        begin
+          tracking = subscription.daily_view_trackings.find_or_initialize_by(tracked_date: target_date)
+          prev_total_views = subscription.daily_view_trackings.where("tracked_date < ?", target_date).order(:tracked_date).last&.total_views.to_i
+          prev_total_subs  = subscription.daily_view_trackings.where("tracked_date < ?", target_date).order(:tracked_date).last&.total_subscribers.to_i
+
+          tracking.assign_attributes(
+            total_views: total_views,
+            total_subscribers: follower_count,
+            daily_view_gain: total_views - prev_total_views,
+            daily_subscriber_gain: follower_count - prev_total_subs,
+            estimated_revenue: revenue,
+            platform: 'youtube'
+          )
+          tracking.save!
+        rescue => e
+          Rails.logger.error "Failed to upsert DailyViewTracking for subscription #{subscription.id}: #{e.message}"
+        end
+
         true
       else
         Rails.logger.error("Failed to save daily stat for subscription #{subscription.id}: #{daily_stat.errors.full_messages}")
@@ -596,6 +694,59 @@ class YoutubeService < BasePlatformService
   
   public :analytics_api_available?, :get_public_stats, :get_public_videos
   
+  # Mock methods for fallback when API is not available
+  def mock_videos
+    return [] unless @subscription
+    
+    # Generate some realistic mock videos
+    (1..5).map do |i|
+      {
+        video_id: "yt_#{@subscription.id}_#{i}",
+        title: "Sample YouTube Video ##{i}",
+        description: "This is a sample video description for video ##{i}",
+        view_count: rand(1000..100000),
+        like_count: rand(50..5000),
+        comment_count: rand(10..500),
+        published_at: rand(1..30).days.ago,
+        thumbnail_url: "https://via.placeholder.com/320x180?text=YouTube+Video+#{i}"
+      }
+    end
+  end
+  
+  def mock_token_response
+    {
+      'access_token' => "mock_access_token_#{Time.current.to_i}",
+      'refresh_token' => "mock_refresh_token_#{Time.current.to_i}",
+      'expires_in' => 3600,
+      'scope' => 'https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/yt-analytics.readonly'
+    }
+  end
+  
+  def mock_analytics_data(start_date, end_date)
+    # Generate mock analytics data for the date range
+    date_range = (start_date.to_date..end_date.to_date).to_a
+    
+    {
+      views_data: date_range.map { |date| { date: date, value: rand(100..1000) } },
+      subscriber_data: date_range.map { |date| { date: date, value: rand(-5..50) } },
+      revenue_data: date_range.map { |date| { date: date, value: rand(0.50..25.00) } },
+      demographics: {},
+      top_videos: mock_videos.first(5)
+    }
+  end
+  
+  def mock_public_stats
+    {
+      total_views: rand(50000..500000),
+      total_subscribers: rand(1000..50000),
+      video_count: rand(10..100),
+      top_videos: mock_videos,
+      metadata: {
+        last_updated: Time.current,
+        api_source: 'mock_data'
+      }
+    }
+  end
   
   # Get demographics data
   def get_demographics_data(channel_id, start_date, end_date)
@@ -733,40 +884,45 @@ class YoutubeService < BasePlatformService
   
   # Parse time series data (views, watch time, etc.)
   def parse_time_series_data(response, metric_name)
+    Rails.logger.debug "[YT::Analytics] 🔍 Parsing #{metric_name} response: #{response.inspect}"
     return [] unless response['rows']
+    
+    Rails.logger.debug "[YT::Analytics] 📊 Found #{response['rows'].count} rows for #{metric_name}"
     
     response['rows'].map do |row|
       {
         date: Date.parse(row[0]),
-        metric_name.to_sym => row[1].to_i
+        value: row[1].to_i
       }
     end
   end
   
   # Parse subscriber data
   def parse_subscriber_data(response)
+    Rails.logger.debug "[YT::Analytics] 🔍 Parsing subscriber response: #{response.inspect}"
     return [] unless response['rows']
+    
+    Rails.logger.debug "[YT::Analytics] 👥 Found #{response['rows'].count} subscriber rows"
     
     response['rows'].map do |row|
       {
         date: Date.parse(row[0]),
-        subscribers_gained: row[1].to_i,
-        subscribers_lost: row[2].to_i,
-        net_subscribers: row[1].to_i - row[2].to_i
+        value: row[1].to_i - row[2].to_i  # gained - lost = net
       }
     end
   end
   
-  # Parse revenue data
+  # Parse revenue data  
   def parse_revenue_data(response)
+    Rails.logger.debug "[YT::Analytics] 🔍 Parsing revenue response: #{response.inspect}"
     return [] unless response['rows']
+    
+    Rails.logger.debug "[YT::Analytics] 💰 Found #{response['rows'].count} revenue rows"
     
     response['rows'].map do |row|
       {
         date: Date.parse(row[0]),
-        estimated_revenue: row[1].to_f,
-        ad_revenue: row[2].to_f,
-        red_revenue: row[3].to_f
+        value: row[1].to_f
       }
     end
   end
@@ -856,102 +1012,53 @@ class YoutubeService < BasePlatformService
       recent_videos_performance: mock_videos.first(5)
     }
   end
-  
-  protected
-  
-  def fetch_profile_data
-    # In a real app, this would call the YouTube API
-    {
-      display_name: "YouTube Channel #{subscription.id}",
-      avatar_url: "https://placehold.co/200x200?text=YouTube",
-      follower_count: rand(1000..1000000),
-      following_count: rand(10..100),
-      video_count: rand(10..500),
-      total_likes: rand(10000..5000000)
-    }
-  end
-  
-  def fetch_videos
-    # In a real app, this would call the YouTube API
-    10.times.map do |i|
-      {
-        video_id: "yt_video_#{i}_#{Time.now.to_i}",
-        title: "YouTube Video ##{i}",
-        view_count: rand(500..500000),
-        like_count: rand(50..50000),
-        comment_count: rand(10..5000),
-        share_count: rand(5..500),
-        created_at_tiktok: rand(1..365).days.ago,
-        thumbnail_url: "https://placehold.co/320x180?text=YouTube+#{i}"
-      }
+
+  # ------------------------------------------------------------------
+  #  Fetch analytics for ONE day (ISO-8601 “YYYY-MM-DD”).
+  #  Returns { views:, revenue:, subs: } or nil on failure.
+  #  Automatically refreshes an expired token once.
+  # ------------------------------------------------------------------
+  def fetch_daily_analytics(date_iso)
+    unless date_iso.is_a?(String) && date_iso.match?(/\A\d{4}-\d{2}-\d{2}\z/)
+      raise ArgumentError, 'date_iso must be YYYY-MM-DD'
     end
-  end
-  
-  private
-  
-  def calculate_estimated_revenue(views)
-    # YouTube typically has higher CPM than TikTok
-    (views * rand(0.002..0.007)).round(2)
-  end
-  
-  # Mock responses for development/testing
-  def mock_token_response
-    {
-      'access_token' => "mock_youtube_token_#{Time.now.to_i}",
-      'refresh_token' => "mock_youtube_refresh_#{Time.now.to_i}",
-      'expires_in' => 3600,
-      'scope' => 'https://www.googleapis.com/auth/youtube.readonly',
-      'token_type' => 'Bearer'
-    }
-  end
-  
-  def mock_channel_info
-    {
-      channel_id: "UC#{SecureRandom.hex(11)}",
-      title: "Test YouTube Channel",
-      description: "This is a test YouTube channel for development",
-      subscriber_count: rand(1000..100000),
-      view_count: rand(10000..1000000),
-      video_count: rand(10..500),
-      thumbnail_url: "https://via.placeholder.com/88x88"
-    }
-  end
-  
-  def mock_videos
-    (1..10).map do |i|
+
+    begin
+      response = api_client.query_reports(
+        ids:        "channel==#{channel_id}",
+        start_date: date_iso,
+        end_date:   date_iso,
+        metrics:    'views,estimatedRevenue,subscribersGained',
+        dimensions: 'day',
+        max_results: 1
+      )
+
+      row = response.rows&.first
+      return nil unless row
+
       {
-        video_id: SecureRandom.hex(5),
-        title: "Test Video #{i}",
-        description: "This is a test video description",
-        published_at: rand(30.days).seconds.ago,
-        thumbnail_url: "https://via.placeholder.com/120x90",
-        view_count: rand(100..10000),
-        like_count: rand(10..1000),
-        comment_count: rand(1..100)
+        views:   row[0].to_i,
+        revenue: row[1].to_f,
+        subs:    row[2].to_i
       }
+    rescue Signet::AuthorizationError
+      refresh_token         # token expired – refresh & retry once
+      @api_client = nil
+      retry
+    rescue => e
+      Rails.logger.error "[YT] fetch_daily_analytics(#{date_iso}) "
+                         "failed for sub ##{@subscription&.id}: #{e.message}"
+      nil
     end
-  end
-  
-  def mock_analytics_data(start_date, end_date)
-    days = (end_date - start_date).to_i
-    dates = (0..days).map { |i| start_date + i.days }
-    
-    {
-      dates: dates,
-      views: dates.map { rand(100..1000) },
-      subscribers: dates.map { rand(1..50) },
-      revenue: dates.map { rand(0..100) / 100.0 }
-    }
-  end
-  
-  def mock_public_stats
-    {
-      channel_title: "Mock Channel",
-      channel_id: "UC-123-ABC",
-      subscribers: rand(100_000..5_000_000),
-      views: rand(10_000_000..100_000_000),
-      videos: rand(50..500)
-    }
   end
 
+  # Convenience accessor so other services / jobs can ask the service for the
+  # channel id without reaching into the subscription directly.
+  def channel_id
+    @subscription&.channel_id
+  end
+
+  public :fetch_daily_analytics, :channel_id
+
 end
+

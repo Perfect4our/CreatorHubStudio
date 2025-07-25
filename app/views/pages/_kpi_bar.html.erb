@@ -1,0 +1,33 @@
+<div class="row mb-3">
+  <div class="col-md-3">
+    <div class="card bg-light-subtle text-dark p-3 border border-success border-2 shadow-sm">
+      <div class="fw-semibold text-uppercase small mb-1">Views</div>
+      <div class="h5 mb-1"><%= number_with_delimiter(@kpi[:views]) %></div>
+      <div class="small text-success mt-1"><i class="fas fa-circle me-1"></i>Live</div>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="card bg-light-subtle text-dark p-3 shadow-sm">
+      <div class="fw-semibold text-uppercase small mb-1">Watch Time (h)</div>
+      <div class="h5 mb-1"><%= number_with_precision(@kpi[:watch_hours], precision: 1) %>h</div>
+      <div class="small text-success mt-1"><i class="fas fa-circle me-1"></i>Live</div>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="card bg-light-subtle text-dark p-3 shadow-sm">
+      <div class="fw-semibold text-uppercase small mb-1">Subscribers</div>
+      <div class="h5 mb-1">+<%= number_with_delimiter(@kpi[:subs]) %></div>
+      <div class="small text-success mt-1"><i class="fas fa-circle me-1"></i>Live</div>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="card bg-light-subtle text-dark p-3 shadow-sm">
+      <div class="fw-semibold text-uppercase small mb-1">Est. Revenue</div>
+      <div class="h5 mb-1">$<%= number_with_precision(@kpi[:revenue], precision: 2) %></div>
+      <div class="small text-success mt-1"><i class="fas fa-circle me-1"></i>Live</div>
+    </div>
+  </div>
+</div> 

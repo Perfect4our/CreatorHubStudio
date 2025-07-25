@@ -1,6 +1,7 @@
 class Subscription < ApplicationRecord
   belongs_to :user
   has_many :tik_tok_videos, dependent: :destroy
+  has_many :youtube_videos, dependent: :destroy
   has_many :analytics_snapshots, dependent: :destroy
   has_many :daily_stats, dependent: :destroy
   has_many :daily_view_trackings, dependent: :destroy
@@ -152,6 +153,31 @@ class Subscription < ApplicationRecord
     end
   end
   
+  def youtube?
+    platform == 'youtube'
+  end
+
+  def valid_youtube_credentials?
+    platform == 'youtube' && auth_token.present? && channel_id.present?
+  end
+
+  def google_account_token
+    return nil unless platform == 'youtube' && auth_token.present?
+    
+    Signet::OAuth2::Client.new(
+      access_token: auth_token,
+      refresh_token: refresh_token,
+      expires_at: expires_at
+    )
+  end
+
+  # Check if YouTube analytics scope is missing
+  def missing_youtube_analytics_scope?
+    platform == 'youtube' &&
+      (!scope.to_s.include?('youtube.readonly') ||
+       !scope.to_s.include?('yt-analytics.readonly'))
+  end
+
   private
   
   def calculate_estimated_revenue(views)
@@ -164,8 +190,6 @@ class Subscription < ApplicationRecord
     # Calculate revenue as decimal for the new tracking system
     views * rand(0.001..0.005)
   end
-  
-
   
   def set_channel_id_if_missing
     if channel_id.blank?

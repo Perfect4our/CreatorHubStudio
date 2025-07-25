@@ -158,7 +158,7 @@ export default class extends Controller {
   // Generate dates for x-axis
   generateDates(days) {
     const dates = []
-    for (let i = days; i >= 0; i--) {
+    for (let i = days; i >= 1; i--) {  // Start from 1 to exclude today
       const date = new Date()
       date.setDate(date.getDate() - i)
       dates.push(date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))

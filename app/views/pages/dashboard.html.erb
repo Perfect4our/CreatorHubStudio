@@ -1,6 +1,6 @@
 <%= render "shared/navbar" %>
 
-<div class="container-fluid p-0">
+<div class="container-fluid p-0 flex flex-col min-h-screen">
   <div class="row g-0">
     <!-- Sidebar -->
     <%= render 'shared/sidebar' %>
@@ -24,24 +24,8 @@
               Dashboard
               <% if @selected_platform.present? %>
                 <span class="badge bg-primary ms-2">
-                  <% case @selected_platform %>
-                  <% when 'tiktok' %>
-                    <i class="fab fa-tiktok me-1"></i>
-                  <% when 'youtube' %>
-                    <i class="fab fa-youtube me-1"></i>
-                  <% when 'instagram' %>
-                    <i class="fab fa-instagram me-1"></i>
-                  <% when 'facebook' %>
-                    <i class="fab fa-facebook me-1"></i>
-                  <% when 'twitter' %>
-                    <i class="fab fa-twitter me-1"></i>
-                  <% when 'linkedin' %>
-                    <i class="fab fa-linkedin me-1"></i>
-                  <% when 'twitch' %>
-                    <i class="fab fa-twitch me-1"></i>
-                  <% else %>
-                    <i class="fas fa-video me-1"></i>
-                  <% end %>
+                  <% icon_map = { 'tiktok' => 'fab fa-tiktok', 'youtube' => 'fab fa-youtube', 'instagram' => 'fab fa-instagram', 'facebook' => 'fab fa-facebook', 'twitter' => 'fab fa-twitter', 'linkedin' => 'fab fa-linkedin', 'twitch' => 'fab fa-twitch' } %>
+                  <i class="<%= icon_map[@selected_platform] || 'fas fa-video' %> me-1"></i>
                   <%= @selected_platform.capitalize %>
                 </span>
               <% end %>
@@ -60,54 +44,37 @@
                     aria-expanded="false">
               <i class="fas fa-calendar me-1"></i>
               <span data-time-selector-target="selected">
-                <% case @selected_time_window.to_s %>
-                <% when '7' %>
-                  Last 7 Days
-                <% when '28' %>
-                  Last 28 Days
-                <% when '90' %>
-                  Last 90 Days
-                <% when '365' %>
-                  Last 365 Days
-                <% when '2025' %>
-                  Year 2025
-                <% when '2024' %>
-                  Year 2024
-                <% when 'custom' %>
-                  Custom Range
-                <% else %>
-                  Last <%= @selected_time_window %> Days
-                <% end %>
+                <%= time_range_label(@range_key) %>
               </span>
               <i class="fas fa-chevron-down ms-1"></i>
             </button>
             <div class="time-selector-menu" data-time-selector-target="dropdown">
-              <button type="button" class="time-selector-item <%= @selected_time_window.to_s == '7' ? 'active' : '' %>" 
-                      data-period="7" 
+              <button type="button" class="time-selector-item <%= @range_key == :last_7 ? 'active' : '' %>" 
+                      data-period="last_7" 
                       data-action="click->time-selector#selectPeriod"
                       data-analytics-track="dashboard_interaction"
                       data-analytics-type="time_period_changed"
                       data-analytics-period="7">
                 Last 7 Days
               </button>
-              <button type="button" class="time-selector-item <%= @selected_time_window.to_s == '28' ? 'active' : '' %>" 
-                      data-period="28" 
+              <button type="button" class="time-selector-item <%= @range_key == :last_28 ? 'active' : '' %>" 
+                      data-period="last_28" 
                       data-action="click->time-selector#selectPeriod"
                       data-analytics-track="dashboard_interaction"
                       data-analytics-type="time_period_changed"
                       data-analytics-period="28">
                 Last 28 Days
               </button>
-              <button type="button" class="time-selector-item <%= @selected_time_window.to_s == '90' ? 'active' : '' %>" 
-                      data-period="90" 
+              <button type="button" class="time-selector-item <%= @range_key == :last_90 ? 'active' : '' %>" 
+                      data-period="last_90" 
                       data-action="click->time-selector#selectPeriod"
                       data-analytics-track="dashboard_interaction"
                       data-analytics-type="time_period_changed"
                       data-analytics-period="90">
                 Last 90 Days
               </button>
-              <button type="button" class="time-selector-item <%= @selected_time_window.to_s == '365' ? 'active' : '' %>" 
-                      data-period="365" 
+              <button type="button" class="time-selector-item <%= @range_key == :last_365 ? 'active' : '' %>" 
+                      data-period="last_365" 
                       data-action="click->time-selector#selectPeriod"
                       data-analytics-track="dashboard_interaction"
                       data-analytics-type="time_period_changed"
@@ -116,7 +83,7 @@
               </button>
               <div class="time-selector-divider"></div>
               <button type="button" class="time-selector-item <%= @selected_time_window.to_s == '2025' ? 'active' : '' %>" 
-                      data-period="2025" 
+                      data-period="y2025" 
                       data-action="click->time-selector#selectPeriod"
                       data-analytics-track="dashboard_interaction"
                       data-analytics-type="time_period_changed"
@@ -124,7 +91,7 @@
                 Year 2025
               </button>
               <button type="button" class="time-selector-item <%= @selected_time_window.to_s == '2024' ? 'active' : '' %>" 
-                      data-period="2024" 
+                      data-period="y2024" 
                       data-action="click->time-selector#selectPeriod"
                       data-analytics-track="dashboard_interaction"
                       data-analytics-type="time_period_changed"
@@ -184,6 +151,7 @@
             </button>
             <span class="tooltip-content">Download branded PDF</span>
           </div>
+          <% unless demo_mode? %>
           <div class="tooltip-wrapper">
             <button type="button" id="yt-refresh-btn" class="btn btn-sm btn-outline-secondary btn-ripple" onclick="window.triggerYoutubeRefresh && window.triggerYoutubeRefresh(this)" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Refresh YouTube Analytics">
               <span class="spinner-border spinner-border-sm me-1 d-none" id="yt-refresh-spinner" role="status" aria-hidden="true"></span>
@@ -191,6 +159,7 @@
             </button>
             <span class="tooltip-content">Refresh YouTube analytics data</span>
           </div>
+          <% end %>
             </div>
       </div>
       
@@ -213,11 +182,10 @@
             </div>
             <% if current_user.stripe_customer_id.present? || current_user.plan_name == 'Development Plan' %>
               <div class="position-relative d-inline-block">
-                <%= link_to billing_path, class: "btn btn-outline-success btn-sm me-2#{ ' first-time-billing-btn' if current_user.first_time_billing_viewer? }", 
-                           data: { action: "click->dashboard#acknowledgeSubscription" } do %>
+                <a href="<%= billing_path %>" class="btn btn-outline-success btn-sm me-2<%= ' first-time-billing-btn' if current_user.first_time_billing_viewer? %>" data-action="click->dashboard#acknowledgeSubscription">
                   <i class="fas fa-credit-card me-1"></i>
                   Manage Billing
-                <% end %>
+                </a>
                 <% if current_user.first_time_billing_viewer? %>
                   <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-info">
                     New
@@ -241,66 +209,39 @@
       </div>
       
           <!-- Summary Panel - Always show when user has subscriptions -->
-          <% if current_user.subscriptions.active.any? %>
-            <div class="row mb-4">
-              <div class="col-12">
-                <div class="card">
-                  <div class="card-header">
-                    <h5 class="mb-0">
-                      <%
-                        case @selected_time_window.to_s
-                        when '7'
-                          summary_title = "Last 7 Days Summary"
-                          comparison_period = "vs previous 7 days"
-                        when '28'
-                          summary_title = "Last 28 Days Summary"
-                          comparison_period = "vs previous 28 days"
-                        when '90'
-                          summary_title = "Last 90 Days Summary"
-                          comparison_period = "vs previous 90 days"
-                        when '365'
-                          summary_title = "Last 365 Days Summary"
-                          comparison_period = "vs previous year"
-                        when '2025'
-                          summary_title = "2025 Summary"
-                          comparison_period = "vs 2024"
-                        when '2024'
-                          summary_title = "2024 Summary"
-                          comparison_period = "vs 2023"
-                        when 'custom'
-                          if defined?(@start_date) && defined?(@end_date) && @start_date && @end_date
-                            if @start_date == @end_date
-                              summary_title = "#{@start_date.strftime('%B %d, %Y')} Summary"
-                              comparison_period = "single day"
-                            elsif @start_date.year == @end_date.year
-                              if @start_date.month == @end_date.month
-                                summary_title = "#{@start_date.strftime('%B %d')} - #{@end_date.strftime('%d, %Y')} Summary"
-                              else
-                                summary_title = "#{@start_date.strftime('%b %d')} - #{@end_date.strftime('%b %d, %Y')} Summary"
-                              end
-                            else
-                              summary_title = "#{@start_date.strftime('%b %d, %Y')} - #{@end_date.strftime('%b %d, %Y')} Summary"
-                            end
-                            days_diff = (@end_date - @start_date).to_i + 1
-                            comparison_period = "vs previous #{days_diff} days"
-                          else
-                            summary_title = "Custom Range Summary"
-                            comparison_period = "vs previous period"
-                          end
-                        else
-                          summary_title = "Last #{@selected_time_window} Days Summary"
-                          comparison_period = "vs previous #{@selected_time_window} days"
-                        end
-                      %>
-                      <span data-summary-title><%= summary_title %></span>
-                    </h5>
+          <% if demo_mode? || current_user.subscriptions.active.any? %>
+            <turbo-frame id="dashboard_stats">
+              <% if @kpi.present? %>
+                <div class="row mb-3">
+                  <div class="col-12">
+                    <%= render 'pages/kpi_bar', kpi: @kpi %>
                   </div>
-                  <div class="card-body">
-                    <%= render 'pages/summary_cards' %>
+                </div>
+              <% end %>
+
+              <div class="row mb-4">
+                <div class="col-12">
+                  <div class="card">
+                    <div class="card-header"><h5 class="mb-0">Views Over Time (<%= time_range_label(@range_key) %>)</h5></div>
+                    <div class="card-body" data-controller="views-chart"
+                      data-views-chart-data-endpoint-value="/api/v1/youtube_daily_metrics"
+                      data-views-chart-refresh-endpoint-value="/api/v1/youtube_daily_metrics/refresh"
+                      data-views-chart-demo-metrics-value='<%= raw((@chart_points || []).to_json) %>'
+                      data-views-chart-demo-summary-value='<%= raw((@kpi&.slice(:views, :watch_hours, :subs, :revenue) || {}).to_json) %>'>
+                    </div>
+                    <script>
+                      console.log('Dashboard chart data debugging:');
+                      console.log('Demo mode:', <%= demo_mode? ? 'true' : 'false' %>);
+                      console.log('Chart points:', <%= raw((@chart_points || []).to_json) %>);
+                      console.log('KPI data:', <%= raw((@kpi&.slice(:views, :watch_hours, :subs, :revenue) || {}).to_json) %>);
+                      console.log('Range key:', '<%= @range_key %>');
+                      console.log('Range start:', '<%= @range_start %>');
+                      console.log('Range end:', '<%= @range_end %>');
+                    </script>
                   </div>
                 </div>
               </div>
-            </div>
+            </turbo-frame> <%# closes manual turbo frame %>
             
             <!-- KPI Summary -->
             <div class="row mb-3">
@@ -312,17 +253,6 @@
             </div>
 
             <!-- Views Chart -->
-            <div class="row mb-4">
-              <div class="col-12">
-                <div class="card">
-                  <div class="card-header">
-                    <h5 class="mb-0">Views Over Time (Last 28 Days)</h5>
-                  </div>
-                  <div class="card-body" data-controller="views-chart"></div>
-                </div>
-              </div>
-            </div>
-
             <!-- Legacy chart (temporarily hidden) -->
             <!--
             <div class="row mb-4 d-none">
@@ -359,8 +289,8 @@
                 </div>
               </div>
             </div>
-          <% end %>
-        </div>
+            <% end %> <%# closes demo_mode?/subscriptions if %>
+          </div>
         
         <!-- Right column - Realtime Panel -->
         <div class="col-lg-3">
@@ -400,6 +330,7 @@
     window.dashboardCurrentTimeWindow = '<%= @selected_time_window || "28" %>';
     window.dashboardCurrentPlatform = '<%= @selected_platform %>';
     window.videoSearchDropdown = null;
+    window.DEMO_MODE = <%= demo_mode? ? 'true' : 'false' %>;
     
     function initializeDashboardCharts() {
       // Main Views Chart - only initialize if element exists

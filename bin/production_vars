@@ -3,7 +3,7 @@
 puts "🚀 CreatorHub Studio - Production Environment Variables"
 puts "=" * 60
 
-puts "\n📋 COPY-PASTE THESE VARIABLES TO RAILWAY:"
+puts "\n📋 COPY-PASTE THESE VARIABLES TO HEROKU:"
 puts "=" * 40
 
 puts "\n🔑 CRITICAL DEPLOYMENT VARIABLES:"
@@ -17,6 +17,21 @@ puts "YOUTUBE_API_KEY=YOUR_YOUTUBE_API_KEY_HERE"
 puts "YOUTUBE_CLIENT_ID=YOUR_YOUTUBE_CLIENT_ID_HERE"
 puts "YOUTUBE_CLIENT_SECRET=YOUR_YOUTUBE_CLIENT_SECRET_HERE"
 
+puts "\n💳 STRIPE KEYS (REQUIRED FOR BILLING):"
+puts "STRIPE_SECRET_KEY=YOUR_STRIPE_SECRET_KEY_HERE"
+puts "STRIPE_PUBLISHABLE_KEY=YOUR_STRIPE_PUBLISHABLE_KEY_HERE"
+puts "STRIPE_WEBHOOK_SECRET=YOUR_STRIPE_WEBHOOK_SECRET_HERE"
+
+puts "\n💰 STRIPE PRICE IDS (NEW 3-TIER PRICING):"
+puts "MONTHLY_CREATOR_PRO_ID=price_1Re1pfLAZxXQlCoPT8F843o4"
+puts "YEARLY_CREATOR_PRO_ID=price_1Re1pzLAZxXQlCoPYEWUDLfv"
+puts "MONTHLY_CREATOR_ELITE=price_1RguVKLAZxXQlCoPKmrlj83I"
+puts "YEARLY_CREATOR_ELITE=price_1RguUrLAZxXQlCoP2ea7vpA2"
+
+puts "\n📊 ANALYTICS KEYS (OPTIONAL):"
+puts "POSTHOG_PUBLIC_KEY=YOUR_POSTHOG_KEY_HERE"
+puts "OPENAI_API_KEY=YOUR_OPENAI_KEY_HERE"
+
 puts "\n📧 EMAIL CONFIGURATION (OPTIONAL):"
 puts "# SMTP_ADDRESS=smtp.sendgrid.net"
 puts "# SMTP_USERNAME=apikey"  
@@ -25,27 +40,36 @@ puts "# FROM_EMAIL=noreply@creatorhub.studio"
 
 puts "\n🌐 DOMAIN CONFIGURATION (OPTIONAL):"
 puts "# RAILS_FORCE_SSL=true"
+puts "# CUSTOM_DOMAIN=true"
+puts "# HEROKU_APP_NAME=your-app-name"
 
 puts "\n" + "=" * 60
 puts "📝 DEPLOYMENT INSTRUCTIONS:"
-puts "1. Go to Railway → Your Project → Service → Variables"
-puts "2. Click 'New Variable' for each variable above"
-puts "3. Copy Name and Value exactly (case sensitive!)"
-puts "4. Railway will auto-deploy after adding variables"
+puts "1. Go to Heroku → Your Project → Settings → Config Vars"
+puts "2. Click 'Reveal Config Vars'"
+puts "3. Add each variable above (one by one)"
+puts "4. Heroku will auto-restart after adding variables"
 puts "5. Watch deployment logs for success"
 
-puts "\n✅ TOTAL REQUIRED VARIABLES: 7"
-puts "   • 4 Rails configuration variables"
-puts "   • 3 YouTube API variables"
+puts "\n⚠️  IMPORTANT: Remove old variables:"
+puts "   • STRIPE_MONTHLY_PRICE_ID (old naming)"
+puts "   • STRIPE_YEARLY_PRICE_ID (old naming)"
+puts "   • DEVISE_SECRET_KEY (not needed)"
+
+puts "\n✅ REQUIRED VARIABLES FOR NEW PRICING: #{11 + 4}"
+puts "   • 4 Core Rails variables"
+puts "   • 3 YouTube API variables" 
+puts "   • 4 Stripe variables"
+puts "   • 4 New pricing tier variables"
 
 puts "\n🎯 AFTER DEPLOYMENT:"
-puts "   • App will be available at: your-app.up.railway.app"
-puts "   • Add custom domain in Railway → Settings → Domains"
-puts "   • Point creatorhub.studio to Railway via DNS"
+puts "   • App will be available at: your-app.herokuapp.com"
+puts "   • Add custom domain in Heroku → Settings → Domains"
+puts "   • Point creatorhub.studio to Heroku via DNS"
 
 puts "\n🔧 TROUBLESHOOTING:"
 puts "   • If deployment fails: check all variable names are exact"
-puts "   • If credentials error: environment variables provide fallback"
-puts "   • If 500 error: check Rails logs in Railway dashboard"
+puts "   • If 500 error: check Heroku logs for missing variables"
+puts "   • If Stripe error: verify price IDs match your Stripe dashboard"
 
-puts "\n🎉 Once deployed, your CreatorHub Studio will be live!" 
+puts "\n🎉 Once deployed, your 3-tier pricing will be live!" 

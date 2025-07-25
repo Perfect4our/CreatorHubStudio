@@ -1,5 +1,4 @@
 <!DOCTYPE html>
-<!DOCTYPE html>
 <html class="h-100">
   <head>
     <title><%= content_for(:title) || "CreatorHub Studio" %></title>
@@ -39,6 +38,8 @@
     
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Bootstrap JS Bundle for dropdowns and other components -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
     <!-- PostHog Analytics - Simplified and Robust -->
     <script>
@@ -56,40 +57,47 @@
           try {
             posthog.init(posthogKey, {
               api_host: 'https://app.posthog.com',
+              // Disable built-in pageview and autocapture, we handle manually
+              capture_pageview: false,
+              autocapture: false,
+
+              session_recording: {
+                  enabled: true,
+                  sample_rate: 1.0,
+                  minimum_duration: 5000
+                },
+
               loaded: function(posthog) {
                 console.log('✅ PostHog loaded successfully');
                 window.posthogInitialized = true;
                 window.posthog.__loaded = true;
-                
-                <% if user_signed_in? %>
-                  // Identify logged-in users
-                  posthog.identify("<%= current_user.id %>", {
-                    email: "<%= current_user.email %>",
-                    role: "<%= admin_user? ? 'admin' : 'user' %>",
-                    has_subscription: <%= current_user.stripe_subscribed? %>,
-                    signup_date: "<%= current_user.created_at.strftime('%Y-%m-%d') %>"
-                  });
-                <% end %>
-                
-                // Track initial page view
-                posthog.capture('$pageview', {
-                  page_title: document.title,
-                  page_path: window.location.pathname,
+                // Only capture first pageview
+                if (!window._posthogPageviewCaptured) {
                   <% if user_signed_in? %>
-                  user_authenticated: true,
-                  user_id: "<%= current_user.id %>",
-                  <% else %>
-                  user_authenticated: false,
+                    // Identify logged-in users
+                    posthog.identify("<%= current_user.id %>", {
+                      email: "<%= current_user.email %>",
+                      role: "<%= admin_user? ? 'admin' : 'user' %>",
+                      has_subscription: <%= current_user.stripe_subscribed? %>,
+                      signup_date: "<%= current_user.created_at.strftime('%Y-%m-%d') %>"
+                    })
                   <% end %>
-                  timestamp: new Date().toISOString()
-                });
+                  // Manual initial page view
+                  posthog.capture('$pageview', {
+                    page_title: document.title,
+                    page_path: window.location.pathname,
+                    <% if user_signed_in? %>
+                    user_authenticated: true,
+                    user_id: "<%= current_user.id %>",
+                    <% else %>
+                    user_authenticated: false,
+                    <% end %>
+                    timestamp: new Date().toISOString()
+                  })
+                  window._posthogPageviewCaptured = true;
+                }
               },
-              session_recording: {
-                enabled: true,
-                sample_rate: 1.0,
-                minimum_duration: 5000
-              }
-            });
+              });
           } catch (error) {
             console.warn('PostHog initialization failed:', error);
             window.posthogInitialized = false;
@@ -191,7 +199,9 @@
       
       // Track page views on navigation
       document.addEventListener('turbo:load', function() {
-        window.safePosthogCapture('$pageview', {
+        // Manual pageview on Turbo navigation, but only once
+        if (!window._posthogPageviewCaptured) {
+          window.safePosthogCapture('$pageview', {
           page_title: document.title,
           page_path: window.location.pathname,
           <% if user_signed_in? %>
@@ -201,7 +211,9 @@
           user_authenticated: false,
           <% end %>
           timestamp: new Date().toISOString()
-        });
+          });
+          window._posthogPageviewCaptured = true;
+        }
       });
     </script>
     
@@ -223,6 +235,50 @@
       </script>
     <% end %>
 
+    <!-- Expose demo mode flag to JS -->
+    <script>
+      window.DEMO_MODE = <%= demo_mode? ? 'true' : 'false' %>;
+    </script>
+    
+    <!-- Demo Indicator Positioning Fix -->
+    <script>
+      document.addEventListener('DOMContentLoaded', function() {
+        function repositionDemoIndicators() {
+          // Find any fixed positioned elements that might be demo indicators
+          const fixedElements = document.querySelectorAll('*[style*="position: fixed"], *[style*="position:fixed"]');
+          
+          fixedElements.forEach(function(element) {
+            const style = element.style.cssText || '';
+            const text = element.textContent || '';
+            
+            // Check if it's likely a demo indicator
+            if ((text.includes('Demo ON') || text.includes('Demo OFF') || 
+                 text.includes('demo mode') || text.includes('Demo Mode')) &&
+                (style.includes('right') && (style.includes('top') || style.includes('bottom')))) {
+              
+              // Check if we're on mobile
+              const isMobile = window.innerWidth <= 991.98;
+              const newRight = isMobile ? '25px' : '270px';
+              
+              // Update the right position
+              element.style.right = newRight;
+              
+              console.log('Repositioned demo indicator:', element, 'to right:', newRight);
+            }
+          });
+        }
+        
+        // Run immediately
+        repositionDemoIndicators();
+        
+        // Run periodically to catch dynamically added indicators
+        setInterval(repositionDemoIndicators, 1000);
+        
+        // Run on window resize
+        window.addEventListener('resize', repositionDemoIndicators);
+      });
+    </script>
+    
     <%# Includes all stylesheet files in app/assets/stylesheets %>
     <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
     <% unless request.path == '/' %>
@@ -281,7 +337,7 @@
         <% end %>
       </div>
       
-      <main>
+      <main class="flex flex-col min-h-screen">
         <%= yield %>
       </main>
     </div>

@@ -29,17 +29,19 @@ Rails.application.routes.draw do
   # AJAX endpoints for dashboard performance optimization
   get "/dashboard/load_analytics_data", to: "pages#load_analytics_data"
   get "/dashboard/load_yearly_history", to: "pages#load_yearly_history"
-  get "/dashboard/update_dashboard_data", to: "pages#update_dashboard_data"
+  get "/demo/live_data", to: "pages#demo_live_data", as: :demo_live_data
   
-  # Billing routes
-  get "/pricing", to: "billing#pricing", as: :pricing
-  get "/billing", to: "billing#index", as: :billing
-  post "/billing/create_checkout_session", to: "billing#create_checkout_session", as: :create_checkout_session
-  get "/billing/success", to: "billing#success", as: :billing_success
-  get "/billing/cancel", to: "billing#cancel", as: :billing_cancel
-  post "/billing/portal", to: "billing#portal", as: :billing_portal
-  post "/billing/cancel_subscription", to: "billing#cancel_subscription", as: :cancel_subscription
-  post "/billing/dev_bypass", to: "billing#dev_bypass", as: :dev_bypass
+  # Billing and Subscription Routes
+  get '/pricing', to: 'billing#pricing', as: :pricing
+  get '/billing', to: 'billing#index'
+  get '/billing/pricing', to: 'billing#pricing', as: :billing_pricing
+  post '/billing/create_checkout_session', to: 'billing#create_checkout_session', as: :create_checkout_session
+  get '/billing/success', to: 'billing#success', as: :billing_success
+  get '/billing/cancel', to: 'billing#cancel', as: :billing_cancel
+  post '/billing/portal', to: 'billing#portal', as: :billing_portal
+  delete '/billing/cancel_subscription', to: 'billing#cancel_subscription', as: :cancel_subscription
+  post '/billing/dev_bypass', to: 'billing#dev_bypass'
+  post '/billing/activate_free_plan', to: 'billing#activate_free_plan', as: :activate_free_plan
   
   # Subscription status acknowledgment
   post "/acknowledge_subscription_status", to: "pages#acknowledge_subscription_status"
@@ -67,6 +69,7 @@ Rails.application.routes.draw do
   # OAuth callbacks (handle provider response)
   get "/auth/tiktok/callback", to: "subscriptions#tiktok_callback", as: :auth_tiktok_callback
   get "/auth/youtube/callback", to: "subscriptions#youtube_callback", as: :auth_youtube_callback
+  get '/auth/youtube/connecting', to: 'subscriptions#youtube_connecting', as: :youtube_connecting
   
   # Generic OAuth callback that determines platform
   get "/auth/:platform/callback", to: "subscriptions#create"
@@ -79,7 +82,11 @@ Rails.application.routes.draw do
   end
   
   # Videos resources
-  resources :videos, only: [:index, :show]
+  resources :videos, only: [:index, :show] do
+    collection do
+      post :refresh
+    end
+  end
   
   # Analytics routes
   get "/analytics/demographics", to: "analytics#demographics", as: :analytics_demographics
@@ -95,11 +102,16 @@ Rails.application.routes.draw do
   # Settings routes
   get "/settings", to: "settings#index"
   patch "/settings/update_realtime", to: "settings#update_realtime"
+  post "/settings/toggle_demo_mode", to: "settings#toggle_demo_mode", as: :toggle_demo_mode_settings
   
   # API endpoints for AJAX updates
   namespace :api do
     namespace :v1 do
-      resources :analytics, only: [:index]
+      resources :analytics, only: [:index] do
+        collection do
+          get :kpi_summary
+        end
+      end
       resources :videos, only: [:index, :show]
       
       resources :strategy_profiles, only: [:index, :create, :show, :update, :destroy]
@@ -110,6 +122,9 @@ Rails.application.routes.draw do
       get 'youtube_daily_metrics/refresh_status', to: 'youtube_daily_metrics#refresh_status'
     end
   end
+  
+  # Chrome devtools well-known endpoint (to prevent console errors)
+  get '/.well-known/appspecific/com.chrome.devtools.json', to: proc { [204, {}, ['']] }
   
   # Admin routes
   namespace :admin do

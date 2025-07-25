@@ -1,48 +1,69 @@
+# app/jobs/fetch_youtube_data_job.rb
 class FetchYoutubeDataJob
   include Sidekiq::Worker
   sidekiq_options queue: :default
 
+  MAX_DAYS = 28
+
   def perform(subscription_id)
-    subscription = Subscription.find_by(id: subscription_id)
-    
-    unless subscription
-      Rails.logger.error "FetchYoutubeDataJob: Subscription #{subscription_id} not found"
-      return
-    end
-    
-    unless subscription.platform == 'youtube'
-      Rails.logger.error "FetchYoutubeDataJob: Subscription #{subscription_id} is not a YouTube subscription"
-      return
-    end
-    
-    unless subscription.active?
-      Rails.logger.info "FetchYoutubeDataJob: Subscription #{subscription_id} is not active, skipping"
-      return
-    end
-    
-    Rails.logger.info "FetchYoutubeDataJob: Starting data fetch for subscription #{subscription_id}"
-    
-    begin
-      youtube_service = YoutubeService.new(subscription)
-      
-      if youtube_service.sync!
-        Rails.logger.info "FetchYoutubeDataJob: Successfully fetched data for subscription #{subscription_id}"
-        
-        # Schedule next update in 1 hour
-        FetchYoutubeDataJob.perform_in(1.hour.to_i, subscription_id)
-      else
-        Rails.logger.error "FetchYoutubeDataJob: Failed to sync data for subscription #{subscription_id}"
-        
-        # Retry in 30 minutes on failure
-        FetchYoutubeDataJob.perform_in(30.minutes.to_i, subscription_id)
-      end
-      
+    sub = Subscription.find_by(id: subscription_id)
+    return Rails.logger.error("[FetchYT] subscription #{subscription_id} not found") unless sub
+    return Rails.logger.error("[FetchYT] #{subscription_id} not youtube")            unless sub.youtube?
+    return Rails.logger.info ("[FetchYT] #{subscription_id} inactive – skip")        unless sub.active?
+
+    yt = YoutubeService.new(sub)
+
+    # ------------------------------------------------------------------
+    # 1. Decide which dates we still need to fetch
+    # ------------------------------------------------------------------
+    existing_dates = YoutubeAnalyticsData
+                       .where(subscription_id: sub.id)
+                       .pluck(:date)               # => [#<Date ...>, …]
+
+    wanted_dates   = (0...(MAX_DAYS)).map { |d| d.days.ago.to_date }.reverse
+    missing_dates  = wanted_dates - existing_dates
+
+    Rails.logger.info "[FetchYT] sub #{sub.id} missing #{missing_dates.size} days"
+
+    # ------------------------------------------------------------------
+    # 2. Fetch each missing day & upsert
+    # ------------------------------------------------------------------
+    upserts = []
+
+    missing_dates.each do |day|
+      iso = day.iso8601
+      data = yt.fetch_daily_analytics(iso)  # { views:, subs:, revenue: } or nil
+      next unless data
+
+      upserts << {
+        subscription_id:  sub.id,
+        channel_id:       yt.channel_id,
+        date:             day,
+        views:            data[:views],
+        subscribers_gained:  data[:subs],
+        net_subscribers:     data[:subs],   # refine later if you track lost
+        estimated_revenue:   data[:revenue],
+        fetched_at:       Time.current,
+        created_at:       Time.current,
+        updated_at:       Time.current
+      }
     rescue => e
-      Rails.logger.error "FetchYoutubeDataJob: Error processing subscription #{subscription_id}: #{e.message}"
-      Rails.logger.error "Error details: #{e.backtrace.first(5).join('\n')}"
-      
-      # Retry in 30 minutes on error
-      FetchYoutubeDataJob.perform_in(30.minutes.to_i, subscription_id)
+      Rails.logger.error "[FetchYT] #{sub.id} #{iso} failed – #{e.message}"
     end
+
+    if upserts.any?
+      YoutubeAnalyticsData.insert_all(upserts, unique_by: %i[subscription_id date])
+      Rails.logger.info "[FetchYT] sub #{sub.id} inserted #{upserts.size} rows"
+    else
+      Rails.logger.info "[FetchYT] sub #{sub.id} – nothing new to insert"
+    end
+
+    # ------------------------------------------------------------------
+    # 3. Re‑enqueue for the next run
+    # ------------------------------------------------------------------
+    self.class.perform_in(1.hour, sub.id)
+  rescue => e
+    Rails.logger.error "[FetchYT] fatal #{e.class}: #{e.message}"
+    self.class.perform_in(30.minutes, subscription_id)  # retry later
   end
-end 
+end

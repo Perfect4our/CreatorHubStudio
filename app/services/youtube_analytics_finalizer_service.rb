@@ -8,27 +8,27 @@ class YoutubeAnalyticsFinalizerService
     @subscription = user.subscriptions.active.find_by(platform: 'youtube')
   end
 
-  # Public: Ensure yesterday's metrics are present & marked success.
-  # Returns the YoutubeDailyMetric record (or nil if subscription missing)
+  # Public: Ensure yesterday's metrics are finalized using a fallback date
   def finalize_yesterday
+    date = Time.zone.yesterday # fallback if user method doesn’t exist
+    Rails.logger.info "[YT::Finalizer] Using fallback date #{date}"
+
+    finalize_date(date)
+  end
+
+  # Public: Finalize metrics for a specific date
+  def finalize_date(date)
     return nil unless @subscription
 
-    target_date = @user.yesterday_in_timezone
-
-    metric = YoutubeDailyMetric.find_by(user: @user, analytics_date: target_date)
-
-    # Nothing to do if we already have success
+    metric = YoutubeDailyMetric.find_by(user: @user, analytics_date: date)
     return metric if metric&.api_status == 'success'
 
-    # Use existing rolling service to fill gaps – it handles upsert & status
     metrics_service = YoutubeDailyMetricsService.new(@user)
     metrics_service.get_last_28_days # fetches & fills missing days
 
-    # Reload metric after fetch
-    metric = YoutubeDailyMetric.find_by(user: @user, analytics_date: target_date)
-
+    metric = YoutubeDailyMetric.find_by(user: @user, analytics_date: date)
     unless metric&.api_status == 'success'
-      Rails.logger.warn "FinalizeYoutubeDailyMetricsJob: Data for #{target_date} still unavailable for user ##{@user.id}"
+      Rails.logger.warn "FinalizeYoutubeDailyMetricsJob: Data for #{date} still unavailable for user ##{@user.id}"
     end
 
     metric

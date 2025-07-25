@@ -1,4 +1,4 @@
-<%# app/views/pages/_summary_card.html.erb %>
+<%# app/views/pages/_summary_cards.html.erb %>
 <%
   # Helper for formatting the trend delta
   def format_trend(delta)
@@ -23,76 +23,33 @@
   end
 %>
 
+<!-- KPI Summary Row (works for both live and demo modes) -->
 <div class="row">
-  <% if @youtube_summary.nil? %>
-    <%# Fallback when data is syncing %>
-    <% 4.times do %>
-      <div class="col-md-3 col-sm-6 mb-3">
-        <div class="summary-metric">
-          <div class="metric-value">
-            <h3><div class="spinner-border spinner-border-sm" role="status"><span class="visually-hidden">Loading...</span></div></h3>
-            <div class="metric-change">Syncing...</div>
-          </div>
-          <div class="metric-label text-muted">Total Views</div>
-          <div class="metric-sublabel text-muted">vs previous 28 days</div>
-        </div>
-      </div>
-    <% end %>
-  <% else %>
-    <%# Views Card %>
-    <div class="col-md-3 col-sm-6 mb-3">
-      <div class="summary-metric">
-        <div class="metric-value">
-          <h3><%= number_with_delimiter(@youtube_summary.views) %></h3>
-          <div class="metric-change <%= trend_color(@youtube_summary.views_delta) %>">
-            <%= format_trend(@youtube_summary.views_delta) %>
-          </div>
-        </div>
-        <div class="metric-label">Total Views</div>
-        <div class="metric-sublabel">vs previous 28 days</div>
-      </div>
+  <div class="col-md-3 col-sm-6 mb-3">
+    <div class="kpi-card">
+      <div class="kpi-number"><%= number_with_delimiter(kpi[:views]) %></div>
+      <small>Total Views</small>
     </div>
+  </div>
 
-    <%# Watch Time Card %>
-    <div class="col-md-3 col-sm-6 mb-3">
-      <div class="summary-metric">
-        <div class="metric-value">
-          <h3><%= number_with_precision(@youtube_summary.watch_time_hours, precision: 1) %>h</h3>
-          <div class="metric-change <%= trend_color(@youtube_summary.watch_time_delta) %>">
-            <%= format_trend(@youtube_summary.watch_time_delta) %>
-          </div>
-        </div>
-        <div class="metric-label">Watch Time</div>
-        <div class="metric-sublabel">vs previous 28 days</div>
-      </div>
+  <div class="col-md-3 col-sm-6 mb-3">
+    <div class="kpi-card">
+      <div class="kpi-number"><%= "#{kpi[:watch_hours]}h" %></div>
+      <small>Watch Time</small>
     </div>
+  </div>
 
-    <%# Subscribers Card %>
-    <div class="col-md-3 col-sm-6 mb-3">
-      <div class="summary-metric">
-        <div class="metric-value">
-          <h3><%= number_with_delimiter(@youtube_summary.subscribers) %></h3>
-          <div class="metric-change <%= trend_color(@youtube_summary.subscribers_delta) %>">
-            <%= format_trend(@youtube_summary.subscribers_delta) %>
-          </div>
-        </div>
-        <div class="metric-label">Subscribers</div>
-        <div class="metric-sublabel">vs previous 28 days</div>
-      </div>
+  <div class="col-md-3 col-sm-6 mb-3">
+    <div class="kpi-card">
+      <div class="kpi-number">+<%= number_with_delimiter(kpi[:subs]) %></div>
+      <small>Subscribers</small>
     </div>
+  </div>
 
-    <%# Revenue Card %>
-    <div class="col-md-3 col-sm-6 mb-3">
-      <div class="summary-metric">
-        <div class="metric-value">
-          <h3><%= number_to_currency(@youtube_summary.revenue) %></h3>
-          <div class="metric-change <%= trend_color(@youtube_summary.revenue_delta) %>">
-            <%= format_trend(@youtube_summary.revenue_delta) %>
-          </div>
-        </div>
-        <div class="metric-label">Revenue</div>
-        <div class="metric-sublabel">vs previous 28 days</div>
-      </div>
+  <div class="col-md-3 col-sm-6 mb-3">
+    <div class="kpi-card">
+      <div class="kpi-number">$<%= number_with_precision(kpi[:revenue], precision: 2) %></div>
+      <small>Revenue</small>
     </div>
-  <% end %>
+  </div>
 </div> 

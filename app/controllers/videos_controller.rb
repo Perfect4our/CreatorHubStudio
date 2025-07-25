@@ -8,18 +8,14 @@ class VideosController < ApplicationController
     @sort_by = params[:sort_by] || 'newest'
     @search_query = params[:search]
     
-    # Get videos from all platforms
+    # Load videos from database only - no API calls on page load
     @all_videos = []
-    
+
     @subscriptions.each do |subscription|
-      platform = subscription.platform
-      
-      case platform
+      case subscription.platform
       when 'tiktok'
-        # Get TikTok videos from database
-        tiktok_videos = TikTokVideo.where(subscription_id: subscription.id)
-        @all_videos += tiktok_videos.map do |video|
-          {
+        TikTokVideo.where(subscription: subscription).each do |video|  
+          @all_videos << {
             id: video.id,
             video_id: video.video_id,
             title: video.title,
@@ -30,32 +26,26 @@ class VideosController < ApplicationController
             created_at_tiktok: video.created_at_tiktok,
             thumbnail_url: video.thumbnail_url,
             platform: 'tiktok',
-            engagement_rate: calculate_engagement_rate(video.view_count, video.like_count, video.comment_count),
+            engagement_rate: video.engagement_rate,
             source: 'database'
           }
         end
       when 'youtube'
-        # Get YouTube videos from API
-        begin
-          youtube_service = YoutubeService.new(subscription)
-          youtube_videos = youtube_service.get_videos(50)
-          @all_videos += youtube_videos.map do |video|
-            {
-              video_id: video[:video_id],
-              title: video[:title],
-              description: video[:description],
-              view_count: video[:view_count],
-              like_count: video[:like_count],
-              comment_count: video[:comment_count],
-              created_at_tiktok: video[:published_at],
-              thumbnail_url: video[:thumbnail_url],
-              platform: 'youtube',
-              engagement_rate: calculate_engagement_rate(video[:view_count], video[:like_count], video[:comment_count]),
-              source: 'api'
-            }
-          end
-        rescue => e
-          Rails.logger.error "Error fetching YouTube videos: #{e.message}"
+        subscription.youtube_videos.each do |video|
+          @all_videos << {
+            id: video.id,
+            video_id: video.video_id,
+            title: video.title,
+            description: video.description,
+            view_count: video.view_count,
+            like_count: video.like_count,
+            comment_count: video.comment_count,
+            created_at_tiktok: video.published_at,
+            thumbnail_url: video.thumbnail_url,
+            platform: 'youtube',
+            engagement_rate: video.engagement_rate,
+            source: 'database'
+          }
         end
       end
     end
@@ -85,6 +75,50 @@ class VideosController < ApplicationController
     start_index = (@page - 1) * @per_page
     end_index = start_index + @per_page - 1
     @videos = @all_videos[start_index..end_index] || []
+  end
+  
+  def refresh
+    # Manual refresh action - fetch new videos from APIs
+    respond_to do |format|
+      format.json do
+        begin
+          jobs_started = []
+          
+          current_user.subscriptions.active.each do |subscription|
+            case subscription.platform
+            when 'youtube'
+              Rails.logger.info "[Videos::Refresh] Starting YouTube video fetch for subscription #{subscription.id}"
+              FetchYoutubeVideosJob.perform_async(subscription.id)
+              jobs_started << 'youtube'
+            when 'tiktok'
+              Rails.logger.info "[Videos::Refresh] Starting TikTok video fetch for subscription #{subscription.id}"
+              FetchTikTokDataJob.perform_async(subscription.id)
+              jobs_started << 'tiktok'
+            end
+          end
+          
+          if jobs_started.any?
+            render json: { 
+              success: true, 
+              message: "Refreshing videos for #{jobs_started.join(', ')}...",
+              platforms: jobs_started
+            }
+          else
+            render json: { 
+              success: false, 
+              error: "No active subscriptions found to refresh" 
+            }, status: 404
+          end
+          
+        rescue => e
+          Rails.logger.error "[Videos::Refresh] Error: #{e.message}"
+          render json: { 
+            success: false, 
+            error: "Failed to start video refresh: #{e.message}" 
+          }, status: 500
+        end
+      end
+    end
   end
   
   def show

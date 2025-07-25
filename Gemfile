@@ -79,3 +79,7 @@ gem "rack-cors"
 gem "openai", "~> 0.12.0"
 
 gem 'parallel'
+
+# Google API client – YouTube Analytics v2
+gem 'google-apis-youtube_analytics_v2', '~> 0.18.0'
+gem 'google-api-client', '~> 0.53.0'

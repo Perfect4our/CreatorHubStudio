@@ -1,0 +1,389 @@
+<% content_for :title, "Connecting YouTube..." %>
+
+<div class="container mt-5">
+  <div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+      <div class="card shadow-lg border-0">
+        <div class="card-body text-center py-5 px-4">
+          <!-- YouTube Logo with Animation -->
+          <div class="mb-4 position-relative">
+            <div class="youtube-logo-container">
+              <i class="fab fa-youtube text-danger" style="font-size: 4rem;"></i>
+              <div class="pulse-ring"></div>
+              <div class="pulse-ring pulse-ring-delay"></div>
+            </div>
+          </div>
+          
+          <!-- Dynamic Title -->
+          <h3 class="mb-3 fw-bold" id="connection-title">Connecting Your YouTube Channel</h3>
+          <p class="text-muted mb-4" id="connection-message">
+            <%= @step_message || "Initializing connection..." %>
+          </p>
+          
+          <!-- Enhanced Progress Bar -->
+          <div class="progress-container mb-4">
+            <div class="progress-header d-flex justify-content-between align-items-center mb-2">
+              <span class="fw-medium" id="progress-label"><%= @step_message || "Getting Started" %></span>
+              <span class="badge bg-primary" id="progress-percentage"><%= @progress_percentage || 0 %>%</span>
+            </div>
+            <div class="progress progress-modern mb-3" style="height: 12px;">
+              <div class="progress-bar progress-bar-animated bg-gradient" 
+                   id="main-progress-bar"
+                   role="progressbar" 
+                   style="width: <%= @progress_percentage || 0 %>%"
+                   aria-valuemin="0" 
+                   aria-valuemax="100">
+              </div>
+            </div>
+          </div>
+          
+          <!-- Real-time Status Steps -->
+          <div class="status-steps mb-4">
+            <div class="step-item <%= @current_step >= 1 ? 'completed' : (@current_step == 0 ? 'active' : 'pending') %>" id="step-connect">
+              <span class="step-icon">
+                <% if @current_step >= 1 %>
+                  ✅
+                <% elsif @current_step == 0 %>
+                  <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+                <% else %>
+                  ⏳
+                <% end %>
+              </span>
+              <span class="step-text">Connecting to YouTube</span>
+            </div>
+            
+            <div class="step-item <%= @current_step >= 2 ? 'completed' : (@current_step == 1 ? 'active' : 'pending') %>" id="step-real-views">
+              <span class="step-icon">
+                <% if @current_step >= 2 %>
+                  ✅
+                <% elsif @current_step == 1 %>
+                  <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+                <% else %>
+                  ⏳
+                <% end %>
+              </span>
+              <span class="step-text">Pulling real views (<span id="real-metrics-count"><%= @real_metrics_count || 0 %></span>/28)</span>
+            </div>
+            
+            <div class="step-item <%= @current_step >= 3 ? 'completed' : (@current_step == 2 ? 'active' : 'pending') %>" id="step-estimating">
+              <span class="step-icon">
+                <% if @current_step >= 3 %>
+                  ✅
+                <% elsif @current_step == 2 %>
+                  <div class="spinner-border spinner-border-sm text-warning" role="status"></div>
+                <% else %>
+                  ⏳
+                <% end %>
+              </span>
+              <span class="step-text">Estimating views (<span id="estimated-metrics-count"><%= @estimated_metrics_count || 0 %></span>/28)</span>
+            </div>
+            
+            <div class="step-item <%= @current_step >= 4 ? 'completed' : (@current_step == 3 ? 'active' : 'pending') %>" id="step-videos">
+              <span class="step-icon">
+                <% if @current_step >= 4 %>
+                  ✅
+                <% elsif @current_step == 3 %>
+                  <div class="spinner-border spinner-border-sm text-success" role="status"></div>
+                <% else %>
+                  ⏳
+                <% end %>
+              </span>
+              <span class="step-text">Loading videos (<span id="videos-count"><%= @videos_count || 0 %></span>)</span>
+            </div>
+            
+            <div class="step-item <%= @current_step >= 4 ? 'active' : 'pending' %>" id="step-dashboard">
+              <span class="step-icon">
+                <% if @current_step >= 4 %>
+                  <div class="spinner-border spinner-border-sm text-success" role="status"></div>
+                <% else %>
+                  ⏳
+                <% end %>
+              </span>
+              <span class="step-text">Loading dashboard</span>
+            </div>
+          </div>
+          
+          <!-- Live Updates Info -->
+          <div class="live-status p-3 bg-light rounded-3 mb-4">
+            <div class="d-flex align-items-center justify-content-center">
+              <div class="live-indicator me-2"></div>
+              <small class="text-muted fw-medium" id="live-status">
+                <% if @current_step == 4 %>
+                  <i class="fas fa-check-circle text-success me-1"></i>Data loading complete!
+                <% else %>
+                  <i class="fas fa-sync fa-spin text-primary me-1"></i>Checking progress in real-time...
+                <% end %>
+              </small>
+            </div>
+          </div>
+          
+          <!-- Estimated Time -->
+          <div class="estimated-time mb-3">
+            <small class="text-muted">
+              <i class="fas fa-clock me-1"></i>
+              <span id="time-remaining"><%= @estimated_time || "Usually takes 30-60 seconds" %></span>
+              <% if @connection_duration %>
+                <br><span class="text-info">Connected for <%= @connection_duration %> seconds</span>
+              <% end %>
+            </small>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Action Buttons -->
+      <div class="text-center mt-4">
+        <button class="btn btn-outline-primary btn-sm me-2" onclick="checkProgress()" id="manual-check-btn">
+          <i class="fas fa-sync-alt me-1"></i>
+          Check Progress
+        </button>
+        <%= link_to dashboard_path, class: "btn btn-link btn-sm text-muted" do %>
+          <i class="fas fa-skip-forward me-1"></i>
+          Skip to Dashboard
+        <% end %>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+.youtube-logo-container {
+  position: relative;
+  display: inline-block;
+}
+
+.pulse-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 80px;
+  height: 80px;
+  border: 3px solid #ff0000;
+  border-radius: 50%;
+  opacity: 0;
+  animation: pulse 2s ease-out infinite;
+}
+
+.pulse-ring-delay {
+  animation-delay: 1s;
+}
+
+@keyframes pulse {
+  0% {
+    transform: translate(-50%, -50%) scale(0.5);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.2);
+    opacity: 0;
+  }
+}
+
+.progress-modern {
+  background-color: #e9ecef;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.progress-bar.bg-gradient {
+  background: linear-gradient(90deg, #ff0000, #ff4444, #ff0000);
+  background-size: 200% 100%;
+  animation: gradient-shift 2s ease-in-out infinite;
+}
+
+@keyframes gradient-shift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+.step-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 8px 16px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  transition: all 0.3s ease;
+}
+
+.step-item.completed {
+  background-color: #d4edda;
+  border-left: 4px solid #28a745;
+}
+
+.step-item.active {
+  background-color: #cce7ff;
+  border-left: 4px solid #007bff;
+}
+
+.step-item.pending {
+  background-color: #f8f9fa;
+  border-left: 4px solid #dee2e6;
+}
+
+.step-icon {
+  margin-right: 12px;
+  min-width: 24px;
+  text-align: center;
+}
+
+.step-text {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.live-indicator {
+  width: 8px;
+  height: 8px;
+  background-color: #28a745;
+  border-radius: 50%;
+  animation: blink 1.5s ease-in-out infinite;
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+.progress-header {
+  font-size: 14px;
+}
+
+.card {
+  border-radius: 16px;
+}
+
+.estimated-time {
+  opacity: 0.8;
+}
+
+#manual-check-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+</style>
+
+<script>
+let progressData = {
+  currentStep: <%= @current_step || 0 %>,
+  realMetricsCount: <%= @real_metrics_count || 0 %>,
+  estimatedMetricsCount: <%= @estimated_metrics_count || 0 %>,
+  totalMetricsCount: <%= @total_metrics_count || 0 %>,
+  videosCount: <%= @videos_count || 0 %>,
+  subscriptionId: <%= @subscription&.id || 'null' %>
+};
+
+let pollCount = 0;
+let maxPolls = 60; // 5 minutes max (5-second intervals)
+let isCompleted = false;
+
+function updateStepDisplay(stepData) {
+  // Update progress bar
+  const progressBar = document.getElementById('main-progress-bar');
+  const progressPercentage = document.getElementById('progress-percentage');
+  const progressLabel = document.getElementById('progress-label');
+  
+  progressBar.style.width = stepData.progress_percentage + '%';
+  progressBar.setAttribute('aria-valuenow', stepData.progress_percentage);
+  progressPercentage.textContent = stepData.progress_percentage + '%';
+  progressLabel.textContent = stepData.step_message;
+  
+  // Update connection message
+  document.getElementById('connection-message').textContent = stepData.step_message;
+  
+  // Update step statuses
+  updateStepStatus('step-connect', stepData.current_step >= 1, stepData.current_step === 0);
+  updateStepStatus('step-real-views', stepData.current_step >= 2, stepData.current_step === 1);
+  updateStepStatus('step-estimating', stepData.current_step >= 3, stepData.current_step === 2);
+  updateStepStatus('step-videos', stepData.current_step >= 4, stepData.current_step === 3);
+  updateStepStatus('step-dashboard', false, stepData.current_step >= 4);
+  
+  // Update counters
+  document.getElementById('real-metrics-count').textContent = stepData.real_metrics_count || 0;
+  document.getElementById('estimated-metrics-count').textContent = stepData.estimated_metrics_count || 0;
+  document.getElementById('videos-count').textContent = stepData.videos_count || 0;
+  
+  // Update time remaining
+  document.getElementById('time-remaining').textContent = 
+    `About ${Math.max(60 - (stepData.connection_duration || 0), 5)} seconds remaining`;
+  
+  // Check if completed
+  if (stepData.data_sufficient && !isCompleted) {
+    isCompleted = true;
+    setTimeout(() => {
+      window.location.href = '<%= dashboard_path %>';
+    }, 3000); // Give 3 seconds for user to see completion
+    
+    document.getElementById('connection-title').textContent = 'Connection Complete!';
+    document.getElementById('connection-message').textContent = 'Redirecting to your dashboard...';
+    document.getElementById('live-status').innerHTML = '<i class="fas fa-check-circle text-success me-1"></i>Connection successful!';
+  }
+}
+
+function updateStepStatus(stepId, completed, active) {
+  const step = document.getElementById(stepId);
+  const icon = step.querySelector('.step-icon');
+  
+  step.classList.remove('completed', 'active', 'pending');
+  
+  if (completed) {
+    step.classList.add('completed');
+    icon.innerHTML = '✅';
+  } else if (active) {
+    step.classList.add('active');
+    const spinnerClass = stepId === 'step-real-views' ? 'text-primary' : 
+                        stepId === 'step-estimating' ? 'text-warning' : 'text-success';
+    icon.innerHTML = `<div class="spinner-border spinner-border-sm ${spinnerClass}" role="status"></div>`;
+  } else {
+    step.classList.add('pending');
+    icon.innerHTML = '⏳';
+  }
+}
+
+function checkProgress() {
+  if (!progressData.subscriptionId || isCompleted) return;
+  
+  const btn = document.getElementById('manual-check-btn');
+  const originalText = btn.innerHTML;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Checking...';
+  btn.disabled = true;
+  
+  fetch(`/auth/youtube/connecting?subscription_id=${progressData.subscriptionId}`, {
+    method: 'GET',
+    headers: {
+      'Accept': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest'
+    }
+  })
+  .then(response => response.json())
+  .then(data => {
+    updateStepDisplay(data);
+    
+    document.getElementById('live-status').innerHTML = 
+      '<i class="fas fa-sync fa-spin text-primary me-1"></i>Updated just now';
+  })
+  .catch(error => {
+    console.error('Progress check failed:', error);
+    document.getElementById('live-status').innerHTML = 
+      '<i class="fas fa-exclamation-triangle text-warning me-1"></i>Check failed, retrying...';
+  })
+  .finally(() => {
+    btn.innerHTML = originalText;
+    btn.disabled = false;
+  });
+}
+
+function startPolling() {
+  if (isCompleted || pollCount >= maxPolls) return;
+  
+  pollCount++;
+  checkProgress();
+  
+  setTimeout(startPolling, 5000); // Poll every 5 seconds
+}
+
+// Initialize
+document.addEventListener('DOMContentLoaded', function() {
+  setTimeout(startPolling, 2000); // Start polling after 2 seconds
+});
+</script> 
