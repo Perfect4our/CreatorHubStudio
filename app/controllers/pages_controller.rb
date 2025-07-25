@@ -213,7 +213,7 @@ class PagesController < ApplicationController
       @chart_points = demo_views_between(@range_start, @range_end)
       return
     end
-    @selected_platform = params[:platform]
+    @selected_platform = (params[:platform] || 'youtube').to_s
     @selected_time_window = params[:time_window] || params[:period] || '28'
     @has_permanent_access = current_user.has_permanent_subscription?
     

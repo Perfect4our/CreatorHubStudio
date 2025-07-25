@@ -328,7 +328,7 @@
     // Initialize global variables to prevent undefined errors
     window.dashboardDropdownContainer = null;
     window.dashboardCurrentTimeWindow = '<%= @selected_time_window || "28" %>';
-    window.dashboardCurrentPlatform = '<%= @selected_platform %>';
+    window.dashboardCurrentPlatform = '<%= (@selected_platform || 'youtube').to_s %>';
     window.videoSearchDropdown = null;
     window.DEMO_MODE = <%= demo_mode? ? 'true' : 'false' %>;
     
@@ -730,7 +730,7 @@
       
       window.dashboardDropdownContainer = document.querySelector('.btn-toolbar .dropdown');
       window.dashboardCurrentTimeWindow = '<%= @selected_time_window || "28" %>';
-      window.dashboardCurrentPlatform = '<%= @selected_platform %>';
+      window.dashboardCurrentPlatform = '<%= (@selected_platform || 'youtube').to_s %>';
       
       if (window.dashboardDropdownContainer) {
         // Store current selection text
