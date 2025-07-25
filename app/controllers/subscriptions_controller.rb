@@ -30,7 +30,7 @@ class SubscriptionsController < ApplicationController
         # Start the background job to fetch data based on platform
         case @subscription.platform
         when 'tiktok'
-          FetchTikTokDataJob.perform_later(@subscription.id)
+          FetchTikTokDataJob.perform_async(@subscription.id)
         when 'youtube'
           FetchYoutubeDataJob.perform_async(@subscription.id)
         end
@@ -170,7 +170,7 @@ class SubscriptionsController < ApplicationController
             FetchYoutubeVideosJob.new.perform(existing.id)
           rescue => e
             Rails.logger.error "Failed to fetch YouTube videos immediately: #{e.message}"
-            FetchYoutubeVideosJob.perform_later(existing.id)
+            FetchYoutubeVideosJob.perform_async(existing.id)
           end
           message = "YouTube account reconnected successfully."
           message += " Analytics API enabled!" if has_analytics_scope
@@ -461,7 +461,7 @@ class SubscriptionsController < ApplicationController
                 FetchTikTokDataJob.new.perform(existing.id)
               rescue => e
                 Rails.logger.error "Failed to refresh TikTok data immediately: #{e.message}"
-                FetchTikTokDataJob.perform_later(existing.id)
+                FetchTikTokDataJob.perform_async(existing.id)
               end
               
               redirect_to dashboard_path(platform: 'tiktok'), notice: "TikTok account reconnected successfully."
@@ -498,7 +498,7 @@ class SubscriptionsController < ApplicationController
               rescue => e
                 Rails.logger.error "Failed to fetch TikTok data immediately: #{e.message}"
                 # Fallback to background job if available
-                FetchTikTokDataJob.perform_later(subscription.id)
+                FetchTikTokDataJob.perform_async(subscription.id)
               end
               
               redirect_to dashboard_path(platform: 'tiktok'), notice: "TikTok account connected successfully! Real-time analytics enabled."
@@ -532,7 +532,7 @@ class SubscriptionsController < ApplicationController
             )
             
             create_initial_snapshot(subscription)
-            FetchTikTokDataJob.perform_later(subscription.id)
+            FetchTikTokDataJob.perform_async(subscription.id)
             
             redirect_to dashboard_path(platform: 'tiktok'), notice: "TikTok account connected successfully! (Demo mode - API unavailable)"
           end

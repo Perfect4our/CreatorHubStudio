@@ -1,5 +1,5 @@
-class FetchYoutubeVideosJob < ApplicationJob
-  queue_as :default
+class FetchYoutubeVideosJob
+  include Sidekiq::Job
 
   def perform(subscription_id)
     Rails.logger.info "🎬 [FetchYoutubeVideosJob] Starting video fetch for subscription #{subscription_id}"

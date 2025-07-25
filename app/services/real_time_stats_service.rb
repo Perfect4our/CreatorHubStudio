@@ -42,7 +42,7 @@ class RealTimeStatsService
     return unless @user.subscriptions.active.where(enable_realtime: true).exists?
     
     begin
-      LiveStatsBroadcastJob.perform_later(@user.id)
+      LiveStatsBroadcastJob.perform_async(@user.id)
     rescue => e
       Rails.logger.error "Failed to broadcast stats: #{e.message}"
     end
@@ -60,7 +60,7 @@ class RealTimeStatsService
     
     # Schedule a job to run every 10 seconds
     begin
-      LiveStatsBroadcastJob.set(wait: 10.seconds).perform_later(@user.id)
+      LiveStatsBroadcastJob.perform_in(10.seconds, @user.id)
     rescue => e
       Rails.logger.error "Failed to schedule periodic updates: #{e.message}"
       # Don't raise the error - allow the app to continue without real-time updates

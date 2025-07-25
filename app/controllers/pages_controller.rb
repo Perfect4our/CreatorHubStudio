@@ -678,7 +678,7 @@ class PagesController < ApplicationController
           rescue => e
             Rails.logger.error "Error fetching YouTube videos in dashboard: #{e.message}"
             # Fallback to background job
-            FetchYoutubeVideosJob.perform_later(subscription.id)
+            FetchYoutubeVideosJob.perform_async(subscription.id)
           end
         end
         

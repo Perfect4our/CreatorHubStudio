@@ -63,6 +63,15 @@ if Rails.env.development?
     $redis = RedisMock.new
   end
 else
-  # Production and test environments
-  $redis = Redis.new(url: ENV["REDIS_URL"] || "redis://localhost:6379/1")
+  # Production and test environments - handle SSL certificate issues
+  redis_url = ENV["REDIS_URL"] || "redis://localhost:6379/1"
+  redis_options = { url: redis_url }
+  
+  # For production with SSL Redis (like Heroku), skip SSL verification for self-signed certs
+  if Rails.env.production? && redis_url.start_with?('rediss://')
+    redis_options[:ssl_params] = { verify_mode: OpenSSL::SSL::VERIFY_NONE }
+    Rails.logger.info "🔧 Redis: Configuring SSL with certificate verification disabled for production"
+  end
+  
+  $redis = Redis.new(redis_options)
 end 
