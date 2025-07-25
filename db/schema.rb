@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2025_07_24_143000) do
+ActiveRecord::Schema[8.0].define(version: 2025_07_25_170010) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -95,7 +95,10 @@ ActiveRecord::Schema[8.0].define(version: 2025_07_24_143000) do
     t.datetime "last_analytics_sync"
     t.boolean "analytics_data_available", default: false
     t.text "analytics_sync_error"
+    t.integer "token_refresh_failures", default: 0
+    t.text "last_error"
     t.index ["last_analytics_sync"], name: "index_subscriptions_on_last_analytics_sync"
+    t.index ["token_refresh_failures"], name: "index_subscriptions_on_token_refresh_failures"
     t.index ["user_id", "active"], name: "index_subscriptions_on_user_and_active"
     t.index ["user_id", "platform", "active"], name: "index_subscriptions_on_user_platform_active"
     t.index ["user_id", "platform", "channel_id"], name: "index_subscriptions_on_user_platform_channel", unique: true

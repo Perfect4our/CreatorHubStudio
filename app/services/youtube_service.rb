@@ -284,10 +284,62 @@ class YoutubeService < BasePlatformService
         auth_token: token_data['access_token'],
         expires_at: token_data['expires_in'] ? Time.current + token_data['expires_in'].to_i.seconds : nil
       )
+      
+      Rails.logger.info "[YouTube::TokenRefresh] ✅ Successfully refreshed token for subscription ##{@subscription.id}"
+      return { success: true }
     else
+      # Parse error response
+      error_data = JSON.parse(response.body) rescue {}
+      error_type = error_data['error']
+      error_description = error_data['error_description']
+      
       Rails.logger.error "YouTube token refresh failed: #{response.body}"
-      nil
+      
+      # Handle specific OAuth errors
+      case error_type
+      when 'invalid_grant'
+        Rails.logger.warn "[YouTube::TokenRefresh] ❌ Invalid grant - refresh token has been revoked or expired for subscription ##{@subscription.id}"
+        return { 
+          success: false, 
+          error: 'invalid_grant',
+          recoverable: false,
+          message: 'Your YouTube connection has expired. Please reconnect your account.'
+        }
+      when 'invalid_client'
+        Rails.logger.error "[YouTube::TokenRefresh] ❌ Invalid client credentials for subscription ##{@subscription.id}"
+        return { 
+          success: false, 
+          error: 'invalid_client',
+          recoverable: false,
+          message: 'YouTube authentication configuration error. Please contact support.'
+        }
+      else
+        # Network or temporary errors - these might be recoverable
+        Rails.logger.warn "[YouTube::TokenRefresh] ⚠️ Temporary error for subscription ##{@subscription.id}: #{error_type} - #{error_description}"
+        return { 
+          success: false, 
+          error: error_type || 'unknown',
+          recoverable: true,
+          message: 'Temporary error refreshing YouTube connection. Will retry automatically.'
+        }
+      end
     end
+  rescue JSON::ParserError => e
+    Rails.logger.error "[YouTube::TokenRefresh] ❌ Invalid JSON response for subscription ##{@subscription.id}: #{e.message}"
+    return { 
+      success: false, 
+      error: 'invalid_response',
+      recoverable: true,
+      message: 'Invalid response from YouTube. Will retry automatically.'
+    }
+  rescue => e
+    Rails.logger.error "[YouTube::TokenRefresh] ❌ Unexpected error for subscription ##{@subscription.id}: #{e.message}"
+    return { 
+      success: false, 
+      error: 'network_error',
+      recoverable: true,
+      message: 'Network error connecting to YouTube. Will retry automatically.'
+    }
   end
 
   # Main method to fetch and update all analytics data for a date range.

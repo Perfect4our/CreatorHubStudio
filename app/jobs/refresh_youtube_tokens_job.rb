@@ -34,28 +34,38 @@ class RefreshYoutubeTokensJob
         user = subscription.user
         
         # Use the centralized token refresher service
-        success = YoutubeTokenRefresherService.refresh!(user)
+        result = YoutubeTokenRefresherService.refresh!(user)
         
-        if success
+        if result[:success]
           tokens_refreshed += 1
           Rails.logger.info "[YouTube::TokenRefresh] ✅ Refreshed token for user ##{user.id}"
           
           # Reset failure counter on successful refresh
-          if subscription.respond_to?(:token_refresh_failures)
-            subscription.update_column(:token_refresh_failures, 0)
-          end
+          subscription.update_column(:token_refresh_failures, 0)
         else
           tokens_failed += 1
-          Rails.logger.warn "[YouTube::TokenRefresh] ❌ Failed to refresh token for user ##{user.id}"
+          error_type = result[:error]
+          is_recoverable = result[:recoverable] != false  # Default to recoverable if not specified
           
-          # Track failures and disable subscription after too many failures
-          handle_token_refresh_failure(subscription)
+          Rails.logger.warn "[YouTube::TokenRefresh] ❌ Failed to refresh token for user ##{user.id}: #{result[:message]}"
+          
+          # Handle unrecoverable errors immediately
+          if !is_recoverable
+            handle_unrecoverable_token_error(subscription, result)
+          else
+            # Handle recoverable errors with retry logic
+            handle_recoverable_token_error(subscription, result)
+          end
         end
         
       rescue => e
         tokens_failed += 1
         Rails.logger.error "[YouTube::TokenRefresh] ❌ Error refreshing token for subscription ##{subscription.id}: #{e.message}"
-        handle_token_refresh_failure(subscription)
+        handle_recoverable_token_error(subscription, { 
+          error: 'exception', 
+          message: e.message,
+          recoverable: true 
+        })
       end
     end
     
@@ -76,24 +86,45 @@ class RefreshYoutubeTokensJob
       !client_id.include?('placeholder') && !client_secret.include?('placeholder')
   end
 
-  def handle_token_refresh_failure(subscription)
-    return unless subscription.respond_to?(:token_refresh_failures)
+  # Handle unrecoverable errors (like invalid_grant) - disable immediately
+  def handle_unrecoverable_token_error(subscription, error_result)
+    Rails.logger.warn "[YouTube::TokenRefresh] 🚫 Unrecoverable error for subscription ##{subscription.id}: #{error_result[:error]}"
     
+    # Disable subscription immediately for unrecoverable errors
+    subscription.update_columns(
+      active: false,
+      last_error: "#{error_result[:error]}: #{error_result[:message]}",
+      token_refresh_failures: (subscription.token_refresh_failures || 0) + 1
+    )
+    
+    Rails.logger.warn "[YouTube::TokenRefresh] 🚫 Disabled subscription ##{subscription.id} due to unrecoverable error: #{error_result[:error]}"
+    
+    # TODO: Send user notification email about needing to reconnect
+    # UserMailer.youtube_reconnection_required(subscription.user, error_result[:message]).deliver_later
+  end
+
+  # Handle recoverable errors - use retry logic
+  def handle_recoverable_token_error(subscription, error_result)
     # Increment failure counter
     current_failures = subscription.token_refresh_failures.to_i + 1
-    subscription.update_column(:token_refresh_failures, current_failures)
+    subscription.update_columns(
+      token_refresh_failures: current_failures,
+      last_error: "#{error_result[:error]}: #{error_result[:message]}"
+    )
     
-    # Disable subscription after 3 consecutive failures
-    if current_failures >= 3
+    Rails.logger.info "[YouTube::TokenRefresh] ⚠️ Recoverable error for subscription ##{subscription.id} (attempt #{current_failures}/5): #{error_result[:message]}"
+    
+    # Disable subscription after 5 consecutive recoverable failures
+    if current_failures >= 5
       subscription.update_columns(
         active: false,
-        last_error: "Token refresh failed #{current_failures} times"
+        last_error: "Token refresh failed #{current_failures} times (recoverable errors)"
       )
       
-      Rails.logger.warn "[YouTube::TokenRefresh] 🚫 Disabled subscription ##{subscription.id} after #{current_failures} failures"
+      Rails.logger.warn "[YouTube::TokenRefresh] 🚫 Disabled subscription ##{subscription.id} after #{current_failures} recoverable failures"
       
-      # TODO: Send user notification email about disconnected account
-      # UserMailer.youtube_connection_lost(subscription.user).deliver_later
+      # TODO: Send user notification email about connection issues
+      # UserMailer.youtube_connection_issues(subscription.user).deliver_later
     end
   end
 end 

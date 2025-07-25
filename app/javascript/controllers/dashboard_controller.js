@@ -4,23 +4,59 @@ export default class extends Controller {
   static values = { userId: String }
 
   connect() {
-    console.log('📊 Dashboard controller connected')
+    try {
+      console.log('📊 === DASHBOARD CONTROLLER CONNECT START ===')
+      console.log('📊 Dashboard controller connected successfully!')
+      console.log('📊 DOM ready state:', document.readyState)
+      console.log('📊 Current URL:', window.location.href)
+      console.log('📊 User agent:', navigator.userAgent.substring(0, 100))
+      console.log('📊 Controller element:', this.element)
+      console.log('📊 Has userId value:', this.hasUserIdValue)
+      
+      // Make controller available globally for debugging
+      window.dashboardController = this
     
-    this.syncConnectionStatus()
+      this.syncConnectionStatus()
     
-    // Small delay to ensure all DOM elements are ready
-    setTimeout(() => {
+      // Try immediate setup
       this.setupMobileSidebar()
-    }, 100)
     
-    // Sync connection status between main and mobile elements
-    const mainStatus = document.getElementById('connection-status-indicator')
-    if (mainStatus) {
-      const observer = new MutationObserver(() => this.syncConnectionStatus())
-      observer.observe(mainStatus, { 
-        attributes: true, 
-        attributeFilter: ['class'] 
-      })
+      // Also try with delays in case of timing issues
+      setTimeout(() => {
+        console.log('📊 Retrying mobile sidebar setup after 100ms...')
+        this.setupMobileSidebar()
+      }, 100)
+    
+      setTimeout(() => {
+        console.log('📊 Final retry mobile sidebar setup after 500ms...')
+        this.setupMobileSidebar()
+      }, 500)
+    
+      // Make function available globally for debugging
+      window.debugMobileSidebar = () => {
+        console.log('🔧 Manual mobile sidebar debug triggered')
+        this.setupMobileSidebar()
+      }
+    
+      // Sync connection status between main and mobile elements
+      const mainStatus = document.getElementById('connection-status-indicator')
+      if (mainStatus) {
+        const observer = new MutationObserver(() => this.syncConnectionStatus())
+        observer.observe(mainStatus, { 
+          attributes: true, 
+          attributeFilter: ['class'] 
+        })
+      }
+    } catch (error) {
+      console.error('📊 ❌ Dashboard controller error:', error)
+      console.error('📊 ❌ Stack trace:', error.stack)
+      
+      // Still try to setup mobile menu even if there's an error
+      try {
+        this.setupMobileSidebar()
+      } catch (sidebarError) {
+        console.error('📊 ❌ Mobile sidebar setup error:', sidebarError)
+      }
     }
   }
 
@@ -60,12 +96,26 @@ export default class extends Controller {
   }
 
   setupMobileSidebar() {
+    console.log('📱 === MOBILE SIDEBAR SETUP START ===')
+    console.log('📱 Window width:', window.innerWidth)
+    console.log('📱 Is mobile?', window.innerWidth <= 768)
+    
+    // Try multiple ways to find the elements
     const sidebarToggle = document.getElementById('mobileSidebarToggle')
     const sidebar = document.getElementById('sidebar')
     
-    console.log('📱 Setting up mobile sidebar...')
-    console.log('📱 Sidebar toggle element:', sidebarToggle)
-    console.log('📱 Sidebar element:', sidebar)
+    // Also try querySelector as backup
+    const toggleBackup = document.querySelector('#mobileSidebarToggle')
+    const sidebarBackup = document.querySelector('#sidebar')
+    
+    console.log('📱 Sidebar toggle (getElementById):', sidebarToggle)
+    console.log('📱 Sidebar toggle (querySelector):', toggleBackup)
+    console.log('📱 Sidebar element (getElementById):', sidebar)
+    console.log('📱 Sidebar element (querySelector):', sidebarBackup)
+    
+    // Check if elements exist in DOM at all
+    console.log('📱 All elements with mobileSidebarToggle:', document.querySelectorAll('#mobileSidebarToggle, [id*="mobileSidebarToggle"]'))
+    console.log('📱 All elements with sidebar:', document.querySelectorAll('#sidebar, [id*="sidebar"]'))
     
     if (sidebarToggle && sidebar) {
       console.log('📱 ✅ Both elements found, setting up functionality')
@@ -137,7 +187,77 @@ export default class extends Controller {
       // Handle swipe to close
       this.setupSwipeToClose(sidebar)
     } else {
-      console.log('📱 Mobile sidebar elements not found')
+      console.log('📱 ❌ Mobile sidebar elements not found!')
+      console.log('📱 Available mobile togglers:', document.querySelectorAll('.navbar-toggler'))
+      console.log('📱 Available sidebars:', document.querySelectorAll('.sidebar'))
+      
+      // Fallback: try to setup with any available hamburger button
+      this.setupFallbackMobileSidebar()
+    }
+  }
+
+  setupFallbackMobileSidebar() {
+    console.log('📱 🔄 Setting up fallback mobile sidebar...')
+    
+    // Find any navbar toggler (hamburger button)
+    const toggles = document.querySelectorAll('.navbar-toggler')
+    const sidebars = document.querySelectorAll('.sidebar')
+    
+    console.log('📱 Found', toggles.length, 'toggles and', sidebars.length, 'sidebars')
+    
+    if (toggles.length > 0 && sidebars.length > 0) {
+      const toggle = toggles[0]
+      const sidebar = sidebars[0]
+      
+      console.log('📱 Using fallback toggle:', toggle)
+      console.log('📱 Using fallback sidebar:', sidebar)
+      
+      // Remove existing event listeners
+      const newToggle = toggle.cloneNode(true)
+      toggle.parentNode.replaceChild(newToggle, toggle)
+      
+      // Create backdrop
+      let backdrop = document.querySelector('.sidebar-backdrop')
+      if (!backdrop) {
+        backdrop = document.createElement('div')
+        backdrop.className = 'sidebar-backdrop'
+        document.body.appendChild(backdrop)
+      }
+      
+      // Add click handler
+      newToggle.addEventListener('click', (e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        
+        console.log('📱 🍔 FALLBACK: Hamburger clicked!')
+        
+        const isShown = sidebar.classList.contains('show')
+        console.log('📱 🍔 FALLBACK: Sidebar shown:', isShown)
+        
+        if (isShown) {
+          sidebar.classList.remove('show')
+          backdrop.classList.remove('show')
+          document.body.style.overflow = ''
+          console.log('📱 🍔 FALLBACK: Hiding sidebar')
+        } else {
+          sidebar.classList.add('show')
+          backdrop.classList.add('show')
+          document.body.style.overflow = 'hidden'
+          console.log('📱 🍔 FALLBACK: Showing sidebar')
+        }
+      })
+      
+      // Backdrop click to close
+      backdrop.addEventListener('click', () => {
+        sidebar.classList.remove('show')
+        backdrop.classList.remove('show')
+        document.body.style.overflow = ''
+        console.log('📱 🍔 FALLBACK: Closed via backdrop')
+      })
+      
+      console.log('📱 ✅ FALLBACK: Mobile sidebar setup complete')
+    } else {
+      console.log('📱 ❌ FALLBACK: No suitable elements found')
     }
   }
 

@@ -1031,19 +1031,27 @@ body {
   .sidebar {
     position: fixed !important;
     top: 56px;
-    left: -100%;
+    left: -100% !important;
     width: 85%;
     max-width: 320px;
     height: calc(100vh - 56px);
     z-index: 1030;
     box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.25);
     transition: left 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-    background-color: #ffffff;
+    background-color: #ffffff !important;
     border-right: 1px solid rgba(0, 0, 0, 0.125);
+    transform: translateX(0) !important; /* Ensure no transform interference */
   }
   
   .sidebar.show {
     left: 0 !important;
+    transform: translateX(0) !important;
+  }
+  
+  /* Debug styles - make sidebar visible with bright color when shown */
+  .sidebar.show {
+    background-color: #f0f0f0 !important;
+    border: 3px solid #ff0000 !important; /* Red border for debugging */
   }
   
   .sidebar-backdrop {
