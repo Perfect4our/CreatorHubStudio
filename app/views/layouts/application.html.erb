@@ -2,9 +2,13 @@
 <html class="h-100">
   <head>
     <title><%= content_for(:title) || "CreatorHub Studio" %></title>
-    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="mobile-web-app-capable" content="yes">
+    <meta name="format-detection" content="telephone=no">
+    <meta name="theme-color" content="#3b82f6">
+    <meta name="apple-touch-fullscreen" content="yes">
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
     
@@ -314,7 +318,7 @@
     </script>
   </head>
 
-  <body <% unless request.path.include?('/subscriptions') %>data-controller="loading analytics request-manager theme"<% else %>data-controller="theme"<% end %> 
+  <body <% unless request.path.include?('/subscriptions') %>data-controller="loading analytics request-manager theme mobile"<% else %>data-controller="theme mobile"<% end %> 
         <% if user_signed_in? %>
         data-analytics-user-id-value="<%= current_user.id %>"
         data-analytics-user-role-value="<%= admin_user? ? 'admin' : 'user' %>"

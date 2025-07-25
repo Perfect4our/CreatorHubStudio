@@ -14,26 +14,66 @@
             <p class="text-muted">Sign in to continue to CreatorHub Studio.</p>
           </div>
           <div class="card-body">
-            <%= form_for(resource, as: resource_name, url: session_path(resource_name), html: { class: "needs-validation" }) do |f| %>
+            <!-- Error display for mobile -->
+            <div id="auth-error" class="alert alert-danger d-none" role="alert">
+              <i class="fas fa-exclamation-triangle me-2"></i>
+              <span id="auth-error-message"></span>
+            </div>
+            
+            <%= form_for(resource, as: resource_name, url: session_path(resource_name), 
+                html: { 
+                  class: "needs-validation", 
+                  data: { 
+                    controller: "sign-in",
+                    "sign-in-email-target": "email",
+                    "sign-in-password-target": "password",
+                    "sign-in-remember-target": "remember",
+                    "sign-in-error-target": "error"
+                  } 
+                }) do |f| %>
               <div class="form-floating mb-3">
-                <%= f.email_field :email, autofocus: true, autocomplete: "email", class: "form-control", placeholder: "name@example.com", required: true %>
+                <%= f.email_field :email, 
+                    autofocus: true, 
+                    autocomplete: "email", 
+                    class: "form-control", 
+                    placeholder: "name@example.com", 
+                    required: true,
+                    data: { "sign-in-target": "email" },
+                    inputmode: "email" %>
                 <%= f.label :email %>
               </div>
 
               <div class="form-floating mb-3">
-                <%= f.password_field :password, autocomplete: "current-password", class: "form-control", placeholder: "Password", required: true %>
+                <%= f.password_field :password, 
+                    autocomplete: "current-password", 
+                    class: "form-control", 
+                    placeholder: "Password", 
+                    required: true,
+                    data: { "sign-in-target": "password" } %>
                 <%= f.label :password %>
               </div>
 
               <% if devise_mapping.rememberable? %>
                 <div class="form-check mb-3">
-                  <%= f.check_box :remember_me, class: "form-check-input" %>
+                  <%= f.check_box :remember_me, 
+                      class: "form-check-input",
+                      data: { "sign-in-target": "remember" } %>
                   <%= f.label :remember_me, class: "form-check-label" %>
                 </div>
               <% end %>
 
+              <!-- Loading state -->
+              <div id="auth-loading" class="text-center mb-3 d-none">
+                <div class="spinner-border spinner-border-sm text-primary me-2" role="status">
+                  <span class="visually-hidden">Loading...</span>
+                </div>
+                <span class="text-muted">Signing you in...</span>
+              </div>
+
               <div class="d-grid gap-2">
-                <%= f.submit "Sign in", class: "btn btn-primary btn-lg" %>
+                <%= f.submit "Sign in", 
+                    class: "btn btn-primary btn-lg",
+                    data: { disable_with: "Signing in..." } %>
               </div>
             <% end %>
 
