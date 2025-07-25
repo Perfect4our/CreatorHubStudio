@@ -1,5 +1,6 @@
 class FetchYoutubeVideosJob
-  include Sidekiq::Job
+  include Sidekiq::Worker
+  sidekiq_options queue: :default
 
   def perform(subscription_id)
     Rails.logger.info "🎬 [FetchYoutubeVideosJob] Starting video fetch for subscription #{subscription_id}"

@@ -259,11 +259,13 @@ class SubscriptionsController < ApplicationController
       # PRIORITY 1: Fetch official Analytics API data in background
       begin
         Rails.logger.info "✅ [YouTube::LoadingScreen] Scheduling Analytics API fetch"
-        # Try immediate fetch first, then fallback to background if it takes too long
+        # Use the dedicated service that populates youtube_daily_metrics table
         youtube_service = YoutubeService.new(@subscription)
         if youtube_service.analytics_api_available?
-          # Use background job to avoid blocking the loading page
+          # Use both jobs to ensure data gets into the right tables
           FetchYoutubeAnalyticsJob.perform_async(current_user.id)
+          # Also trigger the daily metrics service that the loading screen actually looks for
+          DailyYoutubeSyncJob.perform_async(current_user.id)
         end
       rescue => e
         Rails.logger.error "❌ [YouTube::LoadingScreen] Failed to schedule analytics fetch: #{e.message}"
@@ -289,7 +291,7 @@ class SubscriptionsController < ApplicationController
       begin
         Rails.logger.info "✅ [YouTube::LoadingScreen] Scheduling metrics population"
         # Delay this slightly to let analytics data populate first
-        GenerateDailyViewTrackingJob.perform_in(30.seconds, current_user.id) if defined?(GenerateDailyViewTrackingJob)
+        GenerateDailyViewTrackingJob.perform_in(30.seconds, @subscription.id) if defined?(GenerateDailyViewTrackingJob)
       rescue => e
         Rails.logger.error "❌ [YouTube::LoadingScreen] Failed to schedule metrics job: #{e.message}"
       end
