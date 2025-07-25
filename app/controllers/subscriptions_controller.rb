@@ -289,7 +289,7 @@ class SubscriptionsController < ApplicationController
       begin
         Rails.logger.info "✅ [YouTube::LoadingScreen] Scheduling metrics population"
         # Delay this slightly to let analytics data populate first
-        GenerateDailyViewTrackingJob.set(wait: 30.seconds).perform_later(current_user.id) if defined?(GenerateDailyViewTrackingJob)
+        GenerateDailyViewTrackingJob.perform_in(30.seconds, current_user.id) if defined?(GenerateDailyViewTrackingJob)
       rescue => e
         Rails.logger.error "❌ [YouTube::LoadingScreen] Failed to schedule metrics job: #{e.message}"
       end
