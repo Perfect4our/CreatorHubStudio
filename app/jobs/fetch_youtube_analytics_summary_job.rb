@@ -16,12 +16,15 @@ class FetchYoutubeAnalyticsSummaryJob
 
   def fetch_summary_for_user(user)
     Rails.logger.info "Starting YouTube summary fetch for User \\##{user.id}"
-    subscription = user.subscriptions.find_by(platform: 'youtube')
-    return unless subscription
+    
+    # Get ALL active YouTube subscriptions for multi-channel support
+    subscriptions = user.subscriptions.active.where(platform: 'youtube')
+    return if subscriptions.empty?
 
-    # Ensure token is fresh before making API calls
+    Rails.logger.info "Found #{subscriptions.count} YouTube channels for User \\##{user.id}"
+
+    # Ensure tokens are fresh before making API calls
     YoutubeAuth.ensure_fresh_token(user)
-    service = YoutubeService.new(subscription)
     
     # Define date ranges
     today = Date.current
@@ -30,15 +33,41 @@ class FetchYoutubeAnalyticsSummaryJob
     previous_period_end = current_period_start - 1.day
     previous_period_start = previous_period_end - 27.days
 
-    # Fetch data for both periods
-    current_data = fetch_analytics_data(service, subscription.channel_id, current_period_start, current_period_end)
-    previous_data = fetch_analytics_data(service, subscription.channel_id, previous_period_start, previous_period_end)
+    # Aggregate data across ALL channels
+    all_current_data = { views: [], subscribers: [], revenue: [] }
+    all_previous_data = { views: [], subscribers: [], revenue: [] }
+    
+    subscriptions.each do |subscription|
+      begin
+        Rails.logger.info "Fetching data for channel: #{subscription.account_name} (#{subscription.channel_id})"
+        service = YoutubeService.new(subscription)
+        
+        # Fetch data for both periods for this channel
+        current_data = fetch_analytics_data(service, subscription.channel_id, current_period_start, current_period_end)
+        previous_data = fetch_analytics_data(service, subscription.channel_id, previous_period_start, previous_period_end)
+        
+        # Aggregate the data
+        all_current_data[:views] += Array(current_data[:views])
+        all_current_data[:subscribers] += Array(current_data[:subscribers])
+        all_current_data[:revenue] += Array(current_data[:revenue])
+        
+        all_previous_data[:views] += Array(previous_data[:views])
+        all_previous_data[:subscribers] += Array(previous_data[:subscribers])
+        all_previous_data[:revenue] += Array(previous_data[:revenue])
+        
+        Rails.logger.info "Successfully aggregated data for channel: #{subscription.account_name}"
+      rescue => e
+        Rails.logger.error "Failed to fetch data for channel #{subscription.channel_id}: #{e.message}"
+        # Continue processing other channels
+      end
+    end
 
-    # Build and save the summary record
-    summary = build_summary(user, current_data, previous_data)
+    # Build and save the aggregated summary record
+    summary = build_summary(user, all_current_data, all_previous_data)
+    summary.channels_count = subscriptions.count
     summary.save!
     
-    Rails.logger.info "Successfully fetched and saved YouTube summary for User \\##{user.id}"
+    Rails.logger.info "Successfully fetched and saved aggregated YouTube summary for User \\##{user.id} (#{subscriptions.count} channels)"
   end
 
   def fetch_analytics_data(service, channel_id, start_date, end_date)

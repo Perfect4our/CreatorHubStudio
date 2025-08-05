@@ -9,9 +9,26 @@
     <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
     
     <!-- Main content -->
-    <div class="col-md-10 main-content" data-controller="button dashboard" data-section="dashboard"
+    <div class="col-md-10 main-content" data-controller="button dashboard metrics-loader" data-section="dashboard"
          data-subscription-status="<%= current_user.stripe_subscribed? ? 'active' : 'inactive' %>"
-         data-dashboard-user-id-value="<%= current_user.id %>">
+         data-dashboard-user-id-value="<%= current_user.id %>"
+         data-metrics-loader-loading-value="<%= @metrics_loading.present? && @metrics_loading %>">
+      
+      <!-- Full-Screen Loading Overlay -->
+      <% if @metrics_loading %>
+        <div class="dashboard-loading-overlay" data-metrics-loader-target="loadingState">
+          <div class="dashboard-loading-content">
+            <div class="spinner-border text-primary mb-4" role="status" style="width: 4rem; height: 4rem;">
+              <span class="visually-hidden">Loading...</span>
+            </div>
+            <h3 class="text-white mb-3">Loading analytics data...</h3>
+            <p class="text-white-50 mb-4">Your YouTube data is being processed in the background. This may take a few minutes.</p>
+            <button class="btn btn-outline-light btn-lg" onclick="window.location.reload()">
+              <i class="fas fa-sync-alt me-2"></i> Refresh
+            </button>
+          </div>
+        </div>
+      <% end %>
       <div class="row">
         <!-- Left column - Main dashboard content -->
         <div class="col-lg-9">
@@ -30,138 +47,107 @@
                   <%= @selected_platform.capitalize %>
                 </span>
               <% end %>
+              
+              <!-- Multi-Channel Support: Show channel info if specific channel selected -->
+              <% if @selected_channel_info.present? %>
+                <span class="badge bg-info ms-2">
+                  <i class="fas fa-tv me-1"></i>
+                  <%= @selected_channel_info.account_name %>
+                </span>
+              <% elsif @has_multiple_youtube_channels && (@selected_platform.blank? || @selected_platform == 'youtube') %>
+                <span class="badge bg-success ms-2">
+                  <i class="fas fa-layer-group me-1"></i>
+                  <%= @youtube_channels.count %> Channels
+                </span>
+              <% end %>
             </h1>
-        <div class="btn-toolbar mb-2 mb-md-0">
-          <div class="time-selector me-2" 
-               data-controller="time-selector" 
-               data-time-selector-platform-value="<%= @selected_platform %>"
-               data-time-selector-current-value-value="<%= @selected_time_window %>"
-               data-time-selector-update-url-value="/dashboard/update_dashboard_data">
-            <button type="button" class="btn btn-sm btn-outline-secondary time-selector-btn" 
-                    data-time-selector-target="button" 
-                    data-action="click->time-selector#toggleDropdown"
-                    data-analytics-track="dashboard_interaction"
-                    data-analytics-type="time_selector_opened"
-                    aria-expanded="false">
+        <!-- Unified Action Bar -->
+        <div class="btn-toolbar mb-2 mb-md-0" data-controller="dashboard-toolbar">
+          
+          <!-- Date Range Dropdown -->
+          <div class="dropdown me-2">
+            <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" 
+                    data-bs-toggle="dropdown" aria-expanded="false">
               <i class="fas fa-calendar me-1"></i>
-              <span data-time-selector-target="selected">
-                <%= time_range_label(@range_key) %>
+              <span><%= time_range_label(@range_key) %></span>
+            </button>
+            <ul class="dropdown-menu">
+              <li><h6 class="dropdown-header">Time Period</h6></li>
+              <li><%= link_to "Last 7 Days", dashboard_path(period: 'last_7', channel: @selected_channel), class: "dropdown-item #{'active' if @range_key == :last_7}" %></li>
+              <li><%= link_to "Last 28 Days", dashboard_path(period: 'last_28', channel: @selected_channel), class: "dropdown-item #{'active' if @range_key == :last_28}" %></li>
+              <li><%= link_to "Last 90 Days", dashboard_path(period: 'last_90', channel: @selected_channel), class: "dropdown-item #{'active' if @range_key == :last_90}" %></li>
+              <li><%= link_to "Last 365 Days", dashboard_path(period: 'last_365', channel: @selected_channel), class: "dropdown-item #{'active' if @range_key == :last_365}" %></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><%= link_to "Year 2025", dashboard_path(period: 'y2025', channel: @selected_channel), class: "dropdown-item #{'active' if @selected_time_window.to_s == '2025'}" %></li>
+              <li><%= link_to "Year 2024", dashboard_path(period: 'y2024', channel: @selected_channel), class: "dropdown-item #{'active' if @selected_time_window.to_s == '2024'}" %></li>
+            </ul>
+          </div>
+
+          <!-- Channel Filter Dropdown -->
+          <% if @all_user_channels.any? %>
+          <div class="dropdown me-2">
+            <button class="btn btn-sm btn-outline-info dropdown-toggle" type="button" 
+                    data-bs-toggle="dropdown" aria-expanded="false">
+              <i class="fas fa-tv me-1"></i>
+              <span>
+                <% if @selected_subscription.present? %>
+                  <%= truncate(@selected_subscription.account_name, length: 20) %>
+                <% else %>
+                  All Channels (<%= @all_user_channels.count %>)
+                <% end %>
               </span>
-              <i class="fas fa-chevron-down ms-1"></i>
             </button>
-            <div class="time-selector-menu" data-time-selector-target="dropdown">
-              <button type="button" class="time-selector-item <%= @range_key == :last_7 ? 'active' : '' %>" 
-                      data-period="last_7" 
-                      data-action="click->time-selector#selectPeriod"
-                      data-analytics-track="dashboard_interaction"
-                      data-analytics-type="time_period_changed"
-                      data-analytics-period="7">
-                Last 7 Days
-              </button>
-              <button type="button" class="time-selector-item <%= @range_key == :last_28 ? 'active' : '' %>" 
-                      data-period="last_28" 
-                      data-action="click->time-selector#selectPeriod"
-                      data-analytics-track="dashboard_interaction"
-                      data-analytics-type="time_period_changed"
-                      data-analytics-period="28">
-                Last 28 Days
-              </button>
-              <button type="button" class="time-selector-item <%= @range_key == :last_90 ? 'active' : '' %>" 
-                      data-period="last_90" 
-                      data-action="click->time-selector#selectPeriod"
-                      data-analytics-track="dashboard_interaction"
-                      data-analytics-type="time_period_changed"
-                      data-analytics-period="90">
-                Last 90 Days
-              </button>
-              <button type="button" class="time-selector-item <%= @range_key == :last_365 ? 'active' : '' %>" 
-                      data-period="last_365" 
-                      data-action="click->time-selector#selectPeriod"
-                      data-analytics-track="dashboard_interaction"
-                      data-analytics-type="time_period_changed"
-                      data-analytics-period="365">
-                Last 365 Days
-              </button>
-              <div class="time-selector-divider"></div>
-              <button type="button" class="time-selector-item <%= @selected_time_window.to_s == '2025' ? 'active' : '' %>" 
-                      data-period="y2025" 
-                      data-action="click->time-selector#selectPeriod"
-                      data-analytics-track="dashboard_interaction"
-                      data-analytics-type="time_period_changed"
-                      data-analytics-period="2025">
-                Year 2025
-              </button>
-              <button type="button" class="time-selector-item <%= @selected_time_window.to_s == '2024' ? 'active' : '' %>" 
-                      data-period="y2024" 
-                      data-action="click->time-selector#selectPeriod"
-                      data-analytics-track="dashboard_interaction"
-                      data-analytics-type="time_period_changed"
-                      data-analytics-period="2024">
-                Year 2024
-              </button>
-              <div class="time-selector-divider"></div>
-              <button type="button" class="time-selector-item custom-range-btn" 
-                      data-action="click->time-selector#customRange"
-                      data-analytics-track="dashboard_interaction"
-                      data-analytics-type="custom_date_range_opened">
-                <i class="fas fa-calendar-alt me-2"></i>Custom Range
-              </button>
-            </div>
-            
-            <!-- Custom Date Range Modal -->
-            <div class="custom-date-modal" data-time-selector-target="customModal" style="display: none;">
-              <div class="custom-date-modal-content">
-                <div class="custom-date-modal-header">
-                  <h5>Select Custom Date Range</h5>
-                  <button type="button" class="btn-close" data-action="click->time-selector#closeCustomModal"></button>
-                </div>
-                <div class="custom-date-modal-body">
-                  <div class="row">
-                    <div class="col-md-6">
-                      <label class="form-label">Start Date</label>
-                      <input type="date" class="form-control" data-time-selector-target="startDate">
-                    </div>
-                    <div class="col-md-6">
-                      <label class="form-label">End Date</label>
-                      <input type="date" class="form-control" data-time-selector-target="endDate">
-                    </div>
-                  </div>
-                </div>
-                <div class="custom-date-modal-footer">
-                  <button type="button" class="btn btn-secondary" data-action="click->time-selector#closeCustomModal">Cancel</button>
-                  <button type="button" class="btn btn-primary" data-action="click->time-selector#applyCustomRange">Apply Range</button>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="tooltip-wrapper">
-            <button type="button" class="btn btn-sm btn-outline-secondary me-2 btn-ripple" data-action="click->button#share">
-              <i class="fas fa-share-alt me-1"></i> Share
-            </button>
-            <span class="tooltip-content">Share dashboard</span>
-          </div>
-          <div class="tooltip-wrapper">
-            <button type="button" class="btn btn-sm btn-outline-secondary me-2 btn-ripple" data-action="click->button#export">
-              <i class="fas fa-download me-1"></i> Export
-            </button>
-            <span class="tooltip-content">Export as CSV/PDF</span>
-          </div>
-          <div class="tooltip-wrapper" data-controller="export-report" data-export-report-data-endpoint-value="/api/v1/youtube_daily_metrics" data-export-report-filename-prefix-value="channel-views-report">
-            <button type="button" id="save-report-btn" class="btn btn-sm btn-outline-primary btn-ripple hidden" data-action="export-report#generate">
-              <i class="fas fa-file-pdf me-1"></i> Save as Report
-            </button>
-            <span class="tooltip-content">Download branded PDF</span>
-          </div>
-          <% unless demo_mode? %>
-          <div class="tooltip-wrapper">
-            <button type="button" id="yt-refresh-btn" class="btn btn-sm btn-outline-secondary btn-ripple" onclick="window.triggerYoutubeRefresh && window.triggerYoutubeRefresh(this)" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Refresh YouTube Analytics">
-              <span class="spinner-border spinner-border-sm me-1 d-none" id="yt-refresh-spinner" role="status" aria-hidden="true"></span>
-              <i class="fas fa-sync-alt me-1"></i> Refresh Analytics
-            </button>
-            <span class="tooltip-content">Refresh YouTube analytics data</span>
+            <ul class="dropdown-menu">
+              <li><h6 class="dropdown-header">Channels</h6></li>
+              <li><%= link_to dashboard_path(period: @selected_time_window, channel: 'all'), 
+                             class: "dropdown-item #{'active' if @selected_channel == 'all'}" do %>
+                    <i class="fas fa-layer-group me-2"></i>All Channels (<%= @all_user_channels.count %>)
+                  <% end %></li>
+              <li><hr class="dropdown-divider"></li>
+              <% @all_user_channels.each do |channel| %>
+                <li><%= link_to dashboard_path(period: @selected_time_window, channel: channel.id), 
+                               class: "dropdown-item #{'active' if @selected_channel == channel.id}" do %>
+                      <i class="<%= channel.platform == 'youtube' ? 'fab fa-youtube' : 'fas fa-video' %> me-2"></i>
+                      <%= truncate(channel.account_name, length: 25) %>
+                    <% end %></li>
+              <% end %>
+            </ul>
           </div>
           <% end %>
-            </div>
+
+          <!-- Share/Export Dropdown -->
+          <div class="dropdown me-2">
+            <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" 
+                    data-bs-toggle="dropdown" aria-expanded="false">
+              <i class="fas fa-share-alt me-1"></i>
+              Share/Export
+            </button>
+            <ul class="dropdown-menu">
+              <li><h6 class="dropdown-header">Export Options</h6></li>
+              <li><button class="dropdown-item" data-action="click->dashboard-toolbar#shareLink">
+                    <i class="fas fa-link me-2"></i>Share Link
+                  </button></li>
+              <li><button class="dropdown-item" data-action="click->dashboard-toolbar#downloadCsv">
+                    <i class="fas fa-file-csv me-2"></i>Download CSV
+                  </button></li>
+              <li><button class="dropdown-item" data-action="click->dashboard-toolbar#downloadPdf">
+                    <i class="fas fa-file-pdf me-2"></i>Download PDF
+                  </button></li>
+            </ul>
+          </div>
+
+          <!-- Refresh Button -->
+          <% unless demo_mode? %>
+          <button type="button" class="btn btn-sm btn-outline-primary" 
+                  data-action="click->dashboard-toolbar#refresh"
+                  data-dashboard-toolbar-target="refreshButton">
+            <span class="spinner-border spinner-border-sm me-1 d-none" 
+                  data-dashboard-toolbar-target="refreshSpinner" role="status" aria-hidden="true"></span>
+            <i class="fas fa-sync-alt me-1" data-dashboard-toolbar-target="refreshIcon"></i>
+            Refresh
+          </button>
+          <% end %>
+        </div>
       </div>
       
       <!-- Subscription Status Notification -->

@@ -1,9 +1,9 @@
 class YoutubeDailyMetricsService
   WINDOW_DAYS = 28
 
-  def initialize(user)
+  def initialize(user, subscription = nil)
     @user = user
-    @subscription = @user.subscriptions.active.find_by(platform: 'youtube')
+    @subscription = subscription || @user.subscriptions.active.find_by(platform: 'youtube')
   end
 
   # Public: Ensure we have WINDOW_DAYS of metrics ending 2 days ago (accounting for YouTube API delay).
@@ -178,18 +178,26 @@ class YoutubeDailyMetricsService
       allowed_statuses = %w[success estimated pending missing errored]
       status = 'missing' unless allowed_statuses.include?(status)
 
-      YoutubeDailyMetric.upsert({
-        user_id: @user.id,
-        analytics_date: date,
-        views: views_value,
-        watch_time_hours: cached&.estimated_minutes_watched.to_f / 60.0,
-        subscribers: cached&.net_subscribers,
-        revenue: cached&.estimated_revenue.to_f,
-        api_status: status,
-        error_message: (status == 'missing' ? 'Data not yet available' : nil),
-        created_at: Time.current,
-        updated_at: Time.current
-      }, unique_by: :index_yt_daily_metrics_on_user_and_date)
+      begin
+        YoutubeDailyMetric.safe_upsert({
+          user_id: @user.id,
+          subscription_id: @subscription&.id,
+          analytics_date: date,
+          views: views_value,
+          watch_time_hours: cached&.estimated_minutes_watched.to_f / 60.0,
+          watch_time_minutes: cached&.estimated_minutes_watched.to_f,
+          subscribers: cached&.net_subscribers,
+          revenue: cached&.estimated_revenue.to_f,
+          api_status: status,
+          error_message: (status == 'missing' ? 'Data not yet available' : nil),
+          created_at: Time.current,
+          updated_at: Time.current
+        })
+        Rails.logger.info "[YT::MetricsService] ✅ Safe upsert successful for #{date}: #{views_value} views, status: #{status}"
+      rescue => e
+        Rails.logger.error "[YT::MetricsService] ❌ Safe upsert failed for #{date}: #{e.message}"
+        # Don't re-raise to avoid breaking the entire batch
+      end
     end
   end
 

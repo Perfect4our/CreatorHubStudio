@@ -31,11 +31,24 @@ class DailyYoutubeSyncJob
     end
 
     begin
-      service = YoutubeDailyMetricsService.new(user)
-      metrics = service.get_last_28_days
+      # Process each YouTube subscription separately
+      subscriptions = user.subscriptions.active.where(platform: 'youtube')
+      total_metrics = 0
+      total_missing = 0
+      
+      subscriptions.each do |subscription|
+        Rails.logger.info "DailyYoutubeSyncJob: Processing subscription ##{subscription.id} (#{subscription.account_name})"
+        service = YoutubeDailyMetricsService.new(user, subscription)
+        metrics = service.get_last_28_days
 
-      missing = metrics.select { |m| m.api_status != 'success' }
-      Rails.logger.info "User ##{user_id}: synced #{metrics.count} days (missing: #{missing.count})"
+        missing = metrics.select { |m| m.api_status != 'success' }
+        total_metrics += metrics.count
+        total_missing += missing.count
+        
+        Rails.logger.info "Subscription ##{subscription.id}: synced #{metrics.count} days (missing: #{missing.count})"
+      end
+      
+      Rails.logger.info "User ##{user_id}: synced #{total_metrics} total days across #{subscriptions.count} channels (missing: #{total_missing})"
     rescue => e
       Rails.logger.error "DailyYoutubeSyncJob error for user ##{user_id}: #{e.message}"
       YoutubeApiLog.create!(

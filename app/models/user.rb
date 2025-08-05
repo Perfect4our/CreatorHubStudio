@@ -186,6 +186,132 @@ class User < ApplicationRecord
     recording_count > max_recordings
   end
   
+  # Multi-Channel YouTube Support Methods
+  def youtube_channels
+    subscriptions.active.where(platform: 'youtube').order(:account_name)
+  end
+  
+  def youtube_channels_count
+    youtube_channels.count
+  end
+  
+  def has_multiple_youtube_channels?
+    youtube_channels_count > 1
+  end
+
+  # Check if background jobs are running for any of the user's YouTube channels
+  def youtube_jobs_running?
+    Rails.logger.info "[User::JobsRunning] 🔍 Checking jobs status for user #{id}"
+    
+    unless youtube_channels.any?
+      Rails.logger.info "[User::JobsRunning]   No YouTube channels - returning false"
+      return false
+    end
+    
+    # 1. Check if any subscriptions still need initial jobs enqueued
+    subscriptions_needing_jobs = youtube_channels.where(initial_jobs_enqueued: false)
+    if subscriptions_needing_jobs.any?
+      Rails.logger.info "[User::JobsRunning]   Found #{subscriptions_needing_jobs.count} subscriptions needing initial jobs - returning true"
+      return true
+    end
+    
+    # 2. Check if there are active Sidekiq jobs for this user's subscriptions
+    subscription_ids = youtube_channels.pluck(:id)
+    active_jobs = check_active_sidekiq_jobs(subscription_ids)
+    
+    Rails.logger.info "[User::JobsRunning]   active_sidekiq_jobs=#{active_jobs} for subscriptions #{subscription_ids}"
+    
+    if active_jobs > 0
+      Rails.logger.info "[User::JobsRunning]   Found #{active_jobs} running jobs - returning true"
+      return true
+    end
+    
+    # 3. Check if subscriptions were recently synced (jobs just completed)
+    most_recent_sync = youtube_channels.where.not(last_synced_at: nil).maximum(:last_synced_at)
+    if most_recent_sync && most_recent_sync > 2.minutes.ago
+      Rails.logger.info "[User::JobsRunning]   Recent sync detected: #{most_recent_sync} (#{((Time.current - most_recent_sync) / 60.0).round(1)} minutes ago)"
+      Rails.logger.info "[User::JobsRunning]   Jobs likely just completed - returning false"
+      return false
+    end
+    
+    # 4. Check if subscriptions are newly created and might have jobs queued/running
+    newest_subscription_created_at = youtube_channels.minimum('created_at')
+    age_minutes = newest_subscription_created_at ? (Time.current - newest_subscription_created_at) / 60.0 : nil
+    subscription_is_new = newest_subscription_created_at.nil? || Time.current - newest_subscription_created_at < 10.minutes
+    
+    Rails.logger.info "[User::JobsRunning]   newest_subscription_age=#{age_minutes&.round(1)} minutes"
+    Rails.logger.info "[User::JobsRunning]   subscription_is_new=#{subscription_is_new} (threshold: 10 minutes)"
+    
+    if subscription_is_new
+      # For new subscriptions, check if we have data for the newest subscription specifically
+      newest_subscription = youtube_channels.order(:created_at).last
+      subscription_views = YoutubeDailyMetric
+        .where(subscription_id: newest_subscription.id)
+        .where('analytics_date >= ?', 7.days.ago)
+        .sum(:views)
+      subscription_has_data = subscription_views > 0
+      
+      Rails.logger.info "[User::JobsRunning]   newest_subscription_has_data=#{subscription_has_data} (#{subscription_views} views for subscription #{newest_subscription.id})"
+      
+      unless subscription_has_data
+        Rails.logger.info "[User::JobsRunning]   New subscription without data - returning true"
+        return true
+      end
+    end
+    
+    Rails.logger.info "[User::JobsRunning]   No running jobs detected - returning false"
+    false
+  end
+  
+  private
+  
+  # Check for active Sidekiq jobs related to this user's YouTube subscriptions
+  def check_active_sidekiq_jobs(subscription_ids)
+    require 'sidekiq/api'
+    
+    active_job_count = 0
+    
+    # Check default queue for YouTube jobs with our subscription IDs
+    queue = Sidekiq::Queue.new('default')
+    queue.each do |job|
+      if youtube_job_for_user?(job, subscription_ids)
+        active_job_count += 1
+        Rails.logger.info "[User::JobsRunning]     Found queued job: #{job.klass} for subscription #{job.args.first}"
+      end
+    end
+    
+    # Check currently processing jobs
+    workers = Sidekiq::Workers.new
+    workers.each do |process_id, thread_id, work|
+      job = work['payload']
+      if job && youtube_job_for_user_payload?(job, subscription_ids)
+        active_job_count += 1
+        Rails.logger.info "[User::JobsRunning]     Found processing job: #{job['class']} for subscription #{job['args']&.first}"
+      end
+    end
+    
+    active_job_count
+  rescue => e
+    Rails.logger.warn "[User::JobsRunning] Failed to check Sidekiq jobs: #{e.message}"
+    0
+  end
+  
+  # Check if a Sidekiq job is a YouTube job for our subscriptions
+  def youtube_job_for_user?(job, subscription_ids)
+    youtube_job_classes = ['FetchYoutubeDataJob', 'FetchYoutubeVideosJob', 'FetchYoutubeAnalyticsJob']
+    youtube_job_classes.include?(job.klass) && 
+      job.args.first.is_a?(Integer) && 
+      subscription_ids.include?(job.args.first)
+  end
+  
+  # Check if a job payload is a YouTube job for our subscriptions
+  def youtube_job_for_user_payload?(payload, subscription_ids)
+    youtube_job_classes = ['FetchYoutubeDataJob', 'FetchYoutubeVideosJob', 'FetchYoutubeAnalyticsJob']
+    youtube_job_classes.include?(payload['class']) && 
+      payload['args']&.first.is_a?(Integer) && 
+      subscription_ids.include?(payload['args'].first)
+  end
+
   # YouTube Analytics Integration Methods
   def total_views_last_28_days
     return 0 unless subscriptions.active.where(platform: 'youtube').exists?
@@ -232,7 +358,15 @@ class User < ApplicationRecord
   scope :active, -> { where(deleted_at: nil) }
   
   # Seed demo data for new users when demo mode is enabled
-  after_create :seed_demo_data, if: -> { DemoMode.enabled? }
+  after_create :seed_demo_data, if: -> { 
+    begin
+      DemoMode.enabled?
+    rescue NameError
+      ENV['CREATORHUB_DEMO_MODE'] == 'true'
+    end
+  }
+
+  public
 
   def demo_mode?
     # Handle case where demo_mode column doesn't exist yet (migration not applied)

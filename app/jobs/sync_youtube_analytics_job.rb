@@ -61,23 +61,38 @@ class SyncYoutubeAnalyticsJob
           next
         end
 
-        # Use the daily metrics service to get last 28 days
-        service = YoutubeDailyMetricsService.new(user)
-        before_calls = estimate_api_calls_used(service)
+        # Process each YouTube subscription separately
+        subscriptions = user.subscriptions.active.where(platform: 'youtube')
+        user_total_metrics = 0
+        user_total_missing = 0
+        user_api_calls = 0
         
-        metrics = service.get_last_28_days
-        
-        after_calls = estimate_api_calls_used(service)
-        api_calls_increment = after_calls - before_calls
-        api_calls_used += api_calls_increment
+        subscriptions.each do |subscription|
+          Rails.logger.info "[YouTube::Sync] Processing subscription ##{subscription.id} (#{subscription.account_name}) for user ##{user.id}"
+          
+          # Use the daily metrics service to get last 28 days for this channel
+          service = YoutubeDailyMetricsService.new(user, subscription)
+          before_calls = estimate_api_calls_used(service)
+          
+          metrics = service.get_last_28_days
+          
+          after_calls = estimate_api_calls_used(service)
+          api_calls_increment = after_calls - before_calls
+          user_api_calls += api_calls_increment
 
-        # Count missing data for logging
-        missing_metrics = metrics.select { |m| m.api_status != 'success' }
+          # Count missing data for logging
+          missing_metrics = metrics.select { |m| m.api_status != 'success' }
+          user_total_metrics += metrics.count
+          user_total_missing += missing_metrics.count
+          
+          Rails.logger.info "[YouTube::Sync] ✅ Subscription ##{subscription.id}: #{metrics.count} metrics, #{missing_metrics.count} missing, #{api_calls_increment} API calls"
+        end
         
-        Rails.logger.info "[YouTube::Sync] ✅ User ##{user.id}: #{metrics.count} metrics, #{missing_metrics.count} missing, #{api_calls_increment} API calls"
+        api_calls_used += user_api_calls
+        Rails.logger.info "[YouTube::Sync] ✅ User ##{user.id}: #{user_total_metrics} total metrics across #{subscriptions.count} channels, #{user_total_missing} missing, #{user_api_calls} API calls"
 
         # Detect spikes if we have updated data
-        if missing_metrics.any?
+        if user_total_missing < user_total_metrics
           begin
             YoutubeSpikeDetectorService.new(user).detect_spikes!
           rescue => e
@@ -179,8 +194,9 @@ class SyncYoutubeAnalyticsJob
           # Create demo metrics with realistic growth patterns
           base_views = 1000 + (date - start_date).to_i * 50 + rand(-100..200)
           
-          YoutubeDailyMetric.upsert({
+          YoutubeDailyMetric.safe_upsert({
             user_id: user.id,
+            subscription_id: nil, # Demo data - no specific subscription
             analytics_date: date,
             views: base_views,
             watch_time_hours: base_views * 0.1,
@@ -190,7 +206,7 @@ class SyncYoutubeAnalyticsJob
             error_message: nil,
             created_at: Time.current,
             updated_at: Time.current
-          }, unique_by: :index_yt_daily_metrics_on_user_and_date)
+          })
         end
         
         Rails.logger.info "[YouTube::Sync] 🎭 Updated demo metrics for user ##{user.id}"

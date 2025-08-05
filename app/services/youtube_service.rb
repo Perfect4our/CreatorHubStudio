@@ -39,19 +39,23 @@ class YoutubeService < BasePlatformService
     end
   end
   
-  # Generate OAuth URL for YouTube with Analytics API scopes
+  # Generate OAuth URL for YouTube with minimal required scopes
+  # SECURITY: Only request the scopes we actually need
   def oauth_url(redirect_uri, analytics_enabled = false)
-    # Base scope for reading channel data
-    scopes = ['https://www.googleapis.com/auth/youtube.readonly']
-
-    # Ensure analytics readonly scope is always included
-    scopes << 'https://www.googleapis.com/auth/yt-analytics.readonly' unless scopes.include?('https://www.googleapis.com/auth/yt-analytics.readonly')
+    # Start with minimal required scopes
+    scopes = []
     
-    # Add Analytics API scope if enabled (requires Google approval)
+    # Basic YouTube channel data access (minimal scope)
+    scopes << 'https://www.googleapis.com/auth/youtube.readonly'
+    
+    # Analytics API scope (only if explicitly requested and needed)
     if analytics_enabled
       scopes << 'https://www.googleapis.com/auth/yt-analytics.readonly'
-      scopes << 'https://www.googleapis.com/auth/yt-analytics-monetary.readonly'
+      # NOTE: Monetary scope removed for security - not needed for basic analytics
+      # scopes << 'https://www.googleapis.com/auth/yt-analytics-monetary.readonly'
     end
+    
+    Rails.logger.info "[YouTube::OAuth] Requesting scopes: #{scopes.join(', ')}"
     
     params = {
       client_id: @client_id,
@@ -59,11 +63,15 @@ class YoutubeService < BasePlatformService
       scope: scopes.join(' '),
       response_type: 'code',
       access_type: 'offline',
-      prompt: 'consent'
+      prompt: 'consent', # Always prompt for consent to ensure fresh refresh tokens
+      include_granted_scopes: 'false' # Security: Don't include previously granted scopes
     }
     
     query_string = params.map { |k, v| "#{k}=#{CGI.escape(v.to_s)}" }.join('&')
-    "#{OAUTH_BASE_URL}/auth?#{query_string}"
+    oauth_url = "#{OAUTH_BASE_URL}/auth?#{query_string}"
+    
+    Rails.logger.debug "[YouTube::OAuth] Generated OAuth URL with #{scopes.size} scopes"
+    oauth_url
   end
   
   # Exchange authorization code for access token
@@ -93,9 +101,9 @@ class YoutubeService < BasePlatformService
     end
   end
   
-  # Get channel information using Google API client
-  def get_channel_info(access_token = nil)
-    # OAuth callback path: if raw access_token provided, fetch user's channel directly
+  # Get ALL channels information for multi-channel support
+  def get_all_channels_info(access_token = nil)
+    # OAuth callback path: if raw access_token provided, fetch ALL user's channels
     if access_token.present?
       service = Google::Apis::YoutubeV3::YouTubeService.new
       service.client_options.application_name    = 'CreatorHub Studio'
@@ -103,25 +111,52 @@ class YoutubeService < BasePlatformService
       service.authorization = Signet::OAuth2::Client.new(access_token: access_token)
       service.key = get_credential(:youtube, :api_key) || ENV['YOUTUBE_API_KEY']
 
-      # Fetch the authenticated user's channel using 'mine'
-      response = service.list_channels('snippet,statistics', mine: true)
-      item = response.items.first
-      return {} unless item
+      Rails.logger.info "[YouTube::Channels] 🔍 Fetching ALL channels for authenticated user"
 
-      stats = item.statistics
-      return {
-        channel_id: item.id,
-        title: item.snippet.title,
-        view_count: stats.view_count.to_i,
-        subscriber_count: stats.subscriber_count.to_i,
-        video_count: stats.video_count.to_i
-      }
+      # Fetch ALL authenticated user's channels using 'mine'
+      response = service.list_channels('snippet,statistics', mine: true, max_results: 50)
+      channels = []
+      
+      response.items.each do |item|
+        stats = item.statistics
+        channel_data = {
+          channel_id: item.id,
+          title: item.snippet.title,
+          description: item.snippet.description,
+          custom_url: item.snippet.custom_url,
+          view_count: stats.view_count.to_i,
+          subscriber_count: stats.subscriber_count.to_i,
+          video_count: stats.video_count.to_i,
+          published_at: item.snippet.published_at
+        }
+        channels << channel_data
+        Rails.logger.info "[YouTube::Channels] 📺 Found channel: #{channel_data[:title]} (#{channel_data[:channel_id]})"
+      end
+
+      Rails.logger.info "[YouTube::Channels] ✅ Found #{channels.size} total channels"
+      return channels
     end
 
-    # Fallback: use subscription-based credentials
+    # Fallback to single channel for existing subscriptions
+    return [get_single_channel_info]
+  end
+
+  # Get single channel information (legacy method for compatibility)
+  def get_channel_info(access_token = nil)
+    channels = get_all_channels_info(access_token)
+    return {} if channels.empty?
+    
+    # Return the first channel for backward compatibility
+    channels.first
+  end
+
+  # Get single channel info for subscription-based calls
+  def get_single_channel_info
+
+    # Use subscription-based credentials
     return {} unless @subscription&.respond_to?(:valid_youtube_credentials?) && @subscription.valid_youtube_credentials?
 
-    Rails.logger.info "[YT::Service] Starting get_channel_info for subscription #{@subscription.id}"
+    Rails.logger.info "[YT::Service] Starting get_single_channel_info for subscription #{@subscription.id}"
 
     service = Google::Apis::YoutubeV3::YouTubeService.new
     service.authorization = @subscription.google_account_token
@@ -136,16 +171,21 @@ class YoutubeService < BasePlatformService
     service.key = Rails.application.credentials.dig(:youtube, :api_key)
 
     channel_id = @subscription.channel_id
-    response = service.list_channels('statistics', id: channel_id)
+    response = service.list_channels('statistics,snippet', id: channel_id)
 
-    stats = response.items.first&.statistics
+    item = response.items.first
+    return {} unless item
+
+    stats = item.statistics
     {
+      channel_id: item.id,
+      title: item.snippet.title,
       view_count: stats&.view_count&.to_i,
       subscriber_count: stats&.subscriber_count&.to_i,
       video_count: stats&.video_count&.to_i
     }
   rescue => e
-    Rails.logger.error "[YT::Service] get_channel_info failed: #{e.message}"
+    Rails.logger.error "[YT::Service] get_single_channel_info failed: #{e.message}"
     {}
   end
   
@@ -340,6 +380,80 @@ class YoutubeService < BasePlatformService
       recoverable: true,
       message: 'Network error connecting to YouTube. Will retry automatically.'
     }
+  end
+
+  # Proactive token refresh - checks if token needs refresh and refreshes if necessary
+  # This method should be called before making API requests to ensure fresh tokens
+  # Returns true if token is fresh (either still valid or refreshed successfully)
+  def refresh_access_token_if_needed
+    return false unless @subscription
+    
+    Rails.logger.debug "[YouTube::TokenRefresh::Proactive] Checking token status for subscription ##{@subscription.id}"
+    
+    # Check if token exists
+    unless @subscription.auth_token.present?
+      Rails.logger.error "[YouTube::TokenRefresh::Proactive] No access token found for subscription ##{@subscription.id}"
+      return false
+    end
+    
+    # Check if refresh token exists
+    unless @subscription.refresh_token.present?
+      Rails.logger.error "[YouTube::TokenRefresh::Proactive] No refresh token found for subscription ##{@subscription.id}"
+      return false
+    end
+    
+    # Check if token is close to expiry (within 10 minutes)
+    if @subscription.expires_at.blank?
+      Rails.logger.warn "[YouTube::TokenRefresh::Proactive] No expiry time set for subscription ##{@subscription.id} - assuming token is valid"
+      return true
+    end
+    
+    time_until_expiry = @subscription.expires_at - Time.current
+    refresh_threshold = 10.minutes.to_i # 600 seconds
+    
+    Rails.logger.debug "[YouTube::TokenRefresh::Proactive] Token for subscription ##{@subscription.id} expires in #{time_until_expiry.to_i} seconds (threshold: #{refresh_threshold}s)"
+    
+    if time_until_expiry <= refresh_threshold
+      Rails.logger.info "[YouTube::TokenRefresh::Proactive] Token for subscription ##{@subscription.id} expires in #{time_until_expiry.to_i} seconds - refreshing proactively"
+      
+      # Attempt to refresh the token
+      refresh_result = refresh_token
+      
+      if refresh_result[:success]
+        Rails.logger.info "[YouTube::TokenRefresh::Proactive] ✅ Successfully refreshed token for subscription ##{@subscription.id}"
+        
+        # Reset the API client cache to use the new token
+        @api_client = nil
+        
+        # Reset failure counter on successful refresh
+        @subscription.update_column(:token_refresh_failures, 0) if @subscription.respond_to?(:token_refresh_failures)
+        
+        return true
+      else
+        Rails.logger.error "[YouTube::TokenRefresh::Proactive] ❌ Failed to refresh token for subscription ##{@subscription.id}: #{refresh_result[:message]}"
+        
+        # Increment failure counter
+        if @subscription.respond_to?(:token_refresh_failures)
+          failure_count = (@subscription.token_refresh_failures || 0) + 1
+          @subscription.update_column(:token_refresh_failures, failure_count)
+          
+          # If we've had multiple failures, mark subscription as inactive
+          if failure_count >= 3 && !refresh_result[:recoverable]
+            Rails.logger.error "[YouTube::TokenRefresh::Proactive] ❌ Too many failures (#{failure_count}) - marking subscription ##{@subscription.id} as inactive"
+            @subscription.update_columns(active: false, deactivated_at: Time.current)
+          end
+        end
+        
+        return false
+      end
+    else
+      Rails.logger.debug "[YouTube::TokenRefresh::Proactive] Token for subscription ##{@subscription.id} is still fresh (expires in #{time_until_expiry.to_i} seconds)"
+      return true
+    end
+  rescue => e
+    Rails.logger.error "[YouTube::TokenRefresh::Proactive] ❌ Unexpected error checking token for subscription ##{@subscription.id}: #{e.message}"
+    Rails.logger.error "[YouTube::TokenRefresh::Proactive] Backtrace: #{e.backtrace.first(3).join('\n')}"
+    return false
   end
 
   # Main method to fetch and update all analytics data for a date range.

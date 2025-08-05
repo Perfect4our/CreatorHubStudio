@@ -57,21 +57,20 @@ class FetchYoutubeAnalyticsJob
         service.fetch_and_store_analytics_data(start_date, end_date)
         Rails.logger.info "[YouTubeJob] ✅ Successfully refreshed data for user ##{user.id}"
 
-        # === NEW: Upsert youtube_daily_metrics from youtube_analytics_data ===
+        # === NEW: Safe upsert youtube_daily_metrics from youtube_analytics_data ===
         analytics_data = subscription.youtube_analytics_data.where(date: start_date..end_date)
         analytics_data.each do |row|
-          YoutubeDailyMetric.upsert({
+          safe_upsert_daily_metric(
             user_id: user.id,
+            subscription_id: subscription.id,
             analytics_date: row.date,
             views: row.views,
             watch_time_hours: row.estimated_minutes_watched.to_f / 60.0,
             subscribers: row.net_subscribers,
             revenue: row.estimated_revenue.to_f,
             api_status: YoutubeDailyMetric.api_statuses[:success],
-            error_message: nil,
-            created_at: row.created_at || Time.current,
-            updated_at: Time.current
-          }, unique_by: :index_yt_daily_metrics_on_user_and_date)
+            error_message: nil
+          )
         end
         # === END NEW ===
 
@@ -136,9 +135,10 @@ class FetchYoutubeAnalyticsJob
   end
 
   # Store metric row ensuring idempotency via upsert
-  def store_youtube_metric(user, date, metric_hash, status = 'valid')
-    YoutubeDailyMetric.upsert({
+  def store_youtube_metric(user, subscription, date, metric_hash, status = 'valid')
+    YoutubeDailyMetric.safe_upsert({
       user_id: user.id,
+      subscription_id: subscription.id,
       analytics_date: date,
       views: metric_hash[:views],
       watch_time_hours: metric_hash[:watch_time_minutes].to_f / 60.0,
@@ -148,7 +148,7 @@ class FetchYoutubeAnalyticsJob
       error_message: nil,
       created_at: Time.current,
       updated_at: Time.current
-    }, unique_by: :index_yt_daily_metrics_on_user_and_date)
+    })
   rescue => e
     Rails.logger.error "[YouTubeJob] Failed to store metric for user ##{user.id} date #{date}: #{e.message}"
     log_error(user, e, 'store_youtube_metric')
@@ -164,5 +164,33 @@ class FetchYoutubeAnalyticsJob
       error_message: exception.message,
       metadata: { backtrace: exception.backtrace.take(5) }
     ) rescue nil
+  end
+
+  # Safe upsert method to prevent PG::UniqueViolation errors
+  def safe_upsert_daily_metric(attributes)
+    begin
+      # Try Rails upsert first
+      YoutubeDailyMetric.upsert(
+        attributes.merge(
+          created_at: Time.current,
+          updated_at: Time.current
+        ),
+        unique_by: [:subscription_id, :analytics_date]
+      )
+    rescue NoMethodError, ActiveRecord::RecordNotUnique, PG::UniqueViolation => e
+      Rails.logger.warn "[YouTubeJob] Upsert failed, using find_or_initialize_by: #{e.message}"
+      
+      # Fallback: find existing record and update it
+      metric = YoutubeDailyMetric.find_or_initialize_by(
+        subscription_id: attributes[:subscription_id],
+        analytics_date: attributes[:analytics_date]
+      )
+      
+      metric.assign_attributes(attributes.except(:subscription_id, :analytics_date))
+      metric.updated_at = Time.current
+      metric.save!
+      
+      Rails.logger.info "[YouTubeJob] Successfully saved metric via fallback method"
+    end
   end
 end 

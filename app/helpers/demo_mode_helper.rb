@@ -6,7 +6,12 @@ module DemoModeHelper
       return current_user.demo_mode?
     end
 
-    DemoMode.enabled?
+    begin
+      DemoMode.enabled?
+    rescue NameError
+      # Fallback if DemoMode module isn't loaded
+      ENV['CREATORHUB_DEMO_MODE'] == 'true'
+    end
   end
 end
 

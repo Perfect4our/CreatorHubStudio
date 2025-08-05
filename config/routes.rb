@@ -69,7 +69,6 @@ Rails.application.routes.draw do
   # OAuth callbacks (handle provider response)
   get "/auth/tiktok/callback", to: "subscriptions#tiktok_callback", as: :auth_tiktok_callback
   get "/auth/youtube/callback", to: "subscriptions#youtube_callback", as: :auth_youtube_callback
-  get '/auth/youtube/connecting', to: 'subscriptions#youtube_connecting', as: :youtube_connecting
   
   # Generic OAuth callback that determines platform
   get "/auth/:platform/callback", to: "subscriptions#create"

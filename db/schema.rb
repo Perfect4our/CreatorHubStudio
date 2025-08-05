@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2025_07_25_170010) do
+ActiveRecord::Schema[8.0].define(version: 2025_08_05_103402) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -97,6 +97,9 @@ ActiveRecord::Schema[8.0].define(version: 2025_07_25_170010) do
     t.text "analytics_sync_error"
     t.integer "token_refresh_failures", default: 0
     t.text "last_error"
+    t.datetime "deactivated_at"
+    t.datetime "last_synced_at"
+    t.boolean "initial_jobs_enqueued", default: false, null: false
     t.index ["last_analytics_sync"], name: "index_subscriptions_on_last_analytics_sync"
     t.index ["token_refresh_failures"], name: "index_subscriptions_on_token_refresh_failures"
     t.index ["user_id", "active"], name: "index_subscriptions_on_user_and_active"
@@ -273,7 +276,10 @@ ActiveRecord::Schema[8.0].define(version: 2025_07_25_170010) do
     t.integer "revenue_cents"
     t.string "source"
     t.string "status"
+    t.bigint "subscription_id"
     t.index ["channel_id", "date"], name: "index_yt_daily_metrics_on_channel_and_date"
+    t.index ["subscription_id", "analytics_date"], name: "idx_on_subscription_id_analytics_date_c1f4bc0359", unique: true
+    t.index ["subscription_id"], name: "index_youtube_daily_metrics_on_subscription_id"
     t.index ["user_id", "analytics_date"], name: "index_yt_daily_metrics_on_user_and_date", unique: true
     t.index ["user_id"], name: "index_youtube_daily_metrics_on_user_id"
   end
@@ -347,6 +353,7 @@ ActiveRecord::Schema[8.0].define(version: 2025_07_25_170010) do
   add_foreign_key "youtube_analytics_snapshots", "users"
   add_foreign_key "youtube_api_logs", "users"
   add_foreign_key "youtube_channel_stats", "users"
+  add_foreign_key "youtube_daily_metrics", "subscriptions"
   add_foreign_key "youtube_daily_metrics", "users"
   add_foreign_key "youtube_summaries", "users"
   add_foreign_key "youtube_videos", "subscriptions"

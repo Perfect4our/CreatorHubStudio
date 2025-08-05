@@ -1,36 +1,164 @@
 class FetchYoutubeVideosJob
   include Sidekiq::Worker
-  sidekiq_options queue: :default
+  sidekiq_options queue: :default, retry: 3
+
+  MAX_VIDEOS = 100
+  CHUNK_SIZE = 20
 
   def perform(subscription_id)
-    Rails.logger.info "🎬 [FetchYoutubeVideosJob] Starting video fetch for subscription #{subscription_id}"
-    subscription = Subscription.find(subscription_id)
-    Rails.logger.info "🎬 [FetchYoutubeVideosJob] Found subscription: #{subscription.platform} - #{subscription.account_name}"
-    Rails.logger.info "🎬 [FetchYoutubeVideosJob] Channel ID: #{subscription.channel_id}"
-    Rails.logger.info "🎬 [FetchYoutubeVideosJob] Auth token present: #{subscription.auth_token.present?}"
+    start_time = Time.current
+    Rails.logger.info "[YouTube::VideosJob] 🎬 Starting video fetch for subscription #{subscription_id}"
+    
+    # Find and validate subscription
+    subscription = Subscription.find_by(id: subscription_id)
+    unless subscription
+      Rails.logger.info "[YouTube::VideosJob] ⏭️ Subscription #{subscription_id} not found (likely deleted/reconnected) - skipping job"
+      return
+    end
+    
+    unless subscription.platform == 'youtube'
+      Rails.logger.error "[YouTube::VideosJob] ❌ Subscription #{subscription_id} is not YouTube platform (#{subscription.platform})"
+      return
+    end
+    
+    unless subscription.active?
+      Rails.logger.info "[YouTube::VideosJob] ⏸️ Subscription #{subscription_id} is inactive - skipping"
+      return
+    end
+    
+    Rails.logger.info "[YouTube::VideosJob] 📋 Found subscription: #{subscription.account_name} (Channel: #{subscription.channel_id})"
+    Rails.logger.info "[YouTube::VideosJob] 🔑 Auth token present: #{subscription.auth_token.present?}"
+    
+    # Check for demo mode
+    if ENV['DEMO_MODE'] == 'true'
+      Rails.logger.info "[YouTube::VideosJob] 🏃 Demo mode enabled - skipping real video fetch"
+      return
+    end
     
     youtube_service = YoutubeService.new(subscription)
-    videos_data = youtube_service.get_videos(100)
-    Rails.logger.info "🎬 [FetchYoutubeVideosJob] Retrieved #{videos_data.length} videos from API"
     
-    videos_data.each do |vid|
-      YoutubeVideo.upsert({
-        subscription_id: subscription.id,
-        video_id: vid[:video_id],
-        title: vid[:title],
-        description: vid[:description],
-        view_count: vid[:view_count],
-        like_count: vid[:like_count],
-        comment_count: vid[:comment_count],
-        published_at: vid[:published_at],
-        thumbnail_url: vid[:thumbnail_url],
-        created_at: Time.current,
-        updated_at: Time.current
-      }, unique_by: [:subscription_id, :video_id])
+    # Proactively refresh token if needed
+    unless youtube_service.refresh_access_token_if_needed
+      Rails.logger.error "[YouTube::VideosJob] ❌ Token refresh failed for subscription #{subscription_id} - marking as inactive"
+      subscription.update_columns(active: false, deactivated_at: Time.current)
+      return
     end
-    Rails.logger.info "Fetched #{videos_data.count} videos for subscription #{subscription.id}"
+
+    Rails.logger.info "[YouTube::VideosJob] 🔑 Token validated - proceeding with video fetch"
+    
+    # Fetch videos with error handling
+    begin
+      videos_data = youtube_service.get_videos(MAX_VIDEOS)
+      Rails.logger.info "[YouTube::VideosJob] 📥 Retrieved #{videos_data.length} videos from API"
+      
+      if videos_data.empty?
+        Rails.logger.warn "[YouTube::VideosJob] ⚠️ No videos returned from API for subscription #{subscription_id}"
+        return
+      end
+      
+    rescue => e
+      Rails.logger.error "[YouTube::VideosJob] ❌ Failed to fetch videos from API: #{e.message}"
+      raise e # Re-raise to trigger Sidekiq retry
+    end
+    
+    # Process videos in chunks for better performance and error recovery
+    upsert_count = 0
+    error_count = 0
+    
+    videos_data.each_slice(CHUNK_SIZE).with_index do |video_chunk, chunk_index|
+      Rails.logger.debug "[YouTube::VideosJob] 📦 Processing chunk #{chunk_index + 1} (#{video_chunk.size} videos)"
+      
+      begin
+        video_chunk.each do |vid|
+          # Validate required fields
+          next unless vid[:video_id].present?
+          
+          begin
+            safe_upsert_video({
+              subscription_id: subscription.id,
+              video_id: vid[:video_id],
+              title: vid[:title] || 'Untitled Video',
+              description: vid[:description] || '',
+              view_count: vid[:view_count] || 0,
+              like_count: vid[:like_count] || 0,
+              comment_count: vid[:comment_count] || 0,
+              published_at: vid[:published_at] || Time.current,
+              thumbnail_url: vid[:thumbnail_url] || ''
+            })
+            
+            upsert_count += 1
+          rescue => e
+            error_count += 1
+            Rails.logger.warn "[YouTube::VideosJob] ⚠️ Failed to upsert video #{vid[:video_id]}: #{e.message}"
+          end
+        end
+        
+      rescue => e
+        Rails.logger.error "[YouTube::VideosJob] ❌ Failed to process video chunk #{chunk_index + 1}: #{e.message}"
+        # Continue with next chunk instead of failing entire job
+        error_count += video_chunk.size
+      end
+    end
+    
+    # Update last sync timestamp
+    subscription.update_column(:last_synced_at, Time.current) if subscription.respond_to?(:last_synced_at)
+    
+    duration = Time.current - start_time
+    Rails.logger.info "[YouTube::VideosJob] ✅ Completed video fetch for subscription #{subscription_id} in #{duration.round(2)}s"
+    Rails.logger.info "[YouTube::VideosJob] 📊 Results: #{upsert_count} videos processed, #{error_count} errors"
+    
+    # Log warning if high error rate
+    if error_count > 0 && error_count.to_f / videos_data.size > 0.1
+      Rails.logger.warn "[YouTube::VideosJob] ⚠️ High error rate: #{error_count}/#{videos_data.size} videos failed to process"
+    end
+    
   rescue => e
-    Rails.logger.error "FetchYoutubeVideosJob failed for subscription #{subscription_id}: #{e.message}"
-    Rails.logger.error "FetchYoutubeVideosJob error details: #{e.backtrace.first(3).join('\n')}"
+    duration = Time.current - start_time
+    Rails.logger.error "[YouTube::VideosJob] ❌ Fatal error after #{duration.round(2)}s for subscription #{subscription_id}: #{e.class.name} - #{e.message}"
+    Rails.logger.error "[YouTube::VideosJob] Backtrace: #{e.backtrace.first(5).join('\n')}"
+    
+    # Handle specific error types
+    case e
+    when ActiveRecord::RecordNotFound
+      Rails.logger.error "[YouTube::VideosJob] Subscription was deleted - not retrying"
+      return
+    when Net::TimeoutError, Net::ReadTimeoutError, Errno::ECONNRESET
+      Rails.logger.warn "[YouTube::VideosJob] Network error - will retry with exponential backoff"
+    else
+      Rails.logger.warn "[YouTube::VideosJob] Unknown error - will retry with exponential backoff"
+    end
+    
+    # Re-raise to trigger Sidekiq retry with exponential backoff
+    raise e
+  end
+
+  private
+
+  # Safe upsert method to prevent PG::UniqueViolation errors
+  def safe_upsert_video(attributes)
+    begin
+      # Try Rails upsert first
+      YoutubeVideo.upsert(
+        attributes.merge(
+          created_at: Time.current,
+          updated_at: Time.current
+        ),
+        unique_by: [:subscription_id, :video_id]
+      )
+    rescue NoMethodError, ActiveRecord::RecordNotUnique, PG::UniqueViolation => e
+      Rails.logger.warn "[YouTube::VideosJob] Upsert failed, using find_or_initialize_by: #{e.message}"
+      
+      # Fallback: find existing record and update it
+      video = YoutubeVideo.find_or_initialize_by(
+        subscription_id: attributes[:subscription_id],
+        video_id: attributes[:video_id]
+      )
+      
+      video.assign_attributes(attributes.except(:subscription_id, :video_id))
+      video.updated_at = Time.current
+      video.save!
+      
+      Rails.logger.info "[YouTube::VideosJob] Successfully saved video via fallback method"
+    end
   end
 end 

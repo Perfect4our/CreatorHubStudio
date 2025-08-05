@@ -6,6 +6,7 @@ class Subscription < ApplicationRecord
   has_many :daily_stats, dependent: :destroy
   has_many :daily_view_trackings, dependent: :destroy
   has_many :youtube_analytics_data, class_name: 'YoutubeAnalyticsData', dependent: :destroy
+  has_many :youtube_daily_metrics, dependent: :destroy
   
   validates :tiktok_uid, presence: true, if: -> { platform == 'tiktok' }
   validates :auth_token, presence: true
@@ -176,6 +177,16 @@ class Subscription < ApplicationRecord
     platform == 'youtube' &&
       (!scope.to_s.include?('youtube.readonly') ||
        !scope.to_s.include?('yt-analytics.readonly'))
+  end
+
+  # Mark that initial background jobs have been enqueued for this subscription
+  def mark_initial_jobs_enqueued!
+    update!(initial_jobs_enqueued: true, last_synced_at: Time.current)
+  end
+
+  # Check if initial jobs need to be enqueued
+  def needs_initial_jobs?
+    !initial_jobs_enqueued?
   end
 
   private

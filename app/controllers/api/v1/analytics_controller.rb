@@ -118,9 +118,9 @@ module Api
         end
         
         # Calculate real KPI data
-        Rails.logger.info "🔍 KPI API: Calculating data for #{subscriptions.count} subscriptions, period: #{start_date} to #{end_date}"
+        Rails.logger.info "[KPI::API] 🔍 Calculating data for #{subscriptions.count} subscriptions, period: #{start_date} to #{end_date}"
         kpi_data = calculate_kpi_summary(subscriptions, start_date, end_date)
-        Rails.logger.info "📊 KPI API: Calculated data: #{kpi_data.inspect}"
+        Rails.logger.info "[KPI::API] 📊 Calculated data: #{kpi_data.inspect}"
         
         # Calculate previous period for comparison
         period_length = (end_date - start_date).days + 1
@@ -136,8 +136,23 @@ module Api
           revenue: calculate_percentage_change(kpi_data[:revenue], prev_kpi_data[:revenue])
         }
         
+        # Determine loading state using NEW logic (matching dashboard)
+        subscription_ids = subscriptions.pluck(:id)
+        has_data = kpi_data[:views] > 0 || kpi_data[:subscribers].abs > 0 || kpi_data[:revenue] > 0
+        jobs_running = current_user.youtube_jobs_running?
+        any_subscription_needs_jobs = subscriptions.any?(&:needs_initial_jobs?)
+        loading = (!has_data && subscription_ids.any? && (jobs_running || any_subscription_needs_jobs))
+        
+        Rails.logger.info "[KPI::API] 📊 Loading state analysis:"
+        Rails.logger.info "[KPI::API]   has_data=#{has_data}"
+        Rails.logger.info "[KPI::API]   jobs_running=#{jobs_running}"
+        Rails.logger.info "[KPI::API]   any_subscription_needs_jobs=#{any_subscription_needs_jobs}"
+        Rails.logger.info "[KPI::API]   subscription_ids=#{subscription_ids.inspect}"
+        Rails.logger.info "[KPI::API]   loading=#{loading}"
+        
         render json: {
           success: true,
+          loading: loading,
           period: period,
           platform: platform || 'all',
           date_range: {
@@ -262,60 +277,80 @@ module Api
       end
       
       def calculate_kpi_summary(subscriptions, start_date, end_date)
-        total_views = 0
-        total_watch_time = 0
-        total_subscribers = 0
-        total_revenue = 0
+        Rails.logger.info "[KPI::API] 📊 Calculating KPI summary for #{subscriptions.count} subscriptions"
+        Rails.logger.info "[KPI::API] 📊 Date range: #{start_date} to #{end_date}"
         
-        subscriptions.find_each do |subscription|
-          # ALWAYS prioritize daily_view_trackings data (much richer and more accurate)
-          view_trackings = subscription.daily_view_trackings
-                                      .where(tracked_date: start_date..end_date)
-                                      .order(:tracked_date)
+        # Use the SAME data source and logic as the dashboard for consistency
+        subscription_ids = subscriptions.pluck(:id)
+        
+        if subscription_ids.any?
+          total_views = 0
+          total_watch_time = 0
+          total_subscribers = 0
+          total_revenue = 0
           
-          if view_trackings.any?
-            Rails.logger.info "📊 Using daily_view_trackings: #{view_trackings.count} records"
-            # Sum daily gains over the period for total metrics
-            total_views += view_trackings.sum(&:daily_view_gain) || 0
-            total_subscribers += view_trackings.sum(&:daily_subscriber_gain) || 0
-            total_revenue += view_trackings.sum { |t| t.estimated_revenue&.to_f || 0 }
+          subscriptions.find_each do |subscription|
+            # Try daily_view_trackings first (same as dashboard and chart)
+            view_trackings = subscription.daily_view_trackings
+                                        .where(tracked_date: start_date..end_date)
+                                        .order(:tracked_date)
             
-            # For watch time, estimate from views (YouTube avg ~4 minutes per view)
-            daily_views = view_trackings.sum(&:daily_view_gain) || 0
-            total_watch_time += (daily_views * 4.0 / 60.0) # Convert to hours
-            
-            Rails.logger.info "💰 Calculated - Views: #{total_views}, Subscribers: #{total_subscribers}, Revenue: #{total_revenue}, Watch Time: #{total_watch_time}"
-          else
-            Rails.logger.info "⚠️ No daily_view_trackings found, falling back to daily_stats"
-            # Only fallback to daily_stats if NO tracking data exists
-            daily_stats = subscription.daily_stats
-                                     .where(date: start_date..end_date)
-                                     .order(:date)
-            
-            if daily_stats.any?
-              # For daily stats, we need to calculate gains between first and last
-              first_stat = daily_stats.first
-              last_stat = daily_stats.last
+            if view_trackings.any?
+              Rails.logger.info "[KPI::API] 📊 Using daily_view_trackings for subscription #{subscription.id}: #{view_trackings.count} records"
               
-              total_views += (last_stat.views || 0) - (first_stat.views || 0)
-              total_subscribers += (last_stat.followers || 0) - (first_stat.followers || 0)
-              total_revenue += daily_stats.sum { |s| s.revenue&.to_f || 0 }
+              # Sum the daily gains to get total for period (same as dashboard)
+              period_views = view_trackings.sum(&:daily_view_gain) || 0
+              period_subs = view_trackings.sum(&:daily_subscriber_gain) || 0
+              period_revenue = view_trackings.sum { |t| t.estimated_revenue&.to_f || 0 }
               
-              # Estimate watch time from view gains
-              view_gain = (last_stat.views || 0) - (first_stat.views || 0)
-              total_watch_time += (view_gain * 4.0 / 60.0)
+              total_views += period_views
+              total_subscribers += period_subs
+              total_revenue += period_revenue
+              
+              # Estimate watch time from views (YouTube avg ~4 minutes per view)
+              total_watch_time += (period_views * 4.0 / 60.0)
+              
+              Rails.logger.info "[KPI::API] 📊   Subscription #{subscription.id}: +#{period_views} views, +#{period_subs} subs, +$#{period_revenue.round(2)} revenue"
             else
-              Rails.logger.info "❌ No data found in either source"
+              # Fallback to daily_stats (same as dashboard and chart)
+              Rails.logger.info "[KPI::API] 📊 Fallback to daily_stats for subscription #{subscription.id}"
+              daily_stats = subscription.daily_stats
+                                         .where(date: start_date..end_date)
+                                         .order(:date)
+              
+              if daily_stats.any?
+                # Calculate period gains from first to last stat
+                first_stat = daily_stats.first
+                last_stat = daily_stats.last
+                
+                period_views = (last_stat.views || 0) - (first_stat.views || 0)
+                period_subs = (last_stat.followers || 0) - (first_stat.followers || 0)
+                period_revenue = daily_stats.sum { |s| s.revenue&.to_f || 0 }
+                
+                total_views += [period_views, 0].max  # Don't count negative view changes
+                total_subscribers += period_subs
+                total_revenue += period_revenue
+                
+                # Estimate watch time from view gains
+                total_watch_time += ([period_views, 0].max * 4.0 / 60.0)
+                
+                Rails.logger.info "[KPI::API] 📊   Subscription #{subscription.id} (fallback): +#{period_views} views, +#{period_subs} subs, +$#{period_revenue.round(2)} revenue"
+              end
             end
           end
+        else
+          total_views = total_watch_time = total_subscribers = total_revenue = 0
         end
         
-        {
+        result = {
           views: total_views.to_i,
           watch_time: total_watch_time.round(1),
           subscribers: total_subscribers.to_i,
           revenue: total_revenue.round(2)
         }
+        
+        Rails.logger.info "[KPI::API] 📊 Final KPI summary: #{result}"
+        result
       end
       
       def calculate_percentage_change(current, previous)

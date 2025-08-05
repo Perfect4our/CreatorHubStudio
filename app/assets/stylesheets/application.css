@@ -276,3 +276,198 @@ body {
     border-radius: 12px;
   }
 }
+
+/* Multi-Channel Selector Styles */
+.channel-selector {
+  position: relative;
+  display: inline-block;
+}
+
+.channel-selector-btn {
+  display: flex;
+  align-items: center;
+  min-width: 150px;
+  justify-content: space-between;
+}
+
+.channel-selector-menu {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  background: white;
+  border: 1px solid #dee2e6;
+  border-radius: 0.375rem;
+  box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+  min-width: 250px;
+  z-index: 1000;
+}
+
+.channel-selector-menu.show {
+  display: block;
+}
+
+.channel-selector-header {
+  padding: 0.5rem 1rem;
+  font-weight: 600;
+  border-bottom: 1px solid #dee2e6;
+  background-color: #f8f9fa;
+  font-size: 0.875rem;
+  color: #6c757d;
+}
+
+.channel-selector-item {
+  display: flex;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  text-decoration: none;
+  color: #212529;
+  border: none;
+  background: none;
+  width: 100%;
+  text-align: left;
+  transition: background-color 0.2s ease;
+}
+
+.channel-selector-item:hover {
+  background-color: #f8f9fa;
+  color: #212529;
+  text-decoration: none;
+}
+
+.channel-selector-item.active {
+  background-color: #e7f3ff;
+  color: #0d6efd;
+  font-weight: 500;
+}
+
+.channel-selector-divider {
+  height: 1px;
+  background-color: #dee2e6;
+  margin: 0.25rem 0;
+}
+
+/* Dark mode support for channel selector */
+[data-theme="dark"] .channel-selector-menu {
+  background: var(--card-bg);
+  border-color: var(--border-color);
+}
+
+[data-theme="dark"] .channel-selector-header {
+  background-color: #2d2d2d;
+  color: #adb5bd;
+  border-color: var(--border-color);
+}
+
+[data-theme="dark"] .channel-selector-item {
+  color: var(--text-color);
+}
+
+[data-theme="dark"] .channel-selector-item:hover {
+  background-color: #2d2d2d;
+  color: var(--text-color);
+}
+
+[data-theme="dark"] .channel-selector-item.active {
+  background-color: #1e3a8a;
+  color: #93c5fd;
+}
+
+[data-theme="dark"] .channel-selector-divider {
+  background-color: var(--border-color);
+}
+
+/* Full-Screen Loading Overlay */
+.dashboard-loading-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  animation: fadeInOverlay 0.3s ease-out;
+}
+
+.dashboard-loading-content {
+  text-align: center;
+  max-width: 500px;
+  padding: 2rem;
+  animation: slideInUp 0.5s ease-out 0.1s both;
+}
+
+.dashboard-loading-overlay .spinner-border {
+  border-width: 0.3rem;
+  animation: spin 1s linear infinite;
+}
+
+.dashboard-loading-overlay .btn-outline-light {
+  border: 2px solid rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.1);
+  transition: all 0.3s ease;
+}
+
+.dashboard-loading-overlay .btn-outline-light:hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.8);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
+}
+
+/* Blur effect for content behind overlay when loading is active */
+[data-metrics-loader-loading-value="true"] .main-content > .row {
+  filter: blur(3px);
+  pointer-events: none;
+  transition: filter 0.3s ease;
+}
+
+/* Animations */
+@keyframes fadeInOverlay {
+  from {
+    opacity: 0;
+    backdrop-filter: blur(0px);
+    -webkit-backdrop-filter: blur(0px);
+  }
+  to {
+    opacity: 1;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+}
+
+@keyframes slideInUp {
+  from {
+    transform: translateY(30px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* Mobile optimizations for loading overlay */
+@media (max-width: 768px) {
+  .dashboard-loading-content {
+    padding: 1.5rem;
+    max-width: 90vw;
+  }
+  
+  .dashboard-loading-content h3 {
+    font-size: 1.5rem;
+  }
+  
+  .dashboard-loading-content p {
+    font-size: 0.9rem;
+  }
+  
+  .dashboard-loading-overlay .btn-outline-light {
+    font-size: 0.9rem;
+    padding: 0.75rem 1.5rem;
+  }
+}
