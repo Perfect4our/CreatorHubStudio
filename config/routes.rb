@@ -119,6 +119,9 @@ Rails.application.routes.draw do
       get 'youtube_daily_metrics', to: 'youtube_daily_metrics#index'
       post 'youtube_daily_metrics/refresh', to: 'youtube_daily_metrics#refresh'
       get 'youtube_daily_metrics/refresh_status', to: 'youtube_daily_metrics#refresh_status'
+      
+      # Platform insights endpoints
+      get 'platform_insights', to: 'platform_insights#index'
     end
   end
   

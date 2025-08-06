@@ -10,7 +10,7 @@ export default class extends Controller {
     
     // Set default refresh interval if not provided
     if (!this.hasRefreshIntervalValue) {
-      this.refreshIntervalValue = 4000 // 4 seconds for balance between responsiveness and server load
+      this.refreshIntervalValue = 1500 // 1.5 seconds for very fast job completion detection
     }
 
     // Initialize polling state
@@ -46,9 +46,18 @@ export default class extends Controller {
     // Track when polling started
     this.pollingStartTime = Date.now()
     this.consecutiveErrors = 0
+    this.pollCount = 0
     
     this.pollingInterval = setInterval(() => {
+      this.pollCount++
       this.checkForUpdates()
+      
+      // Emergency auto-refresh after 30 seconds of polling (20 polls at 1.5s each)
+      if (this.pollCount >= 20) {
+        console.log("⚠️ Emergency auto-refresh after 30 seconds of polling")
+        this.stopPolling()
+        this.refreshPage()
+      }
     }, this.refreshIntervalValue)
   }
 
@@ -87,22 +96,43 @@ export default class extends Controller {
         loading: data.loading,
         has_kpis: !!data.kpis,
         period: data.period,
-        platform: data.platform
+        platform: data.platform,
+        full_response: data
       })
       
-      if (data.success && !data.loading) {
-        console.log("✅ Jobs completed (loading: false), refreshing page...")
-        this.consecutiveErrors = 0 // Reset error count on success
+      // Very aggressive completion detection - refresh if ANY of these conditions are met:
+      const shouldRefresh = (
+        (data.success && data.loading === false) ||                    // API says not loading
+        (data.kpis && this.hasDataBeenLoaded(data.kpis)) ||           // We have meaningful data  
+        (data.success && data.kpis && data.kpis.views && data.kpis.views.value > 0) // We have any views
+      )
+      
+      if (shouldRefresh) {
+        console.log("✅ Jobs completed - triggering refresh! Conditions:", {
+          "loading_false": data.success && data.loading === false,
+          "has_data": data.kpis && this.hasDataBeenLoaded(data.kpis),
+          "has_views": data.success && data.kpis && data.kpis.views && data.kpis.views.value > 0
+        })
+        this.consecutiveErrors = 0
+        this.stopPolling()
+        
+        // Force page refresh to show completed data
+        console.log("🔄 Force refreshing page to show completed data...")
         this.refreshPage()
-      } else if (data.loading) {
+        
+      } else if (data.loading === true) {
         console.log("⏳ Jobs still running (loading: true)...")
-        this.consecutiveErrors = 0 // Reset error count on successful API call
+        this.consecutiveErrors = 0
       } else if (!data.success) {
         console.log("❌ API response not successful:", data)
         this.consecutiveErrors++
       } else {
-        console.log("⏳ Data still loading (success but no loading field)...")
-        this.consecutiveErrors = 0 // Reset error count on successful API call
+        console.log("⏳ Still waiting for data completion... Current state:", {
+          success: data.success,
+          loading: data.loading,
+          has_kpis: !!data.kpis
+        })
+        this.consecutiveErrors = 0
       }
       
     } catch (error) {
@@ -123,6 +153,7 @@ export default class extends Controller {
     const hasRevenue = kpis.revenue && kpis.revenue.value > 0
     
     // Consider data loaded if we have any meaningful metrics (including negative subscriber changes)
+    // Also consider loaded if we have zero values but they're from actual API data (not missing data)
     return hasViews || hasSubscribers || hasRevenue
   }
 
@@ -156,13 +187,13 @@ export default class extends Controller {
   }
 
   handlePollingError(error) {
-    // Stop polling after 5 minutes OR 10 consecutive errors
+    // Stop polling after 3 minutes OR 5 consecutive errors (more aggressive)
     const pollingDuration = this.pollingStartTime ? Date.now() - this.pollingStartTime : 0
-    const tooManyErrors = this.consecutiveErrors >= 10
-    const tooLongRunning = pollingDuration > 300000 // 5 minutes
+    const tooManyErrors = this.consecutiveErrors >= 5
+    const tooLongRunning = pollingDuration > 180000 // 3 minutes
     
     if (tooManyErrors || tooLongRunning) {
-      const reason = tooManyErrors ? `${this.consecutiveErrors} consecutive errors` : '5 minutes timeout'
+      const reason = tooManyErrors ? `${this.consecutiveErrors} consecutive errors` : '3 minutes timeout'
       console.warn(`⚠️ Polling stopped due to ${reason}`)
       this.stopPolling()
       this.showErrorState(error, reason)
@@ -189,6 +220,157 @@ export default class extends Controller {
     }
   }
 
+  // Update dashboard content dynamically without full page refresh
+  async updateDashboardContent(apiData) {
+    try {
+      console.log("🔄 Updating dashboard content dynamically...")
+      
+      // Update KPI cards if we have the data
+      if (apiData.kpis) {
+        this.updateKPICards(apiData.kpis)
+      }
+      
+      // Fetch and update chart data
+      await this.updateChartData()
+      
+      // Update any other dynamic content
+      this.updateLastSyncTime()
+      
+      console.log("✅ Dashboard content updated successfully")
+    } catch (error) {
+      console.error("❌ Failed to update dashboard content:", error)
+      // Fallback to page refresh if dynamic update fails
+      this.refreshPage()
+    }
+  }
+  
+  updateKPICards(kpis) {
+    console.log("📊 Updating KPI cards with:", kpis)
+    
+    // Update Views KPI
+    if (kpis.views) {
+      const viewsElement = document.querySelector('[data-kpi="views"] .kpi-value')
+      const viewsChangeElement = document.querySelector('[data-kpi="views"] .kpi-change')
+      if (viewsElement) {
+        viewsElement.textContent = this.formatNumber(kpis.views.value || 0)
+        if (viewsChangeElement && kpis.views.change !== undefined) {
+          this.updateChangeIndicator(viewsChangeElement, kpis.views.change)
+        }
+      }
+    }
+    
+    // Update Subscribers KPI
+    if (kpis.subscribers) {
+      const subsElement = document.querySelector('[data-kpi="subscribers"] .kpi-value')
+      const subsChangeElement = document.querySelector('[data-kpi="subscribers"] .kpi-change')
+      if (subsElement) {
+        subsElement.textContent = this.formatNumber(kpis.subscribers.value || 0)
+        if (subsChangeElement && kpis.subscribers.change !== undefined) {
+          this.updateChangeIndicator(subsChangeElement, kpis.subscribers.change)
+        }
+      }
+    }
+    
+    // Update Watch Time KPI
+    if (kpis.watch_time) {
+      const watchTimeElement = document.querySelector('[data-kpi="watch_time"] .kpi-value')
+      const watchTimeChangeElement = document.querySelector('[data-kpi="watch_time"] .kpi-change')
+      if (watchTimeElement) {
+        const hours = Math.round(kpis.watch_time.value || 0)
+        watchTimeElement.textContent = `${hours}h`
+        if (watchTimeChangeElement && kpis.watch_time.change !== undefined) {
+          this.updateChangeIndicator(watchTimeChangeElement, kpis.watch_time.change)
+        }
+      }
+    }
+    
+    // Update Revenue KPI
+    if (kpis.revenue) {
+      const revenueElement = document.querySelector('[data-kpi="revenue"] .kpi-value')
+      const revenueChangeElement = document.querySelector('[data-kpi="revenue"] .kpi-change')
+      if (revenueElement) {
+        revenueElement.textContent = `$${(kpis.revenue.value || 0).toFixed(2)}`
+        if (revenueChangeElement && kpis.revenue.change !== undefined) {
+          this.updateChangeIndicator(revenueChangeElement, kpis.revenue.change)
+        }
+      }
+    }
+  }
+  
+  updateChangeIndicator(element, change) {
+    // Remove existing classes
+    element.classList.remove('text-success', 'text-danger', 'text-muted')
+    
+    if (change > 0) {
+      element.classList.add('text-success')
+      element.innerHTML = `<i class="fas fa-arrow-up me-1"></i>+${change.toFixed(1)}%`
+    } else if (change < 0) {
+      element.classList.add('text-danger')
+      element.innerHTML = `<i class="fas fa-arrow-down me-1"></i>${change.toFixed(1)}%`
+    } else {
+      element.classList.add('text-muted')
+      element.innerHTML = `<i class="fas fa-minus me-1"></i>0%`
+    }
+  }
+  
+  async updateChartData() {
+    try {
+      console.log("📈 Fetching updated chart data...")
+      
+      // Get current URL parameters to maintain filters
+      const urlParams = new URLSearchParams(window.location.search)
+      const chartUrl = `/api/v1/youtube_daily_metrics?${urlParams.toString()}`
+      
+      const response = await fetch(chartUrl, {
+        method: 'GET',
+        headers: {
+          'Accept': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest'
+        }
+      })
+      
+      if (response.ok) {
+        const chartData = await response.json()
+        console.log("📊 Chart data received:", chartData)
+        
+        // Trigger chart update via custom event
+        if (chartData.success && chartData.metrics) {
+          this.triggerChartUpdate(chartData.metrics)
+        }
+      }
+    } catch (error) {
+      console.error("❌ Failed to update chart data:", error)
+    }
+  }
+  
+  triggerChartUpdate(metrics) {
+    // Dispatch custom event for chart controllers to listen to
+    const event = new CustomEvent('dashboard:chart-update', {
+      detail: { metrics: metrics },
+      bubbles: true
+    })
+    document.dispatchEvent(event)
+    console.log("📡 Chart update event dispatched")
+  }
+  
+  updateLastSyncTime() {
+    // Update "Last updated" timestamp if it exists
+    const lastUpdatedElement = document.querySelector('.last-updated-time')
+    if (lastUpdatedElement) {
+      const now = new Date()
+      lastUpdatedElement.textContent = `Last updated: ${now.toLocaleTimeString()}`
+    }
+  }
+  
+  formatNumber(num) {
+    if (num >= 1000000) {
+      return (num / 1000000).toFixed(1) + 'M'
+    } else if (num >= 1000) {
+      return (num / 1000).toFixed(1) + 'K'
+    }
+    return num.toString()
+  }
+  
   // Manual refresh triggered by user
   refresh() {
     console.log("🔄 Manual refresh triggered - restarting polling")

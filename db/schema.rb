@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2025_08_05_103402) do
+ActiveRecord::Schema[8.0].define(version: 2025_08_06_012447) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -100,6 +100,12 @@ ActiveRecord::Schema[8.0].define(version: 2025_08_05_103402) do
     t.datetime "deactivated_at"
     t.datetime "last_synced_at"
     t.boolean "initial_jobs_enqueued", default: false, null: false
+    t.bigint "current_subscriber_count", default: 0
+    t.integer "daily_subscriber_gain", default: 0
+    t.integer "daily_subscriber_loss", default: 0
+    t.datetime "subscriber_count_updated_at"
+    t.float "hourly_subscriber_velocity"
+    t.datetime "last_velocity_check"
     t.index ["last_analytics_sync"], name: "index_subscriptions_on_last_analytics_sync"
     t.index ["token_refresh_failures"], name: "index_subscriptions_on_token_refresh_failures"
     t.index ["user_id", "active"], name: "index_subscriptions_on_user_and_active"
@@ -280,7 +286,6 @@ ActiveRecord::Schema[8.0].define(version: 2025_08_05_103402) do
     t.index ["channel_id", "date"], name: "index_yt_daily_metrics_on_channel_and_date"
     t.index ["subscription_id", "analytics_date"], name: "idx_on_subscription_id_analytics_date_c1f4bc0359", unique: true
     t.index ["subscription_id"], name: "index_youtube_daily_metrics_on_subscription_id"
-    t.index ["user_id", "analytics_date"], name: "index_yt_daily_metrics_on_user_and_date", unique: true
     t.index ["user_id"], name: "index_youtube_daily_metrics_on_user_id"
   end
 

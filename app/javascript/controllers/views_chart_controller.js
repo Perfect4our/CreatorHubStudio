@@ -9,7 +9,8 @@ export default class extends Controller {
     dataEndpoint: String,
     refreshEndpoint: String,
     demoMetrics: Array,
-    demoSummary: Object
+    demoSummary: Object,
+    channelCount: Number
   }
 
   connect() {
@@ -55,7 +56,35 @@ export default class extends Controller {
       return;
     }
     
-    const dataUrl = this.hasDataEndpointValue ? this.dataEndpointValue : "/api/v1/youtube_daily_metrics";
+    // Check URL parameters to determine if viewing specific channel or all channels
+    const urlParams = new URLSearchParams(window.location.search);
+    const channelParam = urlParams.get('channel');
+    const channelCount = this.hasChannelCountValue ? this.channelCountValue : 1;
+    
+    // Determine API mode based on channel selection and channel count
+    const isViewingSpecificChannel = channelParam && channelParam !== 'all';
+    const isMultiChannel = !isViewingSpecificChannel && channelCount > 1;
+    
+    console.log('🎯 Channel detection:', { 
+      channelParam, 
+      channelCount, 
+      isViewingSpecificChannel, 
+      isMultiChannel 
+    });
+    
+    const baseUrl = this.hasDataEndpointValue ? this.dataEndpointValue : "/api/v1/youtube_daily_metrics";
+    let dataUrl;
+    
+    if (isViewingSpecificChannel) {
+      // Single-channel mode with specific channel
+      dataUrl = `${baseUrl}?channel=${channelParam}`;
+    } else if (isMultiChannel) {
+      // Multi-channel mode for all channels
+      dataUrl = `${baseUrl}?multi_channel=true`;
+    } else {
+      // Legacy single-channel mode
+      dataUrl = baseUrl;
+    }
     
     try {
       console.log('Fetching chart data from:', dataUrl);
@@ -68,32 +97,58 @@ export default class extends Controller {
       const data = await response.json();
       console.log('Chart data received:', data);
       
-      if (data.success && data.metrics) {
+      if (data.success) {
         try {
-          // Ensure metrics is always an array with proper validation
-          let metrics = Array.isArray(data.metrics) ? data.metrics : [];
-          
-          // Validate and clean metrics data
-          metrics = metrics.filter(metric => {
-            return metric && 
-                   (metric.date || metric.analytics_date) && 
-                   typeof (metric.views || metric.total_views) === 'number';
-          }).map(metric => ({
-            date: metric.date || metric.analytics_date,
-            views: metric.views || metric.total_views || 0,
-            estimated: metric.estimated || false
-          }));
-          
-          console.log('Cleaned metrics for chart:', metrics.length, 'items');
-          this.renderChart({ metrics: metrics, summary: data.summary || {} });
-          this.dispatchSummary(data.summary || {});
+          if (data.multi_channel && data.channels) {
+            // Handle multi-channel data
+            console.log('🎨 Processing multi-channel data:', Object.keys(data.channels).length, 'channels');
+            console.log('🎨 Channels:', Object.keys(data.channels));
+            
+            // Transform multi-channel data and use existing renderChart method
+            const multiChannelMetrics = this.transformMultiChannelData(data);
+            this.renderChart({ 
+              metrics: multiChannelMetrics.aggregated || [], 
+              multiChannelData: multiChannelMetrics,
+              summary: data.summary || {} 
+            });
+            this.dispatchSummary(data.summary || {});
+          } else if (data.metrics) {
+            // Handle single-channel data
+            let metrics = Array.isArray(data.metrics) ? data.metrics : [];
+            
+            // Validate and clean metrics data
+            metrics = metrics.filter(metric => {
+              return metric && 
+                     (metric.date || metric.analytics_date) && 
+                     typeof (metric.views ?? metric.total_views ?? 0) === 'number';
+            }).map(metric => ({
+              date: metric.date || metric.analytics_date,
+              views: metric.views ?? metric.total_views ?? 0,
+              estimated: metric.estimated || false
+            }));
+            
+            // Check if this is a specific channel with preserved color
+            const chartData = { metrics: metrics, summary: data.summary || {} };
+            
+            if (data.single_channel && data.channel_color) {
+              console.log('🎨 Single channel mode with preserved color:', data.channel_color.name);
+              chartData.singleChannelColor = data.channel_color;
+              chartData.channelId = data.channel_id;
+            }
+            
+            console.log('Cleaned single-channel metrics for chart:', metrics.length, 'items');
+            this.renderChart(chartData);
+            this.dispatchSummary(data.summary || {});
+          } else {
+            throw new Error('No metrics or channels data found in response');
+          }
         } catch (renderErr) {
           console.error("Failed to render chart", renderErr);
           // Graceful fallback: empty metrics message
           this.renderChart({ metrics: [], summary: {} });
         }
       } else {
-        console.error('API returned error or no metrics:', data.error || 'No metrics in response');
+        console.error('API returned error:', data.error || 'Unknown error');
         this.renderChart({ metrics: [], summary: {} });
       }
     } catch (e) {
@@ -139,7 +194,9 @@ export default class extends Controller {
       container._reactRoot.render(React.createElement(ViewsChart, {
         metrics: data.metrics || [],
         summary: data.summary || {},
-        theme: theme
+        theme: theme,
+        multiChannelData: data.multiChannelData || null,
+        singleChannelColor: data.singleChannelColor || null
       }));
       
     } catch (error) {
@@ -158,6 +215,55 @@ export default class extends Controller {
       } catch (fallbackError) {
         console.error('Even fallback rendering failed:', fallbackError);
       }
+    }
+  }
+
+
+
+  transformMultiChannelData(data) {
+    try {
+      console.log('🔄 Transforming multi-channel data...');
+      
+      const channels = {};
+      const channelNames = Object.keys(data.channels || {});
+      
+      channelNames.forEach((channelName, index) => {
+        const channelData = data.channels[channelName];
+        console.log(`🔄 Processing channel ${index + 1}/${channelNames.length}: ${channelName}`);
+        
+        channels[channelName] = {
+          data: channelData.data || [],
+          colors: channelData.colors || {
+            name: 'Gray',
+            primary: '#6b7280',
+            light: '#9ca3af', 
+            estimated: '#d1d5db'
+          },
+          subscription_id: channelData.subscription_id
+        };
+      });
+
+      const result = {
+        channels: channels,
+        aggregated: data.aggregated_metrics || [],
+        channelCount: channelNames.length
+      };
+      
+      console.log('✅ Multi-channel data transformed:', {
+        channelCount: result.channelCount,
+        aggregatedLength: result.aggregated.length,
+        channelNames: Object.keys(result.channels)
+      });
+      
+      return result;
+      
+    } catch (error) {
+      console.error('❌ Failed to transform multi-channel data:', error);
+      return {
+        channels: {},
+        aggregated: [],
+        channelCount: 0
+      };
     }
   }
 

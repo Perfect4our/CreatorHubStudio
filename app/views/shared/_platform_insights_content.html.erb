@@ -1,0 +1,62 @@
+<% 
+  # Set default values
+  stats ||= {}
+  platform_stats ||= {}
+  analytics_data ||= {}
+  time_window ||= '30'
+  filtered_platform_stats ||= {}
+  
+  # Use filtered platform stats if available, otherwise fallback to regular platform stats
+  display_stats = filtered_platform_stats.present? ? filtered_platform_stats : platform_stats
+%>
+
+<% if display_stats.any? %>
+  <% if display_stats.is_a?(Hash) %>
+    <% display_stats.each do |plat, data| %>
+      <% plat_name = plat.to_s.downcase %>
+      <div class="platform-row mb-3">
+        <div class="d-flex justify-content-between align-items-center">
+          <div class="d-flex align-items-center">
+            <i class="fab fa-<%= plat_name %> me-2 text-<%= plat_name == 'youtube' ? 'danger' : 'dark' %>"></i>
+            <span><%= plat_name.capitalize %></span>
+          </div>
+          <div class="text-end">
+            <div><strong><%= number_with_delimiter(data&.dig(:views) || 0) %></strong> views</div>
+            <small class="text-muted"><%= number_with_delimiter(data&.dig(:followers) || data&.dig(:net_subscribers) || 0) %> followers</small>
+          </div>
+        </div>
+        <div class="progress mt-2" style="height: 4px;">
+          <div class="progress-bar bg-<%= plat_name == 'youtube' ? 'danger' : 'dark' %>" 
+               style="width: <%= [(data&.dig(:views) || 0) / ([display_stats.values.map { |v| v&.dig(:views) || 0 }.max, 1].max) * 100, 100].min %>%"></div>
+        </div>
+      </div>
+    <% end %>
+  <% else %>
+    <% # Fallback for array-based stats (legacy/demo) %>
+    <% display_stats.each do |plat_hash| %>
+      <% plat_name = plat_hash[:name].to_s.downcase %>
+      <div class="platform-row mb-3">
+        <div class="d-flex justify-content-between align-items-center">
+          <div class="d-flex align-items-center">
+            <i class="fab fa-<%= plat_name %> me-2 text-<%= plat_name == 'youtube' ? 'danger' : 'dark' %>"></i>
+            <span><%= plat_hash[:name].capitalize %></span>
+          </div>
+          <div class="text-end">
+            <div><strong><%= number_with_delimiter(plat_hash[:views] || 0) %></strong> views</div>
+            <small class="text-muted"><%= number_with_delimiter(plat_hash[:followers] || 0) %> followers</small>
+          </div>
+        </div>
+        <div class="progress mt-2" style="height: 4px;">
+          <div class="progress-bar bg-<%= plat_name == 'youtube' ? 'danger' : 'dark' %>" 
+               style="width: <%= [(plat_hash[:views] || 0) / ([display_stats.map { |p| p.respond_to?(:[]) ? (p[:views] || 0) : 0 }.max, 1].max) * 100, 100].min %>%"></div>
+        </div>
+      </div>
+    <% end %>
+  <% end %>
+<% else %>
+  <div class="text-center py-4">
+    <i class="fas fa-chart-bar text-muted mb-2" style="font-size: 2rem;"></i>
+    <p class="text-muted mb-0">No platform data available</p>
+    <small class="text-muted">Connect platforms to see analytics</small>
+  </div>
+<% end %>

@@ -478,8 +478,19 @@ class YoutubeService < BasePlatformService
       subs_data = get_subscriber_analytics(channel_id, start_date, end_date)
       Rails.logger.info "[YT::Analytics] 👥 Subscriber data: #{subs_data&.count || 0} records"
       
-      revenue_data = get_revenue_analytics(channel_id, start_date, end_date)
-      Rails.logger.info "[YT::Analytics] 💰 Revenue data: #{revenue_data&.count || 0} records"
+      # Revenue analytics require special permissions - handle gracefully if not available
+      revenue_data = []
+      begin
+        revenue_data = get_revenue_analytics(channel_id, start_date, end_date)
+        Rails.logger.info "[YT::Analytics] 💰 Revenue data: #{revenue_data&.count || 0} records"
+      rescue => revenue_error
+        if revenue_error.message.include?('Insufficient permission') || revenue_error.message.include?('401')
+          Rails.logger.warn "[YT::Analytics] ⚠️ Revenue analytics not available (insufficient permissions) - continuing without revenue data"
+          revenue_data = []
+        else
+          raise revenue_error  # Re-raise if it's a different error
+        end
+      end
     rescue => e
       Rails.logger.error "[YT::Analytics] ❌ Failed to fetch Analytics API data: #{e.message}"
       Rails.logger.error "[YT::Analytics] ❌ Error details: #{e.backtrace.first(3).join('\n')}"

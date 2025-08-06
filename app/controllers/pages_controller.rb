@@ -45,6 +45,8 @@ class PagesController < ApplicationController
 
       load_dashboard_data
     else
+      # Initialize empty variables for signed-out users
+      @all_user_channels = []
       redirect_to new_user_session_path, alert: 'Please sign in to access your dashboard.'
     end
   end
@@ -215,6 +217,10 @@ class PagesController < ApplicationController
   
   def load_dashboard_data
     @subscriptions = current_user.subscriptions.active.includes(:daily_stats, :daily_view_trackings)
+    
+    # Always initialize all_user_channels regardless of demo mode
+    @all_user_channels = current_user.subscriptions.active.order(:account_name)
+    
     # Demo override for demo user: dynamic KPIs and chart points
     if demo_mode?
       @kpi          = demo_kpis_for(@range_key, @range_start, @range_end)
@@ -281,9 +287,6 @@ class PagesController < ApplicationController
     # Filter subscriptions by the selected channel(s)
     @subscriptions = @subscriptions.where(id: @channel_ids)
     
-    # Get all user channels for the dropdown
-    @all_user_channels = current_user.subscriptions.active.order(:account_name)
-    
     if @subscriptions.any? || @has_permanent_access
       # Fetch the latest YouTube summary if available
       @youtube_summary = current_user.youtube_summaries.order(fetched_at: :desc).first
@@ -324,10 +327,45 @@ class PagesController < ApplicationController
       # Skip heavy yearly history calculation - will be loaded via AJAX
       @yearly_history = {}
       
+      # Check loading state BEFORE enqueueing jobs to capture the true initial state
+      any_subscription_needs_jobs = @subscriptions.any? do |sub|
+        if sub.platform == 'youtube'
+          sub.needs_initial_jobs? || (sub.initial_jobs_enqueued? && YoutubeDailyMetric.where(
+            subscription_id: sub.id,
+            analytics_date: (Date.current - 7.days)..Date.current
+          ).count == 0)
+        else
+          false
+        end
+      end
+      
       # Enqueue initial jobs for subscriptions that need them (ONCE per subscription)
       @subscriptions.each do |subscription|
-        if subscription.platform == 'youtube' && subscription.needs_initial_jobs?
-          Rails.logger.info "[Dashboard] 🚀 Enqueueing initial jobs for subscription #{subscription.id} (#{subscription.account_name})"
+        should_enqueue_jobs = false
+        reason = ""
+        
+        if subscription.platform == 'youtube'
+          if subscription.needs_initial_jobs?
+            should_enqueue_jobs = true
+            reason = "initial jobs needed"
+          elsif subscription.initial_jobs_enqueued?
+            # Check if jobs were enqueued but produced no actual data
+            recent_data_count = YoutubeDailyMetric.where(
+              subscription_id: subscription.id,
+              analytics_date: (Date.current - 7.days)..Date.current
+            ).count
+            
+            if recent_data_count == 0
+              should_enqueue_jobs = true
+              reason = "no data despite jobs being marked as enqueued"
+              # Reset the flag so jobs can be re-enqueued
+              subscription.update!(initial_jobs_enqueued: false)
+            end
+          end
+        end
+        
+        if should_enqueue_jobs
+          Rails.logger.info "[Dashboard] 🚀 Enqueueing jobs for subscription #{subscription.id} (#{subscription.account_name}) - #{reason}"
           
           begin
             # Enqueue all background jobs for this subscription
@@ -339,7 +377,7 @@ class PagesController < ApplicationController
             # Mark jobs as enqueued to prevent duplicates
             subscription.mark_initial_jobs_enqueued!
             
-            Rails.logger.info "[Dashboard] ✅ Successfully enqueued initial jobs for subscription #{subscription.id}"
+            Rails.logger.info "[Dashboard] ✅ Successfully enqueued jobs for subscription #{subscription.id}"
           rescue => e
             Rails.logger.error "[Dashboard] ❌ Failed to enqueue jobs for subscription #{subscription.id}: #{e.message}"
           end
@@ -355,6 +393,16 @@ class PagesController < ApplicationController
           Rails.logger.info "[Dashboard] 📊 Calculating KPIs for subscriptions: #{subscription_ids}"
           Rails.logger.info "[Dashboard] 📊 Date range: #{@range_start} to #{@range_end}"
           
+          # Calculate filtered cross-platform stats for Platform Insights
+          begin
+            @filtered_platform_stats = calculate_filtered_platform_stats
+            Rails.logger.info "[Dashboard] 🎯 Filtered platform stats calculated: #{@filtered_platform_stats}"
+          rescue => e
+            Rails.logger.error "[Dashboard] 🎯 Error calculating filtered platform stats: #{e.message}"
+            Rails.logger.error "[Dashboard] 🎯 Backtrace: #{e.backtrace.first(5).join('\n')}"
+            @filtered_platform_stats = {}
+          end
+          
           if subscription_ids.any?
             # Use the SAME logic as chart calculation for consistency
             total_views = 0
@@ -363,51 +411,86 @@ class PagesController < ApplicationController
             total_revenue = 0
             
             @subscriptions.each do |subscription|
-              # Try daily_view_trackings first (same as chart)
-              view_trackings = subscription.daily_view_trackings
-                                          .where(tracked_date: @range_start..@range_end)
-                                          .order(:tracked_date)
-              
-              if view_trackings.any?
-                Rails.logger.info "[Dashboard] 📊 Using daily_view_trackings for subscription #{subscription.id}: #{view_trackings.count} records"
+              if subscription.platform == 'youtube'
+                # For YouTube, use YoutubeDailyMetric data directly (sum all views in period)
+                Rails.logger.info "[Dashboard] 📊 Using YoutubeDailyMetric for YouTube subscription #{subscription.id}"
                 
-                # Sum the daily gains to get total for period (same as chart)
-                period_views = view_trackings.sum(&:daily_view_gain) || 0
-                period_subs = view_trackings.sum(&:daily_subscriber_gain) || 0
-                period_revenue = view_trackings.sum { |t| t.estimated_revenue&.to_f || 0 }
+                youtube_metrics = YoutubeDailyMetric.where(
+                  subscription_id: subscription.id,
+                  analytics_date: @range_start..@range_end
+                )
                 
-                total_views += period_views
-                total_subs += period_subs
-                total_revenue += period_revenue
-                
-                # Estimate watch time from views (YouTube avg ~4 minutes per view)
-                total_watch_hours += (period_views * 4.0 / 60.0)
-                
-                Rails.logger.info "[Dashboard] 📊   Subscription #{subscription.id}: +#{period_views} views, +#{period_subs} subs, +$#{period_revenue.round(2)} revenue"
-              else
-                # Fallback to daily_stats (same as chart)
-                Rails.logger.info "[Dashboard] 📊 Fallback to daily_stats for subscription #{subscription.id}"
-                daily_stats = subscription.daily_stats
-                                           .where(date: @range_start..@range_end)
-                                           .order(:date)
-                
-                if daily_stats.any?
-                  # Calculate period gains from first to last stat
-                  first_stat = daily_stats.first
-                  last_stat = daily_stats.last
+                if youtube_metrics.any?
+                  period_views = youtube_metrics.sum(:views) || 0
+                  period_watch_minutes = youtube_metrics.sum(:watch_time_minutes) || 0
+                  period_watch_hours = (period_watch_minutes / 60.0).round(1)
+                  period_revenue = youtube_metrics.sum(:revenue) || 0
                   
-                  period_views = (last_stat.views || 0) - (first_stat.views || 0)
-                  period_subs = (last_stat.followers || 0) - (first_stat.followers || 0)
-                  period_revenue = daily_stats.sum { |s| s.revenue&.to_f || 0 }
+                  # Calculate subscriber change (difference between first and last)
+                  first_metric = youtube_metrics.order(:analytics_date).first
+                  last_metric = youtube_metrics.order(:analytics_date).last
+                  period_subs = 0
+                  if first_metric&.subscribers && last_metric&.subscribers
+                    period_subs = last_metric.subscribers - first_metric.subscribers
+                  end
                   
-                  total_views += [period_views, 0].max  # Don't count negative view changes
+                  total_views += period_views
+                  total_watch_hours += period_watch_hours
                   total_subs += period_subs
                   total_revenue += period_revenue
                   
-                  # Estimate watch time from view gains
-                  total_watch_hours += ([period_views, 0].max * 4.0 / 60.0)
+                  Rails.logger.info "[Dashboard] 📊   YouTube subscription #{subscription.id}: #{period_views} views, #{period_watch_hours}h watch time, #{period_subs} subs change, $#{period_revenue.round(2)} revenue"
+                else
+                  Rails.logger.info "[Dashboard] 📊   No YoutubeDailyMetric data found for subscription #{subscription.id}"
+                end
+              else
+                # For non-YouTube platforms, use existing logic
+                # Try daily_view_trackings first (same as chart)
+                view_trackings = subscription.daily_view_trackings
+                                            .where(tracked_date: @range_start..@range_end)
+                                            .order(:tracked_date)
+                
+                if view_trackings.any?
+                  Rails.logger.info "[Dashboard] 📊 Using daily_view_trackings for subscription #{subscription.id}: #{view_trackings.count} records"
                   
-                  Rails.logger.info "[Dashboard] 📊   Subscription #{subscription.id} (fallback): +#{period_views} views, +#{period_subs} subs, +$#{period_revenue.round(2)} revenue"
+                  # Sum the daily gains to get total for period (same as chart)
+                  period_views = view_trackings.sum(&:daily_view_gain) || 0
+                  period_subs = view_trackings.sum(&:daily_subscriber_gain) || 0
+                  period_revenue = view_trackings.sum { |t| t.estimated_revenue&.to_f || 0 }
+                  
+                  total_views += period_views
+                  total_subs += period_subs
+                  total_revenue += period_revenue
+                  
+                  # Estimate watch time from views (4 minutes per view)
+                  total_watch_hours += (period_views * 4.0 / 60.0)
+                  
+                  Rails.logger.info "[Dashboard] 📊   Subscription #{subscription.id}: +#{period_views} views, +#{period_subs} subs, +$#{period_revenue.round(2)} revenue"
+                else
+                  # Fallback to daily_stats (same as chart)
+                  Rails.logger.info "[Dashboard] 📊 Fallback to daily_stats for subscription #{subscription.id}"
+                  daily_stats = subscription.daily_stats
+                                             .where(date: @range_start..@range_end)
+                                             .order(:date)
+                  
+                  if daily_stats.any?
+                    # Calculate period gains from first to last stat
+                    first_stat = daily_stats.first
+                    last_stat = daily_stats.last
+                    
+                    period_views = (last_stat.views || 0) - (first_stat.views || 0)
+                    period_subs = (last_stat.followers || 0) - (first_stat.followers || 0)
+                    period_revenue = daily_stats.sum { |s| s.revenue&.to_f || 0 }
+                    
+                    total_views += [period_views, 0].max  # Don't count negative view changes
+                    total_subs += period_subs
+                    total_revenue += period_revenue
+                    
+                    # Estimate watch time from view gains
+                    total_watch_hours += ([period_views, 0].max * 4.0 / 60.0)
+                    
+                    Rails.logger.info "[Dashboard] 📊   Subscription #{subscription.id} (fallback): +#{period_views} views, +#{period_subs} subs, +$#{period_revenue.round(2)} revenue"
+                  end
                 end
               end
             end
@@ -415,14 +498,18 @@ class PagesController < ApplicationController
             # NEW loading state calculation per architecture
             has_data = total_views > 0 || total_subs.abs > 0 || total_revenue > 0
             jobs_running = current_user.youtube_jobs_running?
-            any_subscription_needs_jobs = @subscriptions.any?(&:needs_initial_jobs?)
+            # Use pre-calculated value from before job enqueueing for accurate initial state
             
-            @metrics_loading = (!has_data && @subscriptions.any? && (jobs_running || any_subscription_needs_jobs))
+            # Special case: if we just connected (indicated by flash notice), force loading state
+            just_connected = flash[:notice]&.include?("Connected YouTube") || false
+            
+            @metrics_loading = (!has_data && @subscriptions.any? && (jobs_running || any_subscription_needs_jobs || just_connected))
             
             Rails.logger.info "[Dashboard] 📊 Loading State Analysis:"
             Rails.logger.info "[Dashboard]   has_data=#{has_data}"
             Rails.logger.info "[Dashboard]   jobs_running=#{jobs_running}"
             Rails.logger.info "[Dashboard]   any_subscription_needs_jobs=#{any_subscription_needs_jobs}"
+            Rails.logger.info "[Dashboard]   just_connected=#{just_connected}"
             Rails.logger.info "[Dashboard]   @metrics_loading=#{@metrics_loading}"
             Rails.logger.info "[Dashboard] 📊 Final KPI Results:"
             Rails.logger.info "[Dashboard]   total_views=#{total_views}"
@@ -433,16 +520,38 @@ class PagesController < ApplicationController
             Rails.logger.info "[Dashboard]   jobs_running=#{jobs_running}"
             Rails.logger.info "[Dashboard]   metrics_loading=#{@metrics_loading}"
             
+            # Calculate live subscriber metrics
+            live_subscriber_data = calculate_live_subscriber_metrics(@subscriptions)
+            Rails.logger.info "[Dashboard] 📊 Live subscriber data: #{live_subscriber_data}"
+            
+            # Get filtered top videos for the selected channels
+            @filtered_top_videos = get_filtered_top_videos
+            
             @kpi = {
               views:       total_views.to_i,
               watch_hours: total_watch_hours.round(1),
               subs:        total_subs.to_i,
-              revenue:     total_revenue.round(2)
+              revenue:     total_revenue.round(2),
+              live_subscribers: live_subscriber_data[:total_subscribers],
+              daily_subscriber_gain: live_subscriber_data[:daily_gain],
+              daily_subscriber_loss: live_subscriber_data[:daily_loss],
+              hourly_velocity: live_subscriber_data[:hourly_velocity],
+              last_update: live_subscriber_data[:last_update]
             }
           else
             # No YouTube subscriptions - not loading
             @metrics_loading = false
-            @kpi = { views: 0, watch_hours: 0, subs: 0, revenue: 0 }
+            @kpi = { 
+              views: 0, 
+              watch_hours: 0, 
+              subs: 0, 
+              revenue: 0,
+              live_subscribers: 0,
+              daily_subscriber_gain: 0,
+              daily_subscriber_loss: 0,
+              hourly_velocity: 0.0,
+              last_update: nil
+            }
             Rails.logger.info "[Dashboard] 📊 No YouTube subscriptions - showing empty state"
           end
         else
@@ -650,6 +759,76 @@ class PagesController < ApplicationController
       end
     end
     
+    platform_stats
+  end
+
+  # Calculate platform stats filtered by current channel selection
+  def calculate_filtered_platform_stats
+    return {} unless @subscriptions&.any?
+    
+    platform_stats = {}
+    
+    Rails.logger.info "[Dashboard] 🎯 Calculating filtered platform stats for subscriptions: #{@subscriptions.pluck(:id)}"
+    Rails.logger.info "[Dashboard] 🎯 Date range: #{@range_start} to #{@range_end}"
+    
+    @subscriptions.each do |subscription|
+      platform = subscription.platform
+      platform_stats[platform] ||= {
+        views: 0,
+        followers: 0,
+        revenue: 0,
+        realtime_enabled: false,
+        watch_time_hours: 0,
+        net_subscribers: 0
+      }
+      
+      if platform == 'youtube'
+        # Use YoutubeDailyMetric for YouTube data (same as KPI calculation)
+        metrics = YoutubeDailyMetric.where(
+          subscription_id: subscription.id,
+          analytics_date: @range_start..@range_end
+        )
+        
+        total_views = metrics.sum(:views) || 0
+        total_watch_minutes = metrics.sum(:watch_time_minutes) || 0
+        total_watch_hours = (total_watch_minutes / 60.0).round(1)
+        
+        # Get net subscribers change for the period
+        first_metric = metrics.order(:analytics_date).first
+        last_metric = metrics.order(:analytics_date).last
+        net_subs_change = 0
+        if first_metric && last_metric && first_metric.subscribers && last_metric.subscribers
+          net_subs_change = last_metric.subscribers - first_metric.subscribers
+        end
+        
+        platform_stats[platform][:views] += total_views
+        platform_stats[platform][:watch_time_hours] += total_watch_hours
+        platform_stats[platform][:net_subscribers] += net_subs_change
+        
+        Rails.logger.info "[Dashboard] 🎯 YouTube subscription #{subscription.id} (#{subscription.account_name}): #{total_views} views, #{total_watch_hours}h watch time"
+        
+      else
+        # Use DailyStat for other platforms
+        stats = subscription.daily_stats.where(date: @range_start..@range_end)
+        
+        total_views = stats.sum(:views) || 0
+        total_followers = stats.sum(:followers) || 0
+        total_revenue = stats.sum(:revenue) || 0
+        
+        platform_stats[platform][:views] += total_views
+        platform_stats[platform][:followers] += total_followers
+        platform_stats[platform][:revenue] += total_revenue
+        
+        Rails.logger.info "[Dashboard] 🎯 #{platform.capitalize} subscription #{subscription.id}: #{total_views} views, #{total_followers} followers"
+      end
+      
+      # Check if realtime is enabled for this subscription
+      if subscription.enable_realtime
+        platform_stats[platform][:realtime_enabled] = true
+      end
+    end
+    
+    Rails.logger.info "[Dashboard] 🎯 Final filtered platform stats: #{platform_stats}"
     platform_stats
   end
   
@@ -873,6 +1052,69 @@ class PagesController < ApplicationController
     end
     
     platform_videos
+  end
+  
+  # Get top videos filtered by channel selection with 28-day view gains
+  def get_filtered_top_videos
+    return [] unless @subscriptions&.any?
+    
+    Rails.logger.info "[Dashboard] 🎬 Getting filtered top videos for channels: #{@channel_ids}"
+    
+    all_videos = []
+    
+    @subscriptions.each do |subscription|
+      next unless subscription.platform == 'youtube'
+      
+      # Get videos from this subscription
+      videos = subscription.youtube_videos.limit(20) # Get more to ensure we have enough after filtering
+      
+      videos.each do |video|
+        # Calculate 28-day view gains for this video
+        view_gains = calculate_video_view_gains(video, subscription)
+        
+        all_videos << {
+          subscription_id: subscription.id,
+          video_id: video.video_id,
+          title: video.title,
+          thumbnail_url: video.thumbnail_url,
+          creator_name: subscription.account_name,
+          platform: 'youtube',
+          total_views: video.view_count || 0,
+          view_gains_28d: view_gains,
+          link: "https://www.youtube.com/watch?v=#{video.video_id}"
+        }
+      end
+    end
+    
+    # Sort by 28-day view gains and get top 5
+    top_videos = all_videos.sort_by { |v| -(v[:view_gains_28d] || 0) }.first(5)
+    
+    Rails.logger.info "[Dashboard] 🎬 Top videos: #{top_videos.map { |v| "#{v[:title][0..30]}... (+#{v[:view_gains_28d]})" }.join(', ')}"
+    
+    top_videos
+  end
+  
+  # Calculate 28-day view gains for a specific video
+  def calculate_video_view_gains(video, subscription)
+    return 0 unless video.video_id.present?
+    
+    # This is a simplified calculation - in a real implementation you'd want to:
+    # 1. Store daily view counts per video in YoutubeDailyMetric or similar
+    # 2. Calculate the difference between 28 days ago and now
+    # 
+    # For now, we'll estimate based on total views and some heuristics
+    # This should be replaced with actual daily tracking
+    
+    current_views = video.view_count || 0
+    
+    # Simple estimation: assume 10-30% of current views happened in last 28 days
+    # This is just a placeholder - ideally you'd have daily view tracking per video
+    estimated_gain = (current_views * 0.2).to_i
+    
+    # Ensure minimum gain for active videos
+    estimated_gain = [estimated_gain, 1].max if current_views > 0
+    
+    estimated_gain
   end
 
   def load_platform_analytics(subscription)
@@ -1157,5 +1399,65 @@ class PagesController < ApplicationController
   # Generate demo chart points for any date range
   def demo_views_between(start_date, end_date)
     (start_date..end_date).map { |date| { date: date.to_s, views: rand(800..2500) } }
+  end
+
+  # Calculate live subscriber metrics for the dashboard
+  def calculate_live_subscriber_metrics(subscriptions)
+    Rails.logger.info "[Dashboard] 🔴 Calculating live subscriber metrics for #{subscriptions.count} subscriptions"
+    Rails.logger.info "[Dashboard] 🔴 Channel filtering - Selected: #{@selected_channel}, Channel IDs: #{@channel_ids}"
+    
+    total_subscribers = 0
+    total_daily_gain = 0
+    total_daily_loss = 0
+    total_velocity = 0.0
+    velocity_count = 0
+    last_update = nil
+    
+    # Filter subscriptions based on channel selection (same logic as charts)
+    # Use the already filtered @subscriptions which respects channel filtering
+    filtered_subscriptions = subscriptions.where(platform: 'youtube').distinct
+    
+    Rails.logger.info "[Dashboard] 🔴 Filtered subscriptions count: #{filtered_subscriptions.count}"
+    Rails.logger.info "[Dashboard] 🔴 Selected channel: #{@selected_channel}"
+    
+    filtered_subscriptions.each do |subscription|
+      # Get live subscriber data from the subscription
+      current_count = subscription.current_subscriber_count || 0
+      daily_gain = subscription.daily_subscriber_gain || 0
+      daily_loss = subscription.daily_subscriber_loss || 0
+      velocity = subscription.hourly_subscriber_velocity || 0.0
+      
+      total_subscribers += current_count
+      total_daily_gain += daily_gain
+      total_daily_loss += daily_loss
+      
+      # Calculate average velocity across filtered channels
+      if velocity != 0
+        total_velocity += velocity
+        velocity_count += 1
+      end
+      
+      # Track most recent update time
+      if subscription.subscriber_count_updated_at
+        last_update = [last_update, subscription.subscriber_count_updated_at].compact.max
+      end
+      
+      Rails.logger.info "[Dashboard] 🔴   #{subscription.account_name}: #{current_count} subs (+#{daily_gain}/-#{daily_loss} today, #{velocity}/hr)"
+    end
+    
+    # Calculate average velocity
+    avg_velocity = velocity_count > 0 ? (total_velocity / velocity_count).round(2) : 0.0
+    
+    Rails.logger.info "[Dashboard] 🔴 Filtered live subscribers: #{total_subscribers} (+#{total_daily_gain}/-#{total_daily_loss} today, #{avg_velocity}/hr avg)"
+    
+    {
+      total_subscribers: total_subscribers,
+      daily_gain: total_daily_gain,
+      daily_loss: total_daily_loss,
+      hourly_velocity: avg_velocity,
+      last_update: last_update,
+      channel_count: filtered_subscriptions.count,
+      selected_channel: @selected_channel
+    }
   end
 end

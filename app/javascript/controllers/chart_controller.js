@@ -14,6 +14,10 @@ export default class extends Controller {
 
     // Show chart loading state
     this.showChartLoading();
+    
+    // Listen for dynamic chart updates
+    this.handleChartUpdate = this.handleChartUpdate.bind(this)
+    document.addEventListener('dashboard:chart-update', this.handleChartUpdate);
 
     try {
       // Use globally loaded Chart.js
@@ -136,9 +140,44 @@ export default class extends Controller {
   }
 
   disconnect() {
+    // Clean up chart
     if (this.chart) {
       this.chart.destroy();
       this.chart = null;
+    }
+    
+    // Clean up event listeners
+    document.removeEventListener('dashboard:chart-update', this.handleChartUpdate)
+  }
+  
+  handleChartUpdate(event) {
+    console.log("📊 Received chart update event:", event.detail)
+    const metrics = event.detail.metrics
+    
+    if (metrics && Array.isArray(metrics)) {
+      try {
+        // Convert metrics to chart format
+        const chartData = {
+          dates: metrics.map(m => m.date),
+          metrics: {
+            views: metrics.map(m => m.views || 0)
+          }
+        }
+        
+        // Update chart data
+        this.chartLabelsValue = chartData.dates
+        this.chartDataValue = { total: { views: chartData.metrics.views } }
+        this.hasEnoughDataValue = chartData.metrics.views.length > 0
+        
+        // Reinitialize the chart with new data
+        const Chart = window.Chart
+        if (Chart && this.hasCanvasTarget) {
+          console.log("🔄 Updating chart with new data...")
+          this.initializeChart(Chart)
+        }
+      } catch (error) {
+        console.error("❌ Failed to update chart:", error)
+      }
     }
   }
 

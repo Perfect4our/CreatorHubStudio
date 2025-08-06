@@ -7,6 +7,129 @@ module Api
 
       # GET /api/v1/youtube_daily_metrics
       def index
+        multi_channel = params[:multi_channel] == 'true'
+        
+        if multi_channel
+          multi_channel_index
+        else
+          single_channel_index
+        end
+      end
+      
+      private
+      
+      def multi_channel_index
+        Rails.logger.info "[YT::MultiChannelAPI] Fetching multi-channel data for user #{current_user&.id}"
+        
+        begin
+          # Get multi-channel data from service
+          multi_data = YoutubeDailyMetricsService.get_multi_channel_data_with_estimates(current_user)
+          
+          # Define modern color palette for channels
+          channel_colors = [
+            { name: 'Blue', primary: '#2563eb', light: '#3b82f6', estimated: '#60a5fa' },
+            { name: 'Green', primary: '#059669', light: '#10b981', estimated: '#34d399' },
+            { name: 'Purple', primary: '#7c3aed', light: '#8b5cf6', estimated: '#a78bfa' },
+            { name: 'Orange', primary: '#ea580c', light: '#f97316', estimated: '#fb923c' },
+            { name: 'Pink', primary: '#db2777', light: '#ec4899', estimated: '#f472b6' },
+            { name: 'Indigo', primary: '#4f46e5', light: '#6366f1', estimated: '#818cf8' },
+            { name: 'Teal', primary: '#0d9488', light: '#14b8a6', estimated: '#5eead4' },
+            { name: 'Red', primary: '#dc2626', light: '#ef4444', estimated: '#f87171' }
+          ]
+          
+          # Format data for chart
+          formatted_channels = {}
+          channel_index = 0
+          
+          multi_data[:channels].each do |channel_name, channel_data|
+            color_scheme = channel_colors[channel_index % channel_colors.length]
+            
+            formatted_channels[channel_name] = {
+              data: channel_data.map { |d| 
+                { 
+                  date: d[:date].to_s, 
+                  views: d[:views] || 0, 
+                  estimated: d[:estimated],
+                  subscription_id: d[:subscription_id]
+                } 
+              },
+              colors: color_scheme,
+              subscription_id: channel_data.first&.dig(:subscription_id)
+            }
+            
+            channel_index += 1
+          end
+          
+          # Calculate summary metrics across all channels
+          total_views = multi_data[:aggregated].sum { |d| d[:views] || 0 }
+          
+          # Calculate previous period for comparison
+          days = 28
+          start_date = Date.yesterday - (days - 1).days
+          prev_start = start_date - days.days
+          prev_end = start_date - 1.day
+          
+          prev_total_views = YoutubeDailyMetric
+            .joins(:subscription)
+            .where(subscriptions: { user_id: current_user.id, platform: 'youtube', active: true })
+            .where(analytics_date: prev_start..prev_end)
+            .sum(:views)
+          
+          summary_hash = {
+            views: { total: total_views, change: calculate_change(total_views, prev_total_views) },
+            watch_time: { total: 0, change: 0 },
+            subscribers: { total: 0, change: 0 },
+            revenue: { total: 0, change: 0 }
+          }
+          
+          render json: {
+            success: true,
+            multi_channel: true,
+            channels: formatted_channels,
+            aggregated_metrics: multi_data[:aggregated].map { |d| 
+              { 
+                date: d[:date].to_s, 
+                views: d[:views] || 0, 
+                estimated: d[:estimated] 
+              } 
+            },
+            summary: summary_hash,
+            channel_count: multi_data[:channels].keys.count
+          }
+          
+        rescue => e
+          Rails.logger.error "[YT::MultiChannelAPI] Error: #{e.message}"
+          Rails.logger.error "[YT::MultiChannelAPI] Backtrace: #{e.backtrace.first(5).join('\n')}"
+          
+          render json: { 
+            success: false, 
+            error: 'Failed to fetch multi-channel data',
+            multi_channel: true,
+            channels: {},
+            aggregated_metrics: [],
+            summary: {
+              views: { total: 0, change: 0 },
+              watch_time: { total: 0, change: 0 },
+              subscribers: { total: 0, change: 0 },
+              revenue: { total: 0, change: 0 }
+            },
+            channel_count: 0
+          }, status: 500
+        end
+      end
+      
+      def single_channel_index
+        Rails.logger.info "[YT::SingleChannelAPI] Channel param: #{params[:channel]}"
+        
+        # Determine if we're viewing a specific channel
+        channel_param = params[:channel]
+        specific_channel_id = nil
+        
+        if channel_param.present? && channel_param != 'all'
+          specific_channel_id = channel_param.to_i
+          Rails.logger.info "[YT::SingleChannelAPI] Filtering for specific channel: #{specific_channel_id}"
+        end
+        
         # Demo mode override - Check user preference first, then global setting
         if demo_mode_active?
           Rails.logger.info "[YT::ChartAPI] Using demo data for user ##{current_user.id}"
@@ -47,12 +170,21 @@ module Api
           end_date = Date.yesterday
           start_date = end_date - (days - 1).days
 
-          # Use new method with estimates
-          service_data = YoutubeDailyMetricsService.get_last_28_days_with_estimates(current_user)
-          metrics_array = service_data.map { |m| { date: m[:date].to_s, views: m[:views] || 0, estimated: m[:estimated] } }
+          # Use new method with estimates - handle both single channel and multi-channel
+          if specific_channel_id
+            # Get single channel data with preserved colors from multi-channel sorting
+            service_data = YoutubeDailyMetricsService.get_single_channel_data_with_estimates(current_user, specific_channel_id)
+            metrics_array = service_data[:metrics].map { |m| { date: m[:date].to_s, views: m[:views] || 0, estimated: m[:estimated] } }
+            channel_color = service_data[:color] # Preserve original color from multi-channel view
+          else
+            # Get all channels combined (legacy behavior)
+            service_data = YoutubeDailyMetricsService.get_last_28_days_with_estimates(current_user)
+            metrics_array = service_data.map { |m| { date: m[:date].to_s, views: m[:views] || 0, estimated: m[:estimated] } }
+            channel_color = nil
+          end
 
-          # Check if we actually have non-zero data
-          needs_fallback = metrics_array.empty? || metrics_array.all? { |m| m[:views].to_i.zero? }
+          # Check if we actually have data (don't fallback just because values are zero)
+          needs_fallback = metrics_array.empty?
           if needs_fallback
             stats = DailyStat.joins(:subscription)
                             .where(subscriptions: { user_id: current_user.id, platform: 'youtube', active: true })
@@ -86,11 +218,20 @@ module Api
             revenue: { total: 0, change: 0 }
           }
 
-          render json: {
+          response_data = {
             success: true,
             metrics: metrics_array,
             summary: summary_hash
           }
+          
+          # Add channel-specific data if viewing a single channel
+          if specific_channel_id && channel_color
+            response_data[:single_channel] = true
+            response_data[:channel_id] = specific_channel_id
+            response_data[:channel_color] = channel_color
+          end
+          
+          render json: response_data
         rescue => e
           Rails.logger.error "[YT::ChartAPI] Error: #{e.class} - #{e.message}"
           Rails.logger.error e.backtrace.join("\n")

@@ -243,18 +243,21 @@ class User < ApplicationRecord
     Rails.logger.info "[User::JobsRunning]   subscription_is_new=#{subscription_is_new} (threshold: 10 minutes)"
     
     if subscription_is_new
-      # For new subscriptions, check if we have data for the newest subscription specifically
+      # For new subscriptions, check if we have data records for the newest subscription specifically
       newest_subscription = youtube_channels.order(:created_at).last
+      subscription_has_records = YoutubeDailyMetric
+        .where(subscription_id: newest_subscription.id)
+        .where('analytics_date >= ?', 7.days.ago)
+        .exists?
       subscription_views = YoutubeDailyMetric
         .where(subscription_id: newest_subscription.id)
         .where('analytics_date >= ?', 7.days.ago)
         .sum(:views)
-      subscription_has_data = subscription_views > 0
       
-      Rails.logger.info "[User::JobsRunning]   newest_subscription_has_data=#{subscription_has_data} (#{subscription_views} views for subscription #{newest_subscription.id})"
+      Rails.logger.info "[User::JobsRunning]   newest_subscription_has_records=#{subscription_has_records} (#{subscription_views} total views for subscription #{newest_subscription.id})"
       
-      unless subscription_has_data
-        Rails.logger.info "[User::JobsRunning]   New subscription without data - returning true"
+      unless subscription_has_records
+        Rails.logger.info "[User::JobsRunning]   New subscription without any data records - returning true"
         return true
       end
     end
@@ -283,7 +286,16 @@ class User < ApplicationRecord
     # Check currently processing jobs
     workers = Sidekiq::Workers.new
     workers.each do |process_id, thread_id, work|
-      job = work['payload']
+      # Handle different Sidekiq versions
+      job = case work
+            when Hash
+              work['payload'] || work
+            when Sidekiq::Work
+              work.job
+            else
+              work
+            end
+      
       if job && youtube_job_for_user_payload?(job, subscription_ids)
         active_job_count += 1
         Rails.logger.info "[User::JobsRunning]     Found processing job: #{job['class']} for subscription #{job['args']&.first}"

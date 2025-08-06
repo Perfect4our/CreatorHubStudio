@@ -25,20 +25,48 @@
   <!-- Live Subscriber Count -->
   <div class="card mb-3">
     <div class="card-header">
-      <h6 class="mb-0 d-flex align-items-center">
-        <span class="live-indicator me-2"></span>
-        Live Subscribers
-      </h6>
+      <div class="d-flex justify-content-between align-items-center">
+        <h6 class="mb-0 d-flex align-items-center">
+          <span class="live-indicator me-2"></span>
+          Live Subscribers
+        </h6>
+        <small class="text-muted" data-controller="subscriber-countdown" 
+               data-subscriber-countdown-last-update-value="<%= @kpi[:last_update]&.iso8601 || '' %>">
+          <i class="fas fa-clock me-1"></i>
+          <span data-subscriber-countdown-target="timer">--:--</span>
+        </small>
+      </div>
     </div>
     <div class="card-body text-center">
       <h3 class="mb-0 counter-pulse" id="liveSubscriberCount">
         <% if demo_mode? %>
           <%= number_with_delimiter(@live_subscribers || 0) %>
         <% else %>
-          <%= format_large_number(stats&.dig(:followers) || 0) %>
+          <%= number_with_delimiter(@kpi[:live_subscribers] || 0) %>
         <% end %>
       </h3>
-      <small class="text-muted">Total across all platforms</small>
+      <div class="d-flex justify-content-center align-items-center mt-2">
+        <% if @kpi[:hourly_velocity] && @kpi[:hourly_velocity] != 0 %>
+          <% velocity = @kpi[:hourly_velocity] %>
+          <% if velocity > 0 %>
+            <span class="text-muted me-2">
+              <i class="fas fa-trend-up me-1"></i><%= sprintf("%.1f", velocity) %>/hr
+            </span>
+          <% elsif velocity < 0 %>
+            <span class="text-muted me-2">
+              <i class="fas fa-trend-down me-1"></i><%= sprintf("%.1f", velocity.abs) %>/hr
+            </span>
+          <% end %>
+        <% end %>
+        
+        <% if @kpi[:daily_subscriber_gain] && @kpi[:daily_subscriber_gain] > 0 %>
+          <span class="text-muted"><i class="fas fa-arrow-up me-1"></i>+<%= @kpi[:daily_subscriber_gain] %> today</span>
+        <% elsif @kpi[:daily_subscriber_loss] && @kpi[:daily_subscriber_loss] > 0 %>
+          <span class="text-muted"><i class="fas fa-arrow-down me-1"></i>-<%= @kpi[:daily_subscriber_loss] %> today</span>
+        <% else %>
+          <small class="text-muted">Total across all platforms</small>
+        <% end %>
+      </div>
     </div>
   </div>
   
@@ -159,7 +187,7 @@
   </div>
   <% end %>  <!-- end demo_mode else block -->
   
-  <% if defined?(@platform_stats) && @platform_stats.any? %>
+  <% if defined?(@filtered_platform_stats) && @filtered_platform_stats.any? %>
     <!-- Platform Breakdown -->
     <div class="card mb-3">
       <div class="card-header">
@@ -176,16 +204,30 @@
               </tr>
             </thead>
             <tbody>
-              <% @platform_stats.each do |platform, data| %>
+              <% @filtered_platform_stats.each do |platform, data| %>
                 <tr class="platform-row" data-platform="<%= platform %>">
                   <td>
                     <div class="d-flex align-items-center">
-                      <div class="platform-icon <%= platform&.downcase %>-icon me-2"></div>
+                      <% if platform == 'youtube' %>
+                        <div class="me-3" style="width: 24px; height: 24px;">
+                          <svg viewBox="0 0 24 24" width="24" height="24" style="fill: #FF0000;">
+                            <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+                          </svg>
+                        </div>
+                      <% else %>
+                        <div class="platform-icon <%= platform&.downcase %>-icon me-3"></div>
+                      <% end %>
                       <%= platform&.capitalize || 'Unknown' %>
                     </div>
                   </td>
-                                <td><%= format_large_number(data&.dig(:views) || 0) %></td>
-              <td><%= format_large_number(data&.dig(:followers) || 0) %></td>
+                  <td><%= format_large_number(data&.dig(:views) || 0) %></td>
+                  <td>
+                    <% if platform == 'youtube' %>
+                      <%= format_large_number(@kpi[:live_subscribers] || 0) %>
+                    <% else %>
+                      <%= format_large_number(data&.dig(:followers) || 0) %>
+                    <% end %>
+                  </td>
                 </tr>
               <% end %>
             </tbody>
@@ -198,145 +240,22 @@
   <!-- Top Performing Videos -->
   <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-      <%
-        # Get the time window for display
-        selected_window = (@selected_time_window || '28').to_s
-        
-        time_window_display = case selected_window
-        when '7'
-          '7 days'
-        when '28' 
-          '28 days'
-        when '90'
-          '90 days'
-        when '365'
-          '365 days'
-        when '2025'
-          '2025'
-        when '2024'
-          '2024'
-        when 'custom'
-          if defined?(@start_date) && defined?(@end_date) && @start_date && @end_date
-            begin
-              if @start_date == @end_date
-                @start_date.strftime('%b %d')
-              elsif @start_date.year == @end_date.year
-                if @start_date.month == @end_date.month
-                  "#{@start_date.strftime('%b %d')}-#{@end_date.strftime('%d')}"
-                else
-                  "#{@start_date.strftime('%b %d')} - #{@end_date.strftime('%b %d')}"
-                end
-              else
-                "#{@start_date.strftime('%b %Y')} - #{@end_date.strftime('%b %Y')}"
-              end
-            rescue
-              'custom range'
-            end
-          else
-            'custom range'
-          end
-        else
-          # Handle any numeric value or fallback
-          if selected_window =~ /^\d+$/
-            "#{selected_window} days"
-          else
-            '28 days' # Ultimate fallback
-          end
-        end
-      %>
-      <h6 class="mb-0">Top Videos (<span data-top-videos-title><%= time_window_display %></span>)</h6>
-      <% if defined?(@analytics_data) && @analytics_data.any? %>
-        <% @analytics_data.each do |platform, data| %>
-          <% if data[:has_analytics_api] %>
-            <span class="badge bg-success" title="Enhanced with Analytics API">
-              <i class="fas fa-chart-line"></i>
-            </span>
-          <% end %>
-        <% end %>
-      <% end %>
+      <h6 class="mb-0">Top Videos (28 days)</h6>
+      <span class="badge bg-success" title="Filtered by Channel Selection">
+        <i class="fas fa-filter"></i>
+      </span>
     </div>
     <div class="card-body" data-top-videos-container>
-      <% 
-        # Collect all videos from all platforms for the time frame
-        all_videos = []
-        
-        # Get videos from Analytics API (YouTube with enhanced data)
-        if defined?(@analytics_data) && @analytics_data.any?
-          @analytics_data.each do |platform, data|
-            if data[:has_analytics_api] && data[:top_videos]&.any?
-              data[:top_videos].each do |video|
-                all_videos << {
-                  platform: platform,
-                  title: video[:title] || video[:video_id] || 'Untitled Video',
-                  video_id: video[:video_id],
-                  views: video[:views] || 0,
-                  likes: video[:likes] || 0,
-                  comments: video[:comments] || 0,
-                  thumbnail_url: video[:thumbnail_url] || nil,
-                  source: 'analytics_api',
-                  link: platform == 'youtube' ? "https://www.youtube.com/watch?v=#{video[:video_id]}" : "#"
-                }
-              end
-            end
-          end
-        end
-        
-        # Get videos from platform_videos (database videos and API videos)
-        if defined?(@platform_videos) && @platform_videos.any?
-          @platform_videos.each do |platform, videos|
-            next unless videos&.any?
-            
-            videos.each do |video|
-              # Handle both database videos and API video objects
-              video_data = {
-                platform: platform,
-                title: (video.respond_to?(:title) ? video.title : video[:title]) || 'Untitled Video',
-                video_id: video.respond_to?(:video_id) ? video.video_id : video[:video_id],
-                views: (video.respond_to?(:view_count) ? video.view_count : video[:view_count]) || 0,
-                likes: (video.respond_to?(:like_count) ? video.like_count : video[:like_count]) || 0,
-                comments: (video.respond_to?(:comment_count) ? video.comment_count : video[:comment_count]) || 0,
-                thumbnail_url: (video.respond_to?(:thumbnail_url) ? video.thumbnail_url : video[:thumbnail_url]) || nil,
-                source: 'platform_data'
-              }
-              
-              # Generate appropriate link
-              if video.respond_to?(:id) && video.id.present?
-                video_data[:link] = video_path(video)
-                video_data[:link_target] = '_self'
-              elsif video_data[:video_id].present?
-                case platform.downcase
-                when 'youtube'
-                  video_data[:link] = "https://www.youtube.com/watch?v=#{video_data[:video_id]}"
-                when 'tiktok'
-                  video_data[:link] = "https://www.tiktok.com/@username/video/#{video_data[:video_id]}"
-                else
-                  video_data[:link] = "#"
-                end
-                video_data[:link_target] = '_blank'
-              else
-                video_data[:link] = "#"
-                video_data[:link_target] = '_self'
-              end
-              
-              all_videos << video_data
-            end
-          end
-        end
-        
-        # Sort by views and get top 5
-        top_videos = all_videos.sort_by { |v| -(v[:views] || 0) }.first(5)
-      %>
-      
-      <% if top_videos.any? %>
-        <% top_videos.each_with_index do |video, index| %>
-          <div class="top-video-item mb-3 <%= 'border-bottom pb-3' if index < top_videos.length - 1 %>">
+      <% if defined?(@filtered_top_videos) && @filtered_top_videos&.any? %>
+        <% @filtered_top_videos.each_with_index do |video, index| %>
+          <div class="top-video-item mb-3 <%= 'border-bottom pb-3' if index < @filtered_top_videos.length - 1 %>">
             <div class="d-flex">
               <div class="video-thumbnail-small me-3 position-relative">
                 <% if video[:thumbnail_url].present? %>
                   <img src="<%= video[:thumbnail_url] %>" alt="Video thumbnail" class="img-fluid rounded" style="width: 60px; height: 45px; object-fit: cover;">
                 <% else %>
                   <div class="d-flex align-items-center justify-content-center bg-light rounded" style="width: 60px; height: 45px;">
-                    <i class="fab fa-<%= video[:platform] %> text-<%= video[:platform] == 'youtube' ? 'danger' : 'dark' %>"></i>
+                    <i class="fab fa-youtube text-danger"></i>
                   </div>
                 <% end %>
                 <!-- Ranking badge -->
@@ -345,29 +264,16 @@
                 </span>
               </div>
               <div class="video-info flex-grow-1">
-                <% if video[:link] != "#" %>
-                  <a href="<%= video[:link] %>" target="<%= video[:link_target] || '_blank' %>" class="text-decoration-none">
-                    <h6 class="video-title-small mb-1 text-dark"><%= truncate(video[:title], length: 45) %></h6>
-                  </a>
-                <% else %>
-                  <h6 class="video-title-small mb-1"><%= truncate(video[:title], length: 45) %></h6>
-                <% end %>
+                <a href="<%= video[:link] %>" target="_blank" class="text-decoration-none">
+                  <h6 class="video-title-small mb-1 text-dark"><%= truncate(video[:title], length: 45) %></h6>
+                </a>
                 <div class="video-stats-small">
                   <small class="text-muted d-flex flex-wrap gap-2">
-                    <span><i class="fas fa-eye"></i> <%= number_with_delimiter(video[:views]) %></span>
-                    <% if video[:likes] > 0 %>
-                      <span><i class="fas fa-thumbs-up"></i> <%= number_with_delimiter(video[:likes]) %></span>
-                    <% end %>
-                    <% if video[:comments] > 0 %>
-                      <span><i class="fas fa-comment"></i> <%= number_with_delimiter(video[:comments]) %></span>
-                    <% end %>
+                    <span><i class="fas fa-eye"></i> +<%= number_with_delimiter(video[:view_gains_28d]) %></span>
                   </small>
                   <small class="text-muted d-block mt-1">
-                    <i class="fab fa-<%= video[:platform] %>"></i> 
-                    <%= video[:platform].capitalize %>
-                    <% if video[:source] == 'analytics_api' %>
-                      <span class="badge bg-success ms-1" style="font-size: 0.6rem;">Enhanced</span>
-                    <% end %>
+                    <i class="fab fa-youtube"></i> 
+                    <%= video[:creator_name] %>
                   </small>
                 </div>
               </div>

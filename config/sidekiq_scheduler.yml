@@ -2,12 +2,6 @@
 # All jobs run on the default queue unless otherwise specified.
 # Use cron syntax where possible. Human-readable entries converted.
 
-snapshot_stats:
-  class: SnapshotStatsJob
-  queue: default
-  cron: "0 1 * * *"       # 1:00 AM daily
-  args: []
-
 track_daily_views:
   class: TrackDailyViewsJob
   queue: default
@@ -90,5 +84,11 @@ create_daily_analytics_snapshots:
   class: CreateDailyAnalyticsSnapshotsJob
   queue: default
   cron: "15 1 * * *"      # 1:15 AM daily
+  args: []
+
+fetch_live_subscribers:
+  class: FetchLiveSubscribersJob
+  queue: default
+  cron: "*/15 * * * *"    # Every 15 minutes - live subscriber tracking
   args: []
 

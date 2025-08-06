@@ -113,8 +113,12 @@ class YoutubeDailyMetricsService
     result = []
     dates.each do |date|
       metric = metrics[date]
-      if metric && metric.api_status == 'success' && metric.views.present?
+      if metric && metric.api_status == 'success' && !metric.views.nil?
+        # Official data from YouTube Analytics API
         result << { date: date, views: metric.views, estimated: false }
+      elsif metric && metric.api_status == 'missing' && !metric.views.nil?
+        # Data exists but marked as estimated/missing
+        result << { date: date, views: metric.views, estimated: true }
       else
         # Estimate using snapshot diff
         prev = snapshots[date - 1]
@@ -129,6 +133,189 @@ class YoutubeDailyMetricsService
       end
     end
     result
+  end
+
+  # Get single channel data with original color from multi-channel sorting
+  # Returns: { metrics: [...], color: {...}, channel_name: "..." }
+  def self.get_single_channel_data_with_estimates(user, subscription_id)
+    return { metrics: [], color: nil, channel_name: nil } unless user && subscription_id
+
+    # First get the multi-channel data to determine proper sorting and colors
+    multi_data = get_multi_channel_data_with_estimates(user)
+    
+    # Find the subscription and its position in the sorted list
+    subscription = user.subscriptions.active.find_by(id: subscription_id, platform: 'youtube')
+    return { metrics: [], color: nil, channel_name: nil } unless subscription
+
+    channel_name = subscription.account_name || subscription.display_name
+    
+    # Define the same color palette used in the API controller
+    channel_colors = [
+      { name: 'Blue', primary: '#2563eb', light: '#3b82f6', estimated: '#60a5fa' },
+      { name: 'Green', primary: '#059669', light: '#10b981', estimated: '#34d399' },
+      { name: 'Purple', primary: '#7c3aed', light: '#8b5cf6', estimated: '#a78bfa' },
+      { name: 'Orange', primary: '#ea580c', light: '#f97316', estimated: '#fb923c' },
+      { name: 'Pink', primary: '#db2777', light: '#ec4899', estimated: '#f472b6' },
+      { name: 'Indigo', primary: '#4f46e5', light: '#6366f1', estimated: '#818cf8' },
+      { name: 'Teal', primary: '#0d9488', light: '#14b8a6', estimated: '#5eead4' },
+      { name: 'Red', primary: '#dc2626', light: '#ef4444', estimated: '#f87171' }
+    ]
+    
+    # Find the channel in the sorted multi-channel data to get its color index
+    channel_index = 0
+    multi_data[:channels].keys.each_with_index do |sorted_channel_name, index|
+      if sorted_channel_name == channel_name
+        channel_index = index
+        break
+      end
+    end
+    
+    # Get the color for this channel (based on its position in view-sorted order)
+    channel_color = channel_colors[channel_index % channel_colors.length]
+    
+    # Get the metrics for this specific channel
+    channel_metrics = multi_data[:channels][channel_name] || []
+    
+    Rails.logger.info "[YT::SingleChannel] Channel: #{channel_name}, Index: #{channel_index}, Color: #{channel_color[:name]}"
+    
+    {
+      metrics: channel_metrics,
+      color: channel_color,
+      channel_name: channel_name
+    }
+  rescue => e
+    Rails.logger.error "[YT::SingleChannel] Error getting single channel data: #{e.message}"
+    { metrics: [], color: nil, channel_name: nil }
+  end
+
+  # Public: Get 28 days of metrics for multiple channels with estimates
+  # Returns hash with channel-specific data:
+  # {
+  #   channels: {
+  #     'Channel Name 1' => [{ date: Date, views: Integer, estimated: Boolean, subscription_id: Integer }],
+  #     'Channel Name 2' => [...]
+  #   },
+  #   aggregated: [{ date: Date, views: Integer, estimated: Boolean }]
+  # }
+  def self.get_multi_channel_data_with_estimates(user)
+    return { channels: {}, aggregated: [] } unless user
+
+    end_date = Date.yesterday
+    start_date = end_date - 27.days
+    dates = (start_date..end_date).to_a
+
+    # Get all active YouTube subscriptions for the user
+    youtube_subscriptions = user.subscriptions.active.where(platform: 'youtube').includes(:youtube_daily_metrics)
+    
+    return { channels: {}, aggregated: [] } if youtube_subscriptions.empty?
+
+    Rails.logger.info "[YT::MultiChannel] Processing #{youtube_subscriptions.count} channels for user #{user.id}"
+
+    # Sort subscriptions by total views (highest first) for color assignment
+    subscription_view_totals = {}
+    youtube_subscriptions.each do |subscription|
+      total_views = YoutubeDailyMetric.where(
+        subscription_id: subscription.id, 
+        analytics_date: start_date..end_date
+      ).sum(:views) || 0
+      subscription_view_totals[subscription.id] = total_views
+    end
+    
+    # Sort subscriptions by total views (descending)
+    youtube_subscriptions = youtube_subscriptions.sort_by { |sub| -subscription_view_totals[sub.id] }
+    
+    Rails.logger.info "[YT::MultiChannel] Channel sorting by views: #{youtube_subscriptions.map { |s| "#{s.display_name} (#{subscription_view_totals[s.id]} views)" }.join(', ')}"
+
+    channels_data = {}
+    aggregated_by_date = Hash.new { |h, k| h[k] = { total_views: 0, has_estimated: false } }
+
+    youtube_subscriptions.each do |subscription|
+      channel_name = subscription.display_name
+      Rails.logger.info "[YT::MultiChannel] Processing channel: #{channel_name} (ID: #{subscription.id})"
+
+      # Fetch metrics for this specific subscription
+      metrics = YoutubeDailyMetric.where(
+        subscription_id: subscription.id, 
+        analytics_date: start_date..end_date
+      ).index_by(&:analytics_date)
+
+      # Fetch snapshots for estimation (per user, not per subscription)
+      snapshots = YoutubeViewSnapshot.where(
+        user_id: user.id, 
+        snapshot_date: (start_date - 1)..end_date
+      ).order(:snapshot_date).index_by(&:snapshot_date)
+
+      channel_result = []
+      dates.each do |date|
+        metric = metrics[date]
+        
+        if metric && metric.api_status == 'success' && !metric.views.nil?
+          # Official data from YouTube Analytics API
+          views = metric.views
+          estimated = false
+        elsif metric && metric.api_status == 'missing' && !metric.views.nil?
+          # Data exists but marked as estimated/missing
+          views = metric.views
+          estimated = true
+        else
+          # For multi-channel, estimate proportionally if we have snapshot data
+          # This is a simplified approach - in production you might want more sophisticated estimation
+          total_channels = youtube_subscriptions.count
+          
+          prev = snapshots[date - 1]
+          curr = snapshots[date]
+          if prev && curr && curr.total_views && prev.total_views
+            total_est_views = curr.total_views - prev.total_views
+            total_est_views = 0 if total_est_views < 0
+            # Distribute estimated views proportionally across channels
+            views = (total_est_views / total_channels.to_f).round
+            estimated = true
+          else
+            views = nil
+            estimated = true
+          end
+        end
+
+        channel_result << { 
+          date: date, 
+          views: views, 
+          estimated: estimated,
+          subscription_id: subscription.id,
+          channel_name: channel_name
+        }
+
+        # Aggregate for combined view (only if views is not nil)
+        if views
+          aggregated_by_date[date][:total_views] += views
+          aggregated_by_date[date][:has_estimated] = true if estimated
+        end
+      end
+
+      channels_data[channel_name] = channel_result
+    end
+
+    # Create aggregated data array
+    aggregated = dates.map do |date|
+      agg_data = aggregated_by_date[date]
+      {
+        date: date,
+        views: agg_data[:total_views] > 0 ? agg_data[:total_views] : nil,
+        estimated: agg_data[:has_estimated]
+      }
+    end
+
+    Rails.logger.info "[YT::MultiChannel] Completed processing. Channels: #{channels_data.keys.join(', ')}"
+
+    {
+      channels: channels_data,
+      aggregated: aggregated
+    }
+  rescue => e
+    Rails.logger.error "[YT::MultiChannel] Error processing multi-channel data: #{e.message}"
+    Rails.logger.error "[YT::MultiChannel] Backtrace: #{e.backtrace.first(5).join('\n')}"
+    
+    # Return empty structure on error for graceful degradation
+    { channels: {}, aggregated: [] }
   end
 
   private

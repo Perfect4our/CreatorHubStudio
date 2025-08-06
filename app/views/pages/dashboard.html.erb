@@ -22,7 +22,7 @@
               <span class="visually-hidden">Loading...</span>
             </div>
             <h3 class="text-white mb-3">Loading analytics data...</h3>
-            <p class="text-white-50 mb-4">Your YouTube data is being processed in the background. This may take a few minutes.</p>
+            <p class="text-white-50 mb-4">Your YouTube data is being processed in the background. This may take a few minutes. Refresh the page to check again.</p>
             <button class="btn btn-outline-light btn-lg" onclick="window.location.reload()">
               <i class="fas fa-sync-alt me-2"></i> Refresh
             </button>
@@ -84,7 +84,7 @@
           </div>
 
           <!-- Channel Filter Dropdown -->
-          <% if @all_user_channels.any? %>
+          <% if @all_user_channels&.any? %>
           <div class="dropdown me-2">
             <button class="btn btn-sm btn-outline-info dropdown-toggle" type="button" 
                     data-bs-toggle="dropdown" aria-expanded="false">
@@ -213,7 +213,8 @@
                       data-views-chart-data-endpoint-value="/api/v1/youtube_daily_metrics"
                       data-views-chart-refresh-endpoint-value="/api/v1/youtube_daily_metrics/refresh"
                       data-views-chart-demo-metrics-value='<%= raw((@chart_points || []).to_json) %>'
-                      data-views-chart-demo-summary-value='<%= raw((@kpi&.slice(:views, :watch_hours, :subs, :revenue) || {}).to_json) %>'>
+                      data-views-chart-demo-summary-value='<%= raw((@kpi&.slice(:views, :watch_hours, :subs, :revenue) || {}).to_json) %>'
+                      data-views-chart-channel-count-value="<%= current_user&.youtube_channels&.count || 1 %>">
                     </div>
                     <script>
                       console.log('Dashboard chart data debugging:');

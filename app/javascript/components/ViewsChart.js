@@ -5,16 +5,28 @@ import EmptyChartMessage from "components/EmptyChartMessage";
 // Note: This component is written in plain JS with React.createElement
 // because the current importmap setup does not support JSX compilation.
 
-export default function ViewsChart({ metrics, summary, theme }) {
+export default function ViewsChart({ metrics, summary, theme, multiChannelData, singleChannelColor }) {
     const canvasRef = useRef(null);
     const chartRef = useRef(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState(null);
+    const [isMounted, setIsMounted] = useState(false);
     const h = React.createElement;
 
     useLayoutEffect(() => {
+        setIsMounted(true);
         console.log('ViewsChart received metrics:', metrics);
         console.log('ViewsChart received summary:', summary);
+        console.log('ViewsChart received multiChannelData:', multiChannelData);
+        console.log('ViewsChart received singleChannelColor:', singleChannelColor);
+        
+        // Check if we have multi-channel data
+        const isMultiChannel = multiChannelData && multiChannelData.channels && Object.keys(multiChannelData.channels).length > 0;
+        console.log('🎨 Multi-channel mode:', isMultiChannel);
+        
+        // Check if we have single-channel color preservation
+        const hasSingleChannelColor = singleChannelColor && singleChannelColor.primary;
+        console.log('🎨 Single-channel color mode:', hasSingleChannelColor, singleChannelColor?.name);
         
         // Handle both array and object data formats
         let chartMetrics = [];
@@ -37,7 +49,7 @@ export default function ViewsChart({ metrics, summary, theme }) {
 
         const chartMetricsFixed = metrics?.map(m => ({
           date: m.analytics_date || m.date || m.day,
-          views: m.views || m.total_views || m.daily_views || 0,
+          views: m.views ?? m.total_views ?? m.daily_views ?? 0,
         })).filter(m => m.date && m.views !== undefined);
 
         console.log("✅ Final chart metrics to render:", chartMetricsFixed);
@@ -83,13 +95,25 @@ export default function ViewsChart({ metrics, summary, theme }) {
 
                 if (!isMounted || !canvasRef.current) return; // Component unmounted or ref missing
 
+                // Use single-channel color if provided, otherwise use default theme colors
+                const baseColor = singleChannelColor ? singleChannelColor.primary : (theme === 'dark' ? '#4ade80' : '#2563eb');
+                const estimatedColor = singleChannelColor ? singleChannelColor.estimated : (theme === 'dark' ? '#fbbf24' : '#f59e42');
+                
+                // Convert hex to rgba for gradients
+                const hexToRgba = (hex, opacity) => {
+                    const r = parseInt(hex.slice(1, 3), 16);
+                    const g = parseInt(hex.slice(3, 5), 16);
+                    const b = parseInt(hex.slice(5, 7), 16);
+                    return `rgba(${r}, ${g}, ${b}, ${opacity})`;
+                };
+
                 const colors = {
                     text: theme === 'dark' ? '#e5e7eb' : '#374151',
                     grid: theme === 'dark' ? 'rgba(156,163,175,0.2)' : 'rgba(209,213,219,0.4)',
-                    primaryBorder: theme === 'dark' ? '#4ade80' : '#2563eb',
-                    primaryFillStart: theme === 'dark' ? 'rgba(74,222,128,0.4)' : 'rgba(37,99,235,0.3)',
-                    primaryFillEnd: theme === 'dark' ? 'rgba(74,222,128,0.0)' : 'rgba(37,99,235,0.0)',
-                    estimatedBorder: theme === 'dark' ? '#fbbf24' : '#f59e42',
+                    primaryBorder: baseColor,
+                    primaryFillStart: hexToRgba(baseColor, 0.3),
+                    primaryFillEnd: hexToRgba(baseColor, 0.0),
+                    estimatedBorder: estimatedColor,
                     tooltipBg: theme === 'dark' ? '#1f2937' : '#ffffff',
                     spikeUp: 'rgba(34, 197, 94, 0.9)',
                     spikeDown: 'rgba(239, 68, 68, 0.9)',
@@ -127,52 +151,125 @@ export default function ViewsChart({ metrics, summary, theme }) {
                     }
                 });
 
-                // Split data into official and estimated
-                const officialData = [];
-                const estimatedData = [];
-                
-                chartMetrics.forEach((m, index) => {
-                    const views = m.views || m.total_views || 0;
-                    if (m.estimated === true) {
-                        estimatedData.push({ x: index, y: views });
-                        officialData.push({ x: index, y: null });
-                    } else {
-                        officialData.push({ x: index, y: views });
-                        estimatedData.push({ x: index, y: null });
-                    }
-                });
-
                 const datasets = [];
 
-                // Official data line
-                if (officialData.some(d => d.y !== null)) {
-                    datasets.push({
-                        label: "Official Views",
-                        data: officialData,
-                        borderColor: colors.primaryBorder,
-                        backgroundColor: gradient,
-                        fill: true,
-                        tension: 0.4,
-                        pointRadius: 4,
-                        pointHoverRadius: 6,
-                        spanGaps: false
+                // Check if we have multi-channel data
+                if (isMultiChannel && multiChannelData?.channels) {
+                    console.log('🎨 Building multi-channel datasets...');
+                    
+                    // Create datasets for each channel
+                    Object.entries(multiChannelData.channels).forEach(([channelName, channelInfo]) => {
+                        const channelData = channelInfo.data || [];
+                        const channelColors = channelInfo.colors || {
+                            primary: '#6b7280',
+                            light: '#9ca3af',
+                            estimated: '#d1d5db'
+                        };
+                        
+                        console.log(`🎨 Processing channel: ${channelName}`, {
+                            dataLength: channelData.length,
+                            colors: channelColors
+                        });
+                        
+                        // Split channel data into official and estimated
+                        const officialData = [];
+                        const estimatedData = [];
+                        
+                        channelData.forEach((m, index) => {
+                            const views = m.views ?? 0;
+                            if (m.estimated === true) {
+                                estimatedData.push({ x: index, y: views });
+                                officialData.push({ x: index, y: null });
+                            } else {
+                                officialData.push({ x: index, y: views });
+                                estimatedData.push({ x: index, y: null });
+                            }
+                        });
+                        
+                        // Add official data dataset for this channel
+                        if (officialData.some(d => d.y !== null)) {
+                            datasets.push({
+                                label: `${channelName} (Official)`,
+                                data: officialData,
+                                borderColor: channelColors.primary,
+                                backgroundColor: channelColors.primary + '20', // Add transparency
+                                fill: false,
+                                tension: 0.4,
+                                pointRadius: 3,
+                                pointHoverRadius: 6,
+                                spanGaps: false,
+                                borderWidth: 2
+                            });
+                        }
+                        
+                        // Add estimated data dataset for this channel (dashed)
+                        if (estimatedData.some(d => d.y !== null)) {
+                            datasets.push({
+                                label: `${channelName} (Estimated)`,
+                                data: estimatedData,
+                                borderColor: channelColors.estimated,
+                                backgroundColor: 'transparent',
+                                borderDash: [8, 4],
+                                fill: false,
+                                tension: 0.4,
+                                pointRadius: 3,
+                                pointHoverRadius: 6,
+                                spanGaps: false,
+                                borderWidth: 2
+                            });
+                        }
                     });
-                }
+                    
+                    console.log(`🎨 Created ${datasets.length} datasets for ${Object.keys(multiChannelData.channels).length} channels`);
+                    
+                } else {
+                    console.log('🎨 Building single-channel datasets...');
+                    
+                    // Original single-channel logic
+                    const officialData = [];
+                    const estimatedData = [];
+                    
+                    chartMetrics.forEach((m, index) => {
+                        const views = m.views ?? m.total_views ?? 0;
+                        if (m.estimated === true) {
+                            estimatedData.push({ x: index, y: views });
+                            officialData.push({ x: index, y: null });
+                        } else {
+                            officialData.push({ x: index, y: views });
+                            estimatedData.push({ x: index, y: null });
+                        }
+                    });
 
-                // Estimated data line (dashed)
-                if (estimatedData.some(d => d.y !== null)) {
-                    datasets.push({
-                        label: "Estimated Views",
-                        data: estimatedData,
-                        borderColor: colors.estimatedBorder,
-                        backgroundColor: 'transparent',
-                        borderDash: [5, 5],
-                        fill: false,
-                        tension: 0.4,
-                        pointRadius: 4,
-                        pointHoverRadius: 6,
-                        spanGaps: false
-                    });
+                    // Official data line
+                    if (officialData.some(d => d.y !== null)) {
+                        datasets.push({
+                            label: "Official Views",
+                            data: officialData,
+                            borderColor: colors.primaryBorder,
+                            backgroundColor: gradient,
+                            fill: true,
+                            tension: 0.4,
+                            pointRadius: 4,
+                            pointHoverRadius: 6,
+                            spanGaps: false
+                        });
+                    }
+
+                    // Estimated data line (dashed)
+                    if (estimatedData.some(d => d.y !== null)) {
+                        datasets.push({
+                            label: "Estimated Views",
+                            data: estimatedData,
+                            borderColor: colors.estimatedBorder,
+                            backgroundColor: 'transparent',
+                            borderDash: [5, 5],
+                            fill: false,
+                            tension: 0.4,
+                            pointRadius: 4,
+                            pointHoverRadius: 6,
+                            spanGaps: false
+                        });
+                    }
                 }
 
                 // Fallback: single dataset if no estimated/official distinction
@@ -213,6 +310,19 @@ export default function ViewsChart({ metrics, summary, theme }) {
 
                 console.log('Creating chart with datasets:', datasets);
                 console.log('Chart labels:', labels);
+                
+                // Debug: Check for zero values in the data (works for both single and multi-channel)
+                const allDataPoints = datasets.reduce((acc, dataset) => {
+                    if (dataset.data && Array.isArray(dataset.data)) {
+                        return acc.concat(dataset.data.filter(d => d && typeof d === 'object' && d.y !== null));
+                    }
+                    return acc;
+                }, []);
+                const zeroPoints = allDataPoints.filter(d => d.y === 0);
+                console.log('📊 Total data points:', allDataPoints.length);
+                console.log('📊 Zero value points:', zeroPoints.length, zeroPoints);
+                console.log('📊 Dataset count:', datasets.length);
+                console.log('📊 Multi-channel mode:', isMultiChannel);
 
                 chartRef.current = new ChartLib(ctx, {
                     type: "line",

@@ -17,7 +17,7 @@
   end
 %>
 
-<div class="platform-insights-container py-4">
+<div class="platform-insights-container py-4" data-controller="platform-insights" data-platform-insights-selected-channel-value="<%= params[:channel] || 'all' %>">
   <% if platform == 'youtube' %>
     <!-- YouTube-Specific Insights -->
     <div class="insights-header mb-4">
@@ -172,56 +172,13 @@
             <i class="fas fa-balance-scale text-primary"></i>
             <h6>Platform Performance</h6>
           </div>
-          <div class="insight-content">
-            <% if platform_stats.any? %>
-              <% if platform_stats.is_a?(Hash) %>
-                <% platform_stats.each do |plat, data| %>
-                  <% plat_name = plat.to_s.downcase %>
-                  <div class="platform-row mb-3">
-                    <div class="d-flex justify-content-between align-items-center">
-                      <div class="d-flex align-items-center">
-                        <i class="fab fa-<%= plat_name %> me-2 text-<%= plat_name == 'youtube' ? 'danger' : 'dark' %>"></i>
-                        <span><%= plat_name.capitalize %></span>
-                      </div>
-                      <div class="text-end">
-                        <div><strong><%= number_with_delimiter(data&.dig(:views) || 0) %></strong> views</div>
-                        <small class="text-muted"><%= number_with_delimiter(data&.dig(:followers) || 0) %> followers</small>
-                      </div>
-                    </div>
-                    <div class="progress mt-2" style="height: 4px;">
-                      <div class="progress-bar bg-<%= plat_name == 'youtube' ? 'danger' : 'dark' %>" 
-                           style="width: <%= [(data&.dig(:views) || 0) / ([platform_stats.values.map { |v| v&.dig(:views) || 0 }.max, 1].max) * 100, 100].min %>%"></div>
-                    </div>
-                  </div>
-                <% end %>
-              <% else %>
-                <% # Fallback for array-based stats (legacy/demo) %>
-                <% platform_stats.each do |plat_hash| %>
-                  <% plat_name = plat_hash[:name].to_s.downcase %>
-                  <div class="platform-row mb-3">
-                    <div class="d-flex justify-content-between align-items-center">
-                      <div class="d-flex align-items-center">
-                        <i class="fab fa-<%= plat_name %> me-2 text-<%= plat_name == 'youtube' ? 'danger' : 'dark' %>"></i>
-                        <span><%= plat_hash[:name].capitalize %></span>
-                      </div>
-                      <div class="text-end">
-                        <div><strong><%= number_with_delimiter(plat_hash[:views] || 0) %></strong> views</div>
-                        <small class="text-muted"><%= number_with_delimiter(plat_hash[:followers] || 0) %> followers</small>
-                      </div>
-                    </div>
-                    <div class="progress mt-2" style="height: 4px;">
-                      <div class="progress-bar bg-<%= plat_name == 'youtube' ? 'danger' : 'dark' %>" 
-                           style="width: <%= [(plat_hash[:views] || 0) / ([platform_stats.map { |p| p.respond_to?(:[]) ? (p[:views] || 0) : 0 }.max, 1].max) * 100, 100].min %>%"></div>
-                    </div>
-                  </div>
-                <% end %>
-              <% end %>
-            <% else %>
-              <div class="text-center py-3">
-                <i class="fas fa-plug text-muted mb-2"></i>
-                <p class="text-muted mb-0">Connect platforms to see comparison</p>
-              </div>
-            <% end %>
+          <div class="insight-content" data-platform-insights-target="content">
+            <%= render "shared/platform_insights_content", 
+                platform_stats: platform_stats,
+                filtered_platform_stats: defined?(@filtered_platform_stats) ? @filtered_platform_stats : nil,
+                stats: stats,
+                analytics_data: analytics_data,
+                time_window: time_window %>
           </div>
         </div>
       </div>
