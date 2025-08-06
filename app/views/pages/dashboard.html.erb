@@ -64,22 +64,31 @@
         <!-- Unified Action Bar -->
         <div class="btn-toolbar mb-2 mb-md-0" data-controller="dashboard-toolbar">
           
-          <!-- Date Range Dropdown -->
-          <div class="dropdown me-2">
-            <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" 
-                    data-bs-toggle="dropdown" aria-expanded="false">
+          <!-- AJAX Time Period Selector -->
+          <div class="dropdown me-2 position-relative" 
+               data-controller="time-period"
+               data-time-period-current-period-value="<%= @selected_time_window || '28' %>"
+               data-time-period-current-channel-value="<%= @selected_channel || 'all' %>"
+               data-time-period-update-url-value="/api/v1/dashboard/update_period">
+            <button class="btn btn-sm btn-outline-secondary dropdown-toggle" 
+                    type="button" 
+                    data-time-period-target="button"
+                    data-action="click->time-period#toggleDropdown"
+                    aria-expanded="false">
               <i class="fas fa-calendar me-1"></i>
-              <span><%= time_range_label(@range_key) %></span>
+              <span data-time-period-target="selectedText"><%= time_range_label(@range_key) %></span>
             </button>
-            <ul class="dropdown-menu">
+            <ul class="dropdown-menu d-none position-absolute" 
+                data-time-period-target="menu"
+                style="top: 100%; left: 0; z-index: 1000; min-width: 200px;">
               <li><h6 class="dropdown-header">Time Period</h6></li>
-              <li><%= link_to "Last 7 Days", dashboard_path(period: 'last_7', channel: @selected_channel), class: "dropdown-item #{'active' if @range_key == :last_7}" %></li>
-              <li><%= link_to "Last 28 Days", dashboard_path(period: 'last_28', channel: @selected_channel), class: "dropdown-item #{'active' if @range_key == :last_28}" %></li>
-              <li><%= link_to "Last 90 Days", dashboard_path(period: 'last_90', channel: @selected_channel), class: "dropdown-item #{'active' if @range_key == :last_90}" %></li>
-              <li><%= link_to "Last 365 Days", dashboard_path(period: 'last_365', channel: @selected_channel), class: "dropdown-item #{'active' if @range_key == :last_365}" %></li>
+              <li><a href="#" class="dropdown-item" data-period="7">Last 7 Days</a></li>
+              <li><a href="#" class="dropdown-item" data-period="28">Last 28 Days</a></li>
+              <li><a href="#" class="dropdown-item" data-period="90">Last 90 Days</a></li>
+              <li><a href="#" class="dropdown-item" data-period="365">Last 365 Days</a></li>
               <li><hr class="dropdown-divider"></li>
-              <li><%= link_to "Year 2025", dashboard_path(period: 'y2025', channel: @selected_channel), class: "dropdown-item #{'active' if @selected_time_window.to_s == '2025'}" %></li>
-              <li><%= link_to "Year 2024", dashboard_path(period: 'y2024', channel: @selected_channel), class: "dropdown-item #{'active' if @selected_time_window.to_s == '2024'}" %></li>
+              <li><a href="#" class="dropdown-item" data-period="2025">Year 2025</a></li>
+              <li><a href="#" class="dropdown-item" data-period="2024">Year 2024</a></li>
             </ul>
           </div>
 
@@ -92,6 +101,8 @@
               <span>
                 <% if @selected_subscription.present? %>
                   <%= truncate(@selected_subscription.account_name, length: 20) %>
+                <% elsif @selected_channel == 'total' %>
+                  Total (Combined Views)
                 <% else %>
                   All Channels (<%= @all_user_channels.count %>)
                 <% end %>
@@ -102,6 +113,10 @@
               <li><%= link_to dashboard_path(period: @selected_time_window, channel: 'all'), 
                              class: "dropdown-item #{'active' if @selected_channel == 'all'}" do %>
                     <i class="fas fa-layer-group me-2"></i>All Channels (<%= @all_user_channels.count %>)
+                  <% end %></li>
+              <li><%= link_to dashboard_path(period: @selected_time_window, channel: 'total'), 
+                             class: "dropdown-item #{'active' if @selected_channel == 'total'}" do %>
+                    <i class="fas fa-chart-line me-2"></i>Total (Combined Views)
                   <% end %></li>
               <li><hr class="dropdown-divider"></li>
               <% @all_user_channels.each do |channel| %>

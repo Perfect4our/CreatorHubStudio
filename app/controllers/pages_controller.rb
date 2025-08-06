@@ -274,6 +274,10 @@ class PagesController < ApplicationController
     if channel_param == 'all' || channel_param.blank?
       @channel_ids = current_user.subscriptions.active.pluck(:id)
       @selected_channel = 'all'
+    elsif channel_param == 'total'
+      # Total mode: combine all channels but show as single aggregated line
+      @channel_ids = current_user.subscriptions.active.pluck(:id)
+      @selected_channel = 'total'
     else
       @channel_ids = [channel_param.to_i]
       @selected_channel = channel_param.to_i
@@ -412,7 +416,7 @@ class PagesController < ApplicationController
             
             @subscriptions.each do |subscription|
               if subscription.platform == 'youtube'
-                # For YouTube, use YoutubeDailyMetric data directly (sum all views in period)
+                # For YouTube, use per-channel estimated data calculation
                 Rails.logger.info "[Dashboard] 📊 Using YoutubeDailyMetric for YouTube subscription #{subscription.id}"
                 
                 youtube_metrics = YoutubeDailyMetric.where(
@@ -421,7 +425,9 @@ class PagesController < ApplicationController
                 )
                 
                 if youtube_metrics.any?
-                  period_views = youtube_metrics.sum(:views) || 0
+                  # Get per-channel data with estimates (not aggregated across all users!)
+                  chart_data_with_estimates = YoutubeDailyMetricsService.get_last_28_days_with_estimates_for_subscription(subscription)
+                  period_views = chart_data_with_estimates.sum { |point| point[:views] || 0 }
                   period_watch_minutes = youtube_metrics.sum(:watch_time_minutes) || 0
                   period_watch_hours = (period_watch_minutes / 60.0).round(1)
                   period_revenue = youtube_metrics.sum(:revenue) || 0
@@ -783,13 +789,15 @@ class PagesController < ApplicationController
       }
       
       if platform == 'youtube'
-        # Use YoutubeDailyMetric for YouTube data (same as KPI calculation)
+        # Use the SAME per-channel estimation logic as KPI calculation
         metrics = YoutubeDailyMetric.where(
           subscription_id: subscription.id,
           analytics_date: @range_start..@range_end
         )
         
-        total_views = metrics.sum(:views) || 0
+        # Get per-channel data with estimates (consistent with KPI calculation)
+        chart_data_with_estimates = YoutubeDailyMetricsService.get_last_28_days_with_estimates_for_subscription(subscription)
+        total_views = chart_data_with_estimates.sum { |point| point[:views] || 0 }
         total_watch_minutes = metrics.sum(:watch_time_minutes) || 0
         total_watch_hours = (total_watch_minutes / 60.0).round(1)
         

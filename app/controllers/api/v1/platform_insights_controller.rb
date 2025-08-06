@@ -121,22 +121,24 @@ module Api
           }
           
           if platform == 'youtube'
-            # Use YoutubeDailyMetric for YouTube data
+            # Use the SAME per-channel estimation logic as KPI calculation
             metrics = YoutubeDailyMetric.where(
               subscription_id: subscription.id,
               analytics_date: @range_start..@range_end
             )
             
-            total_views = metrics.sum(:views) || 0
+            # Get per-channel data with estimates (consistent with KPI calculation)
+            chart_data_with_estimates = YoutubeDailyMetricsService.get_last_28_days_with_estimates_for_subscription(subscription)
+            total_views = chart_data_with_estimates.sum { |point| point[:views] || 0 }
             total_watch_minutes = metrics.sum(:watch_time_minutes) || 0
             total_watch_hours = (total_watch_minutes / 60.0).round(1)
             
-            # Get net subscribers change
+            # Get net subscribers change for the period
             first_metric = metrics.order(:analytics_date).first
             last_metric = metrics.order(:analytics_date).last
             net_subs_change = 0
-            if first_metric && last_metric && first_metric.subscribers_gained && last_metric.subscribers_gained
-              net_subs_change = last_metric.subscribers_gained - first_metric.subscribers_gained
+            if first_metric && last_metric && first_metric.subscribers && last_metric.subscribers
+              net_subs_change = last_metric.subscribers - first_metric.subscribers
             end
             
             platform_stats[platform][:views] += total_views

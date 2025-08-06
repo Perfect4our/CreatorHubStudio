@@ -22,6 +22,16 @@
       <meta name="posthog-key" content="<%= Rails.application.credentials.dig(:posthog, :public_key) || ENV['POSTHOG_PUBLIC_KEY'] || 'POSTHOG_KEY_NOT_SET' %>" />
     <% end %>
 
+    <!-- Google Analytics (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-QGCL22FGK9"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+
+      gtag('config', 'G-QGCL22FGK9');
+    </script>
+
     <%= yield :head %>
 
     <%# Enable PWA manifest for installable apps (make sure to enable in config/routes.rb too!) %>

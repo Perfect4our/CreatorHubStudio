@@ -24,6 +24,10 @@ export default class extends Controller {
     // Initialize React root
     this.initReactRoot();
     
+    // Add event listener for time period updates
+    this.handleUpdateEvent = this.handleUpdateEvent.bind(this);
+    this.element.addEventListener('views-chart:updateData', this.handleUpdateEvent);
+    
     // If we have demo data provided, use it instead of making API calls
     if (this.hasDemoMetricsValue && this.demoMetricsValue.length > 0) {
       console.log('✅ Using demo data for chart - bypassing API calls');
@@ -269,6 +273,11 @@ export default class extends Controller {
 
   disconnect() {
     try {
+      // Remove event listener
+      if (this.handleUpdateEvent) {
+        this.element.removeEventListener('views-chart:updateData', this.handleUpdateEvent);
+      }
+      
       if (this.element._reactRoot) {
         // Use the correct React 18+ method
         this.element._reactRoot.unmount();
@@ -276,6 +285,103 @@ export default class extends Controller {
       }
     } catch (error) {
       console.error('Error during disconnect:', error);
+    }
+  }
+
+  handleUpdateEvent(event) {
+    console.log('📈 Received views-chart:updateData event', event.detail);
+    const { chartData, period } = event.detail;
+    this.updateChartData(chartData, period);
+  }
+
+  // Method to update chart data from time period controller
+  updateChartData(chartData, period) {
+    console.log('📈 Updating chart data for period:', period, chartData)
+    
+    try {
+      let metrics = []
+      let summary = {}
+      let multiChannelData = null
+      
+      if (chartData && typeof chartData === 'object') {
+        if (chartData.type === 'multi_channel') {
+          // Multi-channel data format (All Channels mode)
+          console.log('🎨 Processing multi-channel data for separate lines')
+          multiChannelData = this.transformMultiChannelData(chartData)
+          metrics = chartData.aggregated || []
+          
+          // Create summary from aggregated data
+          const totalViews = metrics.reduce((sum, point) => sum + (point.views || 0), 0)
+          summary = {
+            total_views: totalViews,
+            period_label: this.getPeriodLabel(period)
+          }
+        } else if (Array.isArray(chartData)) {
+          // Single channel or Total data format (single line)
+          console.log('📊 Processing single-line data (Total or individual channel)')
+          metrics = chartData
+          
+          const totalViews = metrics.reduce((sum, point) => sum + (point.views || 0), 0)
+          summary = {
+            total_views: totalViews,
+            period_label: this.getPeriodLabel(period)
+          }
+        }
+      } else if (Array.isArray(chartData)) {
+        // Direct array format
+        console.log('📊 Processing direct array data')
+        metrics = chartData
+        
+        const totalViews = metrics.reduce((sum, point) => sum + (point.views || 0), 0)
+        summary = {
+          total_views: totalViews,
+          period_label: this.getPeriodLabel(period)
+        }
+      }
+      
+      // Update the chart title
+      this.updateChartTitle(period)
+      
+      // Re-render the chart with new data
+      this.renderChart({ 
+        metrics, 
+        summary, 
+        multiChannelData 
+      })
+      
+      // Dispatch summary update event
+      this.dispatchSummary(summary)
+      
+      console.log('✅ Chart updated successfully for period:', period)
+      console.log('✅ Final data:', { 
+        metricsCount: metrics.length, 
+        hasMultiChannel: !!multiChannelData, 
+        channelCount: multiChannelData ? Object.keys(multiChannelData.channels || {}).length : 0 
+      })
+      
+    } catch (error) {
+      console.error('❌ Failed to update chart data:', error)
+    }
+  }
+
+  updateChartTitle(period) {
+    // Find and update the chart title
+    const chartTitle = this.element.closest('.card')?.querySelector('.card-header h5')
+    if (chartTitle) {
+      const periodLabel = this.getPeriodLabel(period)
+      chartTitle.textContent = `Views Over Time (${periodLabel})`
+    }
+  }
+
+  getPeriodLabel(period) {
+    switch (period) {
+      case '7': return 'Last 7 Days'
+      case '28': return 'Last 28 Days'
+      case '90': return 'Last 90 Days'
+      case '365': return 'Last 365 Days'
+      case '2025': return 'Year 2025'
+      case '2024': return 'Year 2024'
+      default: return 'Last 28 Days'
     }
   }
 } 

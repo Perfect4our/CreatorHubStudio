@@ -174,14 +174,30 @@ export default function ViewsChart({ metrics, summary, theme, multiChannelData, 
                         // Split channel data into official and estimated
                         const officialData = [];
                         const estimatedData = [];
+                        let lastOfficialIndex = -1;
+                        let lastOfficialValue = null;
                         
+                        // First pass: build official data and find the last official point
+                        channelData.forEach((m, index) => {
+                            const views = m.views ?? 0;
+                            if (m.estimated === true) {
+                                officialData.push({ x: index, y: null });
+                            } else {
+                                officialData.push({ x: index, y: views });
+                                lastOfficialIndex = index;
+                                lastOfficialValue = views;
+                            }
+                        });
+                        
+                        // Second pass: build estimated data starting from last official point
                         channelData.forEach((m, index) => {
                             const views = m.views ?? 0;
                             if (m.estimated === true) {
                                 estimatedData.push({ x: index, y: views });
-                                officialData.push({ x: index, y: null });
+                            } else if (index === lastOfficialIndex) {
+                                // Include the last official point in estimated data to connect the lines
+                                estimatedData.push({ x: index, y: views });
                             } else {
-                                officialData.push({ x: index, y: views });
                                 estimatedData.push({ x: index, y: null });
                             }
                         });
@@ -194,9 +210,9 @@ export default function ViewsChart({ metrics, summary, theme, multiChannelData, 
                                 borderColor: channelColors.primary,
                                 backgroundColor: channelColors.primary + '20', // Add transparency
                                 fill: false,
-                                tension: 0.4,
-                                pointRadius: 3,
-                                pointHoverRadius: 6,
+                                tension: 0.1, // Reduced for straighter lines
+                                pointRadius: 0, // Remove dots
+                                pointHoverRadius: 8, // Show on hover only
                                 spanGaps: false,
                                 borderWidth: 2
                             });
@@ -211,9 +227,9 @@ export default function ViewsChart({ metrics, summary, theme, multiChannelData, 
                                 backgroundColor: 'transparent',
                                 borderDash: [8, 4],
                                 fill: false,
-                                tension: 0.4,
-                                pointRadius: 3,
-                                pointHoverRadius: 6,
+                                tension: 0.1, // Reduced for straighter lines
+                                pointRadius: 0, // Remove dots
+                                pointHoverRadius: 8, // Show on hover only
                                 spanGaps: false,
                                 borderWidth: 2
                             });
@@ -224,39 +240,66 @@ export default function ViewsChart({ metrics, summary, theme, multiChannelData, 
                     
                 } else {
                     console.log('🎨 Building single-channel datasets...');
+                    console.log('📊 chartMetrics for single-channel:', chartMetrics);
+                    console.log('📊 chartMetrics length:', chartMetrics.length);
+                    console.log('📊 chartMetrics sample:', chartMetrics[0]);
                     
                     // Original single-channel logic
                     const officialData = [];
                     const estimatedData = [];
+                    let lastOfficialIndex = -1;
+                    let lastOfficialValue = null;
                     
+                    // First pass: build official data and find the last official point
+                    chartMetrics.forEach((m, index) => {
+                        const views = m.views ?? m.total_views ?? 0;
+                        if (m.estimated === true) {
+                            officialData.push({ x: index, y: null });
+                        } else {
+                            officialData.push({ x: index, y: views });
+                            lastOfficialIndex = index;
+                            lastOfficialValue = views;
+                        }
+                    });
+                    
+                    // Second pass: build estimated data starting from last official point
                     chartMetrics.forEach((m, index) => {
                         const views = m.views ?? m.total_views ?? 0;
                         if (m.estimated === true) {
                             estimatedData.push({ x: index, y: views });
-                            officialData.push({ x: index, y: null });
+                        } else if (index === lastOfficialIndex) {
+                            // Include the last official point in estimated data to connect the lines
+                            estimatedData.push({ x: index, y: views });
                         } else {
-                            officialData.push({ x: index, y: views });
                             estimatedData.push({ x: index, y: null });
                         }
                     });
 
                     // Official data line
+                    console.log('📊 Official data check:', officialData.some(d => d.y !== null));
+                    console.log('📊 Official data sample:', officialData.slice(0, 3));
                     if (officialData.some(d => d.y !== null)) {
+                        console.log('✅ Adding official dataset');
                         datasets.push({
                             label: "Official Views",
                             data: officialData,
                             borderColor: colors.primaryBorder,
                             backgroundColor: gradient,
                             fill: true,
-                            tension: 0.4,
-                            pointRadius: 4,
-                            pointHoverRadius: 6,
+                            tension: 0.1, // Reduced for straighter lines
+                            pointRadius: 0, // Remove dots
+                            pointHoverRadius: 8, // Show on hover only
                             spanGaps: false
                         });
+                    } else {
+                        console.log('❌ No official data to display');
                     }
 
                     // Estimated data line (dashed)
+                    console.log('📊 Estimated data check:', estimatedData.some(d => d.y !== null));
+                    console.log('📊 Estimated data sample:', estimatedData.slice(0, 3));
                     if (estimatedData.some(d => d.y !== null)) {
+                        console.log('✅ Adding estimated dataset');
                         datasets.push({
                             label: "Estimated Views",
                             data: estimatedData,
@@ -264,16 +307,23 @@ export default function ViewsChart({ metrics, summary, theme, multiChannelData, 
                             backgroundColor: 'transparent',
                             borderDash: [5, 5],
                             fill: false,
-                            tension: 0.4,
-                            pointRadius: 4,
-                            pointHoverRadius: 6,
+                            tension: 0.1, // Reduced for straighter lines
+                            pointRadius: 0, // Remove dots
+                            pointHoverRadius: 8, // Show on hover only
                             spanGaps: false
                         });
+                    } else {
+                        console.log('❌ No estimated data to display');
                     }
                 }
 
+                console.log('📊 Final datasets count:', datasets.length);
+                console.log('📊 Final datasets:', datasets.map(d => ({ label: d.label, dataLength: d.data.length })));
+
                 // Fallback: single dataset if no estimated/official distinction
                 if (datasets.length === 0) {
+                    console.warn('❌ No datasets created - using fallback');
+                    console.warn('📊 Debug info:', { chartMetrics, isMultiChannel, multiChannelData });
                     const viewsData = chartMetrics.map(m => m.views || m.total_views || 0);
                     datasets.push({
                         label: "Views",
@@ -281,9 +331,9 @@ export default function ViewsChart({ metrics, summary, theme, multiChannelData, 
                         borderColor: colors.primaryBorder,
                         backgroundColor: gradient,
                         fill: true,
-                        tension: 0.4,
-                        pointRadius: 4,
-                        pointHoverRadius: 6,
+                        tension: 0.1, // Reduced for straighter lines
+                        pointRadius: 0, // Remove dots
+                        pointHoverRadius: 8, // Show on hover only
                     });
                 }
 

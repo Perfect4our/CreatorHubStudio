@@ -122,6 +122,9 @@ Rails.application.routes.draw do
       
       # Platform insights endpoints
       get 'platform_insights', to: 'platform_insights#index'
+      
+      # Dashboard time period updates
+      post 'dashboard/update_period', to: 'dashboard#update_period'
     end
   end
   

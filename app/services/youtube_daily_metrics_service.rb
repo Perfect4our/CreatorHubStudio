@@ -547,4 +547,230 @@ class YoutubeDailyMetricsService
     # Ultimate conservative fallback: very small number
     50
   end
+
+  # Returns estimated data for a specific subscription/channel
+  # This provides per-channel estimated views instead of distributing equally across all channels
+  def self.get_last_28_days_with_estimates_for_subscription(subscription)
+    get_period_with_estimates_for_subscription(subscription, 28)
+  end
+
+  # Generic method for getting any period with estimates for a subscription
+  def self.get_period_with_estimates_for_subscription(subscription, days_count)
+    return [] unless subscription&.platform == 'youtube'
+
+    end_date = Date.yesterday
+    start_date = end_date - (days_count - 1).days
+    dates = (start_date..end_date).to_a
+
+    # For longer periods, use caching to avoid repeated calculations
+    cache_key = "yt_estimates_#{subscription.id}_#{days_count}_#{end_date.strftime('%Y%m%d')}"
+    
+    Rails.cache.fetch(cache_key, expires_in: 2.hours) do
+      # Fetch analytics metrics for this specific subscription
+      metrics = YoutubeDailyMetric.where(subscription_id: subscription.id, analytics_date: start_date..end_date)
+                                .index_by(&:analytics_date)
+
+      # Fetch snapshots for the user (these are user-level aggregated data)
+      # For longer periods, only get snapshots where we need estimates
+      snapshots = YoutubeViewSnapshot.where(user_id: subscription.user_id, snapshot_date: (start_date - 1)..end_date)
+                                    .order(:snapshot_date)
+                                    .index_by(&:snapshot_date)
+
+      # Get all user's YouTube subscriptions for proportional distribution
+      user_youtube_subscriptions = subscription.user.subscriptions.active.where(platform: 'youtube')
+
+      result = []
+      dates.each do |date|
+        metric = metrics[date]
+        if metric && metric.api_status == 'success' && !metric.views.nil?
+          # Official data from YouTube Analytics API
+          result << { date: date, views: metric.views, estimated: false, subscription_id: subscription.id }
+        elsif metric && metric.api_status == 'missing' && !metric.views.nil?
+          # Data exists but marked as estimated/missing
+          result << { date: date, views: metric.views, estimated: true, subscription_id: subscription.id }
+        else
+          # Estimate using snapshot diff and this channel's historical performance
+          estimated_views = estimate_channel_views_for_date(subscription, date, snapshots, user_youtube_subscriptions)
+          result << { 
+            date: date, 
+            views: estimated_views || 0, 
+            estimated: true, 
+            subscription_id: subscription.id 
+          }
+        end
+      end
+
+      Rails.logger.info "[YT::MetricsService] Per-channel estimates for subscription #{subscription.id}: #{days_count} days, #{result.count { |r| r[:estimated] }} estimated"
+      result
+    end
+  end
+
+  # Get aggregated multi-channel data for any period (for charts)
+  def self.get_period_with_estimates(user, days_count, channel_mode = 'all')
+    return [] unless user
+
+    end_date = Date.yesterday
+    start_date = end_date - (days_count - 1).days
+    
+    # Use caching for longer periods to improve performance
+    cache_key = "yt_multi_estimates_#{user.id}_#{days_count}_#{channel_mode}_#{end_date.strftime('%Y%m%d')}"
+    
+    Rails.cache.fetch(cache_key, expires_in: 2.hours) do
+      youtube_subscriptions = user.subscriptions.active.where(platform: 'youtube')
+      
+      # Check if channel_mode is a specific channel ID
+      if channel_mode.is_a?(Integer) || (channel_mode.is_a?(String) && channel_mode.match?(/^\d+$/))
+        # Individual channel mode - return single channel data
+        subscription = user.subscriptions.active.find_by(id: channel_mode.to_i)
+        if subscription
+          Rails.logger.info "[YT::Service] Individual channel mode: #{subscription.account_name} (#{channel_mode})"
+          get_period_with_estimates_for_subscription(subscription, days_count)
+        else
+          Rails.logger.warn "[YT::Service] Channel #{channel_mode} not found for user #{user.id}"
+          []
+        end
+      elsif youtube_subscriptions.count == 1
+        # Single channel - use existing method
+        get_period_with_estimates_for_subscription(youtube_subscriptions.first, days_count)
+      elsif channel_mode == 'total'
+        # Total mode - combine all channels into single aggregated data
+        Rails.logger.info "[YT::Service] Total mode: combining #{youtube_subscriptions.count} channels"
+        build_total_aggregated_data(user, youtube_subscriptions, start_date, end_date)
+      else
+        # Multi-channel mode ('all') - show separate lines for each channel
+        Rails.logger.info "[YT::Service] Multi-channel mode: #{youtube_subscriptions.count} channels"
+        build_multi_channel_data(user, youtube_subscriptions, start_date, end_date)
+      end
+    end
+  end
+
+  private
+
+  # Build multi-channel aggregated data for any period
+  def self.build_multi_channel_data(user, youtube_subscriptions, start_date, end_date)
+    dates = (start_date..end_date).to_a
+    channels = {}
+    aggregated_by_date = {}
+
+    # Initialize aggregated data structure
+    dates.each { |date| aggregated_by_date[date] = { date: date, views: 0, estimated: false } }
+
+    # Define colors for each channel
+    channel_colors = [
+      { primary: '#2563eb', light: '#93c5fd', estimated: '#fbbf24' }, # Blue
+      { primary: '#16a34a', light: '#86efac', estimated: '#f59e0b' }, # Green
+      { primary: '#dc2626', light: '#fca5a5', estimated: '#d97706' }, # Red
+      { primary: '#7c3aed', light: '#c4b5fd', estimated: '#ea580c' }, # Purple
+      { primary: '#0891b2', light: '#67e8f9', estimated: '#c2410c' }  # Cyan
+    ]
+
+    # Get data for each channel with proper formatting
+    youtube_subscriptions.each_with_index do |subscription, index|
+      days_count = (end_date - start_date).to_i + 1
+      channel_data = get_period_with_estimates_for_subscription(subscription, days_count)
+      
+      # Format channel data for multi-channel chart
+      channels[subscription.account_name] = {
+        data: channel_data,
+        colors: channel_colors[index % channel_colors.length],
+        subscription_id: subscription.id
+      }
+
+      # Aggregate views across all channels for fallback
+      channel_data.each do |point|
+        date = point[:date]
+        if aggregated_by_date[date]
+          aggregated_by_date[date][:views] += point[:views] || 0
+          # Mark as estimated if any channel data is estimated
+          aggregated_by_date[date][:estimated] ||= point[:estimated]
+        end
+      end
+    end
+
+    Rails.logger.info "[YT::MultiChannel] Built multi-channel data: #{channels.keys.join(', ')}"
+
+    # Return in expected format for multi-channel charts
+    {
+      type: 'multi_channel',
+      channels: channels,
+      aggregated: aggregated_by_date.values
+    }
+  end
+
+  # Build total aggregated data (single line combining all channels)
+  def self.build_total_aggregated_data(user, youtube_subscriptions, start_date, end_date)
+    dates = (start_date..end_date).to_a
+    aggregated_by_date = {}
+
+    # Initialize aggregated data structure
+    dates.each { |date| aggregated_by_date[date] = { date: date, views: 0, estimated: false } }
+
+    # Get data for each channel and combine
+    youtube_subscriptions.each do |subscription|
+      days_count = (end_date - start_date).to_i + 1
+      channel_data = get_period_with_estimates_for_subscription(subscription, days_count)
+
+      # Aggregate views across all channels into single totals
+      channel_data.each do |point|
+        date = point[:date]
+        if aggregated_by_date[date]
+          aggregated_by_date[date][:views] += point[:views] || 0
+          # Mark as estimated if any channel data is estimated
+          aggregated_by_date[date][:estimated] ||= point[:estimated]
+        end
+      end
+    end
+
+    # Return as simple array (single aggregated line)
+    aggregated_by_date.values.map do |data|
+      {
+        date: data[:date],
+        views: data[:views],
+        estimated: data[:estimated]
+      }
+    end
+  end
+
+  # Estimates views for a specific channel on a specific date
+  # Uses historical performance ratio instead of equal distribution
+  def self.estimate_channel_views_for_date(subscription, date, snapshots, user_youtube_subscriptions)
+    return nil unless snapshots[date - 1] && snapshots[date]
+
+    prev_snapshot = snapshots[date - 1]
+    curr_snapshot = snapshots[date]
+    
+    return nil unless curr_snapshot.total_views && prev_snapshot.total_views
+
+    total_estimated_views = curr_snapshot.total_views - prev_snapshot.total_views
+    return 0 if total_estimated_views <= 0
+
+    # Calculate this channel's historical performance ratio
+    # Look at the last 7 days of official data to determine this channel's share
+    historical_start = date - 7.days
+    historical_end = date - 1.day
+
+    # Get official metrics for all channels in the recent period
+    all_channel_metrics = YoutubeDailyMetric.where(
+      subscription_id: user_youtube_subscriptions.pluck(:id),
+      analytics_date: historical_start..historical_end,
+      api_status: 'success'
+    ).where.not(views: nil)
+
+    # Calculate this channel's historical share
+    this_channel_views = all_channel_metrics.where(subscription_id: subscription.id).sum(:views)
+    total_all_channels_views = all_channel_metrics.sum(:views)
+
+    if total_all_channels_views > 0
+      channel_ratio = this_channel_views.to_f / total_all_channels_views
+      estimated_views = (total_estimated_views * channel_ratio).round
+      
+      Rails.logger.debug "[YT::Estimation] Channel #{subscription.id} ratio: #{(channel_ratio * 100).round(1)}% (#{this_channel_views}/#{total_all_channels_views}) -> #{estimated_views} views"
+      
+      return estimated_views
+    else
+      # Fallback: equal distribution if no historical data
+      channel_count = user_youtube_subscriptions.count
+      return (total_estimated_views / channel_count.to_f).round
+    end
+  end
 end 
