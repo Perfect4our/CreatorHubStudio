@@ -53,6 +53,10 @@ group :development, :test do
 
   # Omakase Ruby styling [https://github.com/rails/rubocop-rails-omakase/]
   gem "rubocop-rails-omakase", require: false
+  
+  # Performance monitoring and N+1 query detection
+  gem "bullet"
+  gem "rack-mini-profiler"
 end
 
 group :development do
@@ -72,6 +76,7 @@ gem "sidekiq-scheduler"
 gem "httparty", "~> 0.23.1"
 gem "chartkick", "~> 5.2"
 gem "redis", "~> 5.4"
+gem "connection_pool", "~> 2.4"
 gem "stripe", "~> 12.0"
 gem "rack-cors"
 

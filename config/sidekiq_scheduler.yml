@@ -39,25 +39,25 @@ cleanup_posthog_recordings:
 refresh_youtube_tokens:
   class: RefreshYoutubeTokensJob
   queue: default
-  cron: "*/10 * * * *"    # Every 10 minutes - refresh expiring tokens
+  cron: "*/30 * * * *"    # Every 30 minutes - refresh expiring tokens (reduced frequency)
   args: []
 
 refresh_views_batch:
   class: RefreshViewsBatchJob
   queue: default
-  cron: "*/30 * * * *"    # Every 30 minutes - batch fetch analytics
+  cron: "0 */2 * * *"     # Every 2 hours - batch fetch analytics (reduced frequency)
   args: []
 
 sync_youtube_analytics:
   class: SyncYoutubeAnalyticsJob
   queue: default
-  cron: "0 * * * *"       # Hourly - sync all user analytics data
+  cron: "0 */4 * * *"     # Every 4 hours - sync all user analytics data (reduced frequency)
   args: []
 
 youtube_analytics_hourly:
   class: YoutubeAnalyticsHourlyJob
   queue: default
-  cron: "30 * * * *"      # Hourly at :30 - trending stats & finalization
+  cron: "0 */6 * * *"     # Every 6 hours - trending stats & finalization (reduced frequency)
   args: []
 
 youtube_view_snapshots:
@@ -89,6 +89,6 @@ create_daily_analytics_snapshots:
 fetch_live_subscribers:
   class: FetchLiveSubscribersJob
   queue: default
-  cron: "*/15 * * * *"    # Every 15 minutes - live subscriber tracking
+  cron: "0 * * * *"       # Every hour - live subscriber tracking (reduced frequency)
   args: []
 

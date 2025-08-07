@@ -1,13 +1,10 @@
 <%= render "shared/navbar" %>
 
-<div class="container-fluid p-0">
-  
-  <div class="row g-0">
-    <!-- Sidebar -->
-    <%= render 'shared/sidebar' %>
-    
-    <!-- Main content -->
-    <div class="col-md-10 main-content">
+<!-- Sidebar -->
+<%= render 'shared/sidebar' %>
+
+<!-- Main content -->
+<div class="main-content">
       <div class="notification-container" id="notificationContainer"></div>
       
       <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
@@ -262,5 +259,7 @@
 <button class="theme-toggle" data-controller="theme" data-action="click->theme#toggleTheme">
   <i class="fas fa-moon" data-theme-target="themeIcon"></i>
 </button>
+
+</div>
 
 <%= render "shared/footer" %>

@@ -150,8 +150,8 @@ module Api
                     else 28
                     end
         
-        # Check cache first
-        cache_key = "dashboard_#{current_user.id}_#{period}_#{Date.current.strftime('%Y%m%d')}"
+        # Check cache first with versioned key for performance optimizations
+        cache_key = "dashboard_v2_#{current_user.id}_#{period}_#{Date.current.strftime('%Y%m%d')}"
         cached_result = Rails.cache.read(cache_key)
         
         if cached_result
@@ -171,8 +171,8 @@ module Api
           cached: false
         }
         
-        # Cache the result for 2 hours
-        Rails.cache.write(cache_key, result, expires_in: 2.hours)
+        # Cache the result for 4 hours (increased from 2 hours) with race condition protection
+        Rails.cache.write(cache_key, result, expires_in: 4.hours, race_condition_ttl: 60.seconds)
         
         Rails.logger.info "[Dashboard::API] 💾 Cached #{period}-day data for user #{current_user.id}"
         result

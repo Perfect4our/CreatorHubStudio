@@ -1,0 +1,87 @@
+<%= render "shared/navbar" %>
+
+<div class="container-fluid">
+  <div class="row">
+    <!-- Sidebar -->
+    <%= render 'shared/sidebar' %>
+    
+    <!-- Main content -->
+    <div class="col-md-10 main-content">
+      <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+        <h1 class="h2">Linked Accounts</h1>
+        <div class="flex flex-row gap-4 flex-wrap items-center justify-start mb-6">
+          <%= link_to "/auth/youtube?analytics=true", class: "btn btn-primary" do %>
+            <i class="fab fa-youtube me-2"></i>Connect YouTube
+          <% end %>
+          <%= link_to "/auth/tiktok", class: "btn btn-outline-primary" do %>
+            <i class="fab fa-tiktok me-2"></i>Connect TikTok
+          <% end %>
+        </div>
+      </div>
+      
+      <!-- Basic content that should always work -->
+      <div class="row">
+        <div class="col-12">
+          <% if defined?(@subscriptions) && @subscriptions.any? %>
+            <div class="alert alert-success">
+              <h5>Connected Accounts</h5>
+              <p>You have <%= @subscriptions.count %> connected account(s).</p>
+            </div>
+            
+            <div class="row">
+              <% @subscriptions.each_with_index do |subscription, index| %>
+                <div class="col-md-4 mb-3">
+                  <div class="card">
+                    <div class="card-body">
+                      <h5 class="card-title">
+                        <% if subscription.platform == 'youtube' %>
+                          <i class="fab fa-youtube text-danger"></i>
+                        <% elsif subscription.platform == 'tiktok' %>
+                          <i class="fab fa-tiktok text-dark"></i>
+                        <% else %>
+                          <i class="fas fa-video"></i>
+                        <% end %>
+                        <%= subscription.account_name || subscription.platform&.capitalize || "Account #{index + 1}" %>
+                      </h5>
+                      <p class="card-text">
+                        Platform: <%= subscription.platform&.capitalize || "Unknown" %><br>
+                        Status: <span class="badge bg-success">Connected</span>
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              <% end %>
+            </div>
+          <% else %>
+            <div class="text-center py-5">
+              <i class="fas fa-plug fa-4x text-muted mb-3"></i>
+              <h4>No Accounts Connected</h4>
+              <p class="text-muted">Connect your social media accounts to see your analytics dashboard.</p>
+              
+              <div class="row justify-content-center mt-4">
+                <div class="col-md-6">
+                  <div class="row g-3">
+                    <div class="col-md-6">
+                      <%= link_to "/auth/youtube?analytics=true", class: "btn btn-outline-danger btn-lg w-100" do %>
+                        <i class="fab fa-youtube fa-2x d-block mb-2"></i>
+                        Connect YouTube
+                      <% end %>
+                    </div>
+                    <div class="col-md-6">
+                      <%= link_to "/auth/tiktok", class: "btn btn-outline-dark btn-lg w-100" do %>
+                        <i class="fab fa-tiktok fa-2x d-block mb-2"></i>
+                        Connect TikTok
+                      <% end %>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          <% end %>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<%= render "shared/footer" %>

@@ -216,7 +216,10 @@ class PagesController < ApplicationController
   end
   
   def load_dashboard_data
-    @subscriptions = current_user.subscriptions.active.includes(:daily_stats, :daily_view_trackings)
+    # Optimize database queries with eager loading and strategic includes
+    @subscriptions = current_user.subscriptions.active
+                     .includes(:daily_stats, :daily_view_trackings, :youtube_daily_metrics, :youtube_analytics_data)
+                     .order(:account_name)
     
     # Always initialize all_user_channels regardless of demo mode
     @all_user_channels = current_user.subscriptions.active.order(:account_name)
@@ -295,21 +298,23 @@ class PagesController < ApplicationController
       # Fetch the latest YouTube summary if available
       @youtube_summary = current_user.youtube_summaries.order(fetched_at: :desc).first
 
-      # Quick cache check for basic stats (1 minute cache)
-      cache_key = "dashboard_quick_stats_#{current_user.id}_#{@selected_platform}_#{@selected_time_window}"
-      @stats = Rails.cache.fetch(cache_key, expires_in: 1.minute) do
+      # Optimized cache strategy with longer times to reduce server load
+      
+      # Quick cache check for basic stats (10 minute cache - increased from 1 minute)
+      cache_key = "dashboard_quick_stats_v2_#{current_user.id}_#{@selected_platform}_#{@selected_time_window}"
+      @stats = Rails.cache.fetch(cache_key, expires_in: 10.minutes, race_condition_ttl: 30.seconds) do
         calculate_quick_stats
       end
       
-      # Quick platform stats (30 second cache)
-      platform_cache_key = "dashboard_platform_stats_#{current_user.id}_#{@selected_platform}"
-      @platform_stats = Rails.cache.fetch(platform_cache_key, expires_in: 30.seconds) do
+      # Quick platform stats (5 minute cache - increased from 30 seconds)
+      platform_cache_key = "dashboard_platform_stats_v2_#{current_user.id}_#{@selected_platform}"
+      @platform_stats = Rails.cache.fetch(platform_cache_key, expires_in: 5.minutes, race_condition_ttl: 30.seconds) do
         calculate_platform_stats
       end
       
-      # Chart data (5 minute cache since it's more expensive)
-      chart_cache_key = "dashboard_chart_data_#{current_user.id}_#{@selected_platform}_#{@selected_time_window}_#{@start_date}_#{@end_date}"
-      cached_chart_data = Rails.cache.fetch(chart_cache_key, expires_in: 5.minutes) do
+      # Chart data (20 minute cache since it's expensive - increased from 5 minutes)
+      chart_cache_key = "dashboard_chart_data_v2_#{current_user.id}_#{@selected_platform}_#{@selected_time_window}_#{@start_date}_#{@end_date}"
+      cached_chart_data = Rails.cache.fetch(chart_cache_key, expires_in: 20.minutes, race_condition_ttl: 60.seconds) do
         calculate_chart_data
       end
       
@@ -317,9 +322,9 @@ class PagesController < ApplicationController
       @chart_labels = cached_chart_data[:chart_labels]
       @platform_data = cached_chart_data[:platform_data]
       
-      # Videos (2 minute cache)
-      videos_cache_key = "dashboard_videos_#{current_user.id}_#{@selected_platform}"
-      @platform_videos = Rails.cache.fetch(videos_cache_key, expires_in: 2.minutes) do
+      # Videos (10 minute cache - increased from 2 minutes)
+      videos_cache_key = "dashboard_videos_v2_#{current_user.id}_#{@selected_platform}"
+      @platform_videos = Rails.cache.fetch(videos_cache_key, expires_in: 10.minutes, race_condition_ttl: 30.seconds) do
         calculate_platform_videos
       end
       

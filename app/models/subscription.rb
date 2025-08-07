@@ -1,4 +1,6 @@
 class Subscription < ApplicationRecord
+  include DashboardOptimization
+  
   belongs_to :user
   has_many :tik_tok_videos, dependent: :destroy
   has_many :youtube_videos, dependent: :destroy

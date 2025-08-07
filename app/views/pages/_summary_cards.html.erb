@@ -23,7 +23,8 @@
   end
 %>
 
-<!-- KPI Summary Row (works for both live and demo modes) -->
+<!-- KPI Summary Row (works for both live and demo modes) with fragment caching -->
+<% cache ["summary_cards_v2", current_user.id, kpi, @selected_platform, @selected_time_window], expires_in: 10.minutes do %>
 <div class="row">
   <div class="col-md-3 col-sm-6 mb-3">
     <div class="kpi-card">
@@ -52,4 +53,5 @@
       <small>Revenue</small>
     </div>
   </div>
-</div> 
+</div>
+<% end %> 

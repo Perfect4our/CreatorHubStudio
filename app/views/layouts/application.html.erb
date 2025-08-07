@@ -302,6 +302,17 @@
     <% if request.path == '/' %>
       <%= stylesheet_link_tag "homepage_enhanced", "data-turbo-track": "reload" %>
     <% end %>
+    
+    <!-- Performance optimizations -->
+    <script>
+      // Optimize font loading
+      if ('fonts' in document) {
+        document.fonts.ready.then(() => {
+          document.documentElement.classList.add('fonts-loaded');
+        });
+      }
+    </script>
+    
     <%= javascript_importmap_tags %>
     
     <script>

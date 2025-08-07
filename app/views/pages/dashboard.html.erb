@@ -1,16 +1,13 @@
 <%= render "shared/navbar" %>
 
-<div class="container-fluid p-0 flex flex-col min-h-screen">
-  
-  <div class="row g-0">
-    <!-- Sidebar -->
-    <%= render 'shared/sidebar' %>
-    
-    <!-- Simple mobile backdrop -->
-    <div class="mobile-backdrop" id="mobileBackdrop"></div>
-    
-    <!-- Main content -->
-    <div class="col-md-10 main-content" data-controller="button dashboard metrics-loader" data-section="dashboard"
+<!-- Sidebar -->
+<%= render 'shared/sidebar' %>
+
+<!-- Simple mobile backdrop -->
+<div class="mobile-backdrop" id="mobileBackdrop"></div>
+
+<!-- Main content -->
+<div class="main-content" data-controller="button dashboard metrics-loader" data-section="dashboard"
          data-subscription-status="<%= current_user.stripe_subscribed? ? 'active' : 'inactive' %>"
          data-dashboard-user-id-value="<%= current_user.id %>"
          data-metrics-loader-loading-value="<%= @metrics_loading.present? && @metrics_loading %>">
@@ -318,10 +315,6 @@
     </div>
   </div>
 </div>
-
-
-
-<%= render "shared/footer" %>
 
 <% content_for :page_scripts do %>
   <script>
@@ -1383,3 +1376,7 @@
     }
   }
 </style>
+
+</div>
+
+<%= render "shared/footer" %>

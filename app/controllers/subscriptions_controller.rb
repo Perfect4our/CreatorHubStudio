@@ -3,7 +3,12 @@ class SubscriptionsController < ApplicationController
   before_action :set_subscription, only: [:destroy]
   
   def index
-    @subscriptions = current_user.subscriptions.all
+    @subscriptions = current_user.subscriptions.includes(:user).order(:platform, :account_name)
+  rescue => e
+    Rails.logger.error "Error in subscriptions#index: #{e.message}"
+    Rails.logger.error e.backtrace.join("\n")
+    @subscriptions = []
+    flash.now[:alert] = "There was an error loading your subscriptions. Please try refreshing the page."
   end
 
   def simple_index

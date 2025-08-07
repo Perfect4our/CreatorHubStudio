@@ -20,7 +20,13 @@ Rails.application.configure do
   config.action_controller.perform_caching = true
 
   # Cache assets for far-future expiry since they are all digest stamped.
-  config.public_file_server.headers = { "cache-control" => "public, max-age=#{1.year.to_i}" }
+  config.public_file_server.headers = { 
+    "cache-control" => "public, max-age=#{1.year.to_i}",
+    "expires" => 1.year.from_now.to_formatted_s(:rfc822)
+  }
+  
+  # Enable compression for better performance
+  config.middleware.use Rack::Deflate
 
   # Enable serving of images, stylesheets, and JavaScripts from an asset server.
   # config.asset_host = "http://assets.example.com"
@@ -50,10 +56,8 @@ Rails.application.configure do
   # Don't log any deprecations.
   config.active_support.report_deprecations = false
 
-  # Use Redis for caching in production
-  config.cache_store = :redis_cache_store, {
-    url: ENV.fetch('REDIS_URL', 'redis://localhost:6379/1')
-  }
+  # Redis caching is configured in config/initializers/redis.rb
+  # This section is commented out to avoid conflicts with the Redis initializer
 
   # Use Sidekiq for background jobs in production
   config.active_job.queue_adapter = :sidekiq

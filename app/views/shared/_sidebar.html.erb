@@ -1,5 +1,5 @@
 <!-- Shared Sidebar Component -->
-<div class="col-md-2 d-md-block bg-light sidebar" id="sidebar" data-controller="navigation">
+<div class="bg-light sidebar" id="sidebar" data-controller="navigation">
   <div class="sidebar-sticky">
     <ul class="nav flex-column">
       <li class="nav-item">
@@ -98,7 +98,7 @@
         if defined?(@available_platforms) && @available_platforms.any?
           platforms = @available_platforms
         elsif user_signed_in?
-          platforms = current_user.subscriptions.active.distinct.pluck(:platform)
+          platforms = current_user&.subscriptions&.active&.distinct&.pluck(:platform) || []
         else
           platforms = []
         end

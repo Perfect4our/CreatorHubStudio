@@ -1,24 +1,34 @@
 <%
-  # Generate 48 hours of demo data
-  demo_data = []
-  48.times do |i|
-    # Create realistic hourly patterns
-    hour = (Time.current - i.hours).hour
-    base_views = case hour
-    when 7..11 then 400  # Morning peak
-    when 17..22 then 600 # Evening peak  
-    when 0..3 then 100   # Night low
-    else 250             # Normal hours
+  # Fragment cache the 48-hour chart data generation
+  cache_key = ["48hour_chart_data_v2", current_user.id, Date.current.strftime('%Y%m%d%H')]
+  cached_data = Rails.cache.fetch(cache_key, expires_in: 1.hour) do
+    demo_data = []
+    48.times do |i|
+      # Create realistic hourly patterns
+      hour = (Time.current - i.hours).hour
+      base_views = case hour
+      when 7..11 then 400  # Morning peak
+      when 17..22 then 600 # Evening peak  
+      when 0..3 then 100   # Night low
+      else 250             # Normal hours
+      end
+      
+      # Add randomness
+      views = base_views + rand(-100..150)
+      demo_data << [views, 50].max # Minimum 50 views
     end
     
-    # Add randomness
-    views = base_views + rand(-100..150)
-    demo_data << [views, 50].max # Minimum 50 views
+    demo_data.reverse! # Oldest first
+    {
+      data: demo_data,
+      max_views: demo_data.max,
+      total_views: demo_data.sum
+    }
   end
   
-  demo_data.reverse! # Oldest first
-  max_views = demo_data.max
-  total_views = demo_data.sum
+  demo_data = cached_data[:data]
+  max_views = cached_data[:max_views]
+  total_views = cached_data[:total_views]
 %>
 
 <!-- Update the total display using the calculated total -->
