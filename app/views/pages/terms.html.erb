@@ -20,16 +20,25 @@
 
             <h2>2. Description of Service</h2>
             <p>
-              CreatorHub Studio is a multi-platform creator analytics dashboard that helps content creators track, analyze, and optimize their performance across various social media platforms including YouTube, TikTok, Instagram, Twitter, LinkedIn, and Twitch.
+              CreatorHub Studio is a creator analytics dashboard that helps content creators track and analyze their performance across YouTube and TikTok platforms. Additional platform integrations may be added in the future.
             </p>
 
-            <h3>2.1 Service Features</h3>
+            <h3>2.1 Current Service Features</h3>
             <ul>
-              <li>Real-time analytics and performance tracking</li>
-              <li>Multi-platform content management dashboard</li>
-              <li>Growth insights and recommendations</li>
-              <li>Historical data analysis and trending</li>
-              <li>Custom reporting and data visualization</li>
+              <li><strong>YouTube Integration:</strong> View analytics, subscriber counts, video performance, and historical data</li>
+              <li><strong>TikTok Integration:</strong> Access video metrics, follower counts, and engagement data</li>
+              <li><strong>Unified Dashboard:</strong> View analytics from multiple platforms in one interface</li>
+              <li><strong>Historical Analysis:</strong> Track performance trends with charts and graphs</li>
+              <li><strong>Real-time Updates:</strong> Get live subscriber counts and performance updates</li>
+              <li><strong>Data Export:</strong> Export your analytics data in CSV and PDF formats</li>
+              <li><strong>Share Features:</strong> Generate temporary links to share dashboard snapshots</li>
+            </ul>
+
+            <h3>2.2 Platform Authentication</h3>
+            <p>Our Service uses official OAuth authentication methods:</p>
+            <ul>
+              <li><strong>YouTube:</strong> Google OAuth with specific, limited scopes (youtube.readonly and optionally yt-analytics.readonly)</li>
+              <li><strong>TikTok:</strong> TikTok OAuth with user.info.basic and video.list scopes</li>
             </ul>
 
             <h2>3. User Accounts and Authentication</h2>
@@ -38,7 +47,7 @@
             <p>To use our Service, you must create an account and connect your social media platforms. You are responsible for maintaining the confidentiality of your account credentials.</p>
 
             <h3>3.2 Platform Integration</h3>
-            <p>Our Service integrates with third-party platforms through official APIs. By connecting your accounts, you authorize us to access your data in accordance with our Privacy Policy and the terms of each platform.</p>
+            <p>Our Service currently integrates with YouTube (via Google APIs) and TikTok (via TikTok APIs) through official OAuth authentication. By connecting your accounts, you authorize us to access specific, limited data as defined by the OAuth scopes in our Privacy Policy.</p>
 
             <h3>3.3 Account Responsibility</h3>
             <p>You are responsible for all activities that occur under your account and for maintaining the security of your login credentials.</p>
@@ -73,7 +82,12 @@
             <p>You retain ownership of your content and data. We process your data solely to provide the Service as described in our Privacy Policy.</p>
 
             <h3>5.2 Platform Data</h3>
-            <p>Data from connected platforms is subject to their respective terms of service and privacy policies. We access this data only as authorized by you and permitted by each platform's API terms.</p>
+            <p>Data from YouTube and TikTok is accessed in accordance with:</p>
+            <ul>
+              <li><strong>YouTube:</strong> Google API Services Terms and YouTube API Services Terms of Service</li>
+              <li><strong>TikTok:</strong> TikTok Developer Terms of Service and TikTok API Terms</li>
+            </ul>
+            <p>We access this data only as authorized by you through OAuth consent and as permitted by each platform's API terms.</p>
 
             <h3>5.3 Data Security</h3>
             <p>We implement industry-standard security measures to protect your data, but cannot guarantee absolute security. You acknowledge the inherent risks of internet-based services.</p>
@@ -103,13 +117,25 @@
             <h2>8. API and Platform Compliance</h2>
             
             <h3>8.1 YouTube API Compliance</h3>
-            <p>Our use of YouTube API Services is subject to the <a href="https://developers.google.com/youtube/terms/api-services-terms-of-service" target="_blank">YouTube API Services Terms of Service</a>.</p>
+            <p>Our use of YouTube API Services is subject to the <a href="https://developers.google.com/youtube/terms/api-services-terms-of-service" target="_blank">YouTube API Services Terms of Service</a> and the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank">Google API Services User Data Policy</a>.</p>
+            
+            <p>Specifically, we use the following YouTube API scopes:</p>
+            <ul>
+              <li><strong>youtube.readonly:</strong> Read access to your YouTube account (required)</li>
+              <li><strong>yt-analytics.readonly:</strong> Read access to your YouTube Analytics data (optional, for enhanced features)</li>
+            </ul>
 
-            <h3>8.2 Other Platform APIs</h3>
-            <p>We comply with the terms of service and developer policies of all integrated platforms, including TikTok, Instagram, Twitter, LinkedIn, and Twitch.</p>
+            <h3>8.2 TikTok API Compliance</h3>
+            <p>Our use of TikTok API Services is subject to TikTok's Developer Terms of Service and API guidelines.</p>
+            
+            <p>We use the following TikTok API scopes:</p>
+            <ul>
+              <li><strong>user.info.basic:</strong> Access to basic profile information</li>
+              <li><strong>video.list:</strong> Access to your public video list and statistics</li>
+            </ul>
 
-            <h3>8.3 API Limitations</h3>
-            <p>Service availability and features may be affected by changes to third-party APIs or platform policies beyond our control.</p>
+            <h3>8.3 API Limitations and Changes</h3>
+            <p>Service availability and features may be affected by changes to third-party APIs or platform policies beyond our control. We will make reasonable efforts to notify users of significant changes that affect service functionality.</p>
 
             <h2>9. Service Availability</h2>
             
@@ -181,8 +207,8 @@
             <div class="text-center">
               <p class="text-muted">
                 <small>
-                  These terms comply with YouTube API Services Terms of Service<br>
-                  and other platform integration requirements.
+                  These terms comply with YouTube API Services Terms of Service,<br>
+                  Google API Services User Data Policy, and TikTok Developer Terms of Service.
                 </small>
               </p>
             </div>

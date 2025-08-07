@@ -185,6 +185,152 @@ module Api
         }
       end
       
+      # Export analytics data as CSV
+      def export_csv
+        period = params[:period] || 'last_28'
+        platform = params[:platform]
+        
+        # Get date range (same logic as kpi_summary)
+        start_date, end_date = get_date_range(period)
+        
+        # Get subscriptions
+        subscriptions = current_user.subscriptions.active
+        subscriptions = subscriptions.where(platform: platform) if platform.present?
+        
+        # Generate CSV data
+        csv_data = generate_csv_data(subscriptions, start_date, end_date, period)
+        
+        send_data csv_data, 
+                  filename: "dashboard-analytics-#{Date.current.strftime('%Y-%m-%d')}.csv",
+                  type: 'text/csv',
+                  disposition: 'attachment'
+      end
+      
+      # Export analytics data as PDF
+      def export_pdf
+        begin
+          period = params[:period] || 'last_28'
+          platform = params[:platform]
+          
+          # Get date range (same logic as kpi_summary)
+          start_date, end_date = get_date_range(period)
+          
+          # Get subscriptions
+          subscriptions = current_user.subscriptions.active
+          subscriptions = subscriptions.where(platform: platform) if platform.present?
+          
+          # Get data for PDF
+          kpi_data = calculate_kpi_summary(subscriptions, start_date, end_date)
+          chart_data = generate_real_chart_data(subscriptions, start_date, end_date)
+          
+          Rails.logger.info "[PDF Export] Generating PDF for user #{current_user.id}, period: #{period}, platform: #{platform}"
+          
+          # Render HTML first to check for errors
+          html_content = render_to_string(
+            template: 'shared/analytics_report.pdf',
+            layout: 'pdf',
+            locals: {
+              user: current_user,
+              period: period,
+              platform: platform,
+              date_range: { start: start_date, end: end_date },
+              kpi_data: kpi_data,
+              chart_data: chart_data,
+              subscriptions: subscriptions
+            }
+          )
+          
+          Rails.logger.info "[PDF Export] HTML rendered successfully, generating PDF..."
+          
+          # Render PDF with error handling
+          pdf = WickedPdf.new.pdf_from_string(
+            html_content,
+            page_size: 'A4',
+            margin: { top: 20, bottom: 20, left: 20, right: 20 },
+            disable_smart_shrinking: true,
+            enable_local_file_access: true,
+            print_media_type: true
+          )
+          
+          Rails.logger.info "[PDF Export] PDF generated successfully, size: #{pdf.bytesize} bytes"
+          
+          send_data pdf,
+                    filename: "dashboard-report-#{Date.current.strftime('%Y-%m-%d')}.pdf",
+                    type: 'application/pdf',
+                    disposition: 'attachment'
+                    
+        rescue => e
+          Rails.logger.error "[PDF Export] Error generating PDF: #{e.message}"
+          Rails.logger.error "[PDF Export] Backtrace: #{e.backtrace.first(10).join('\n')}"
+          
+          render json: {
+            success: false,
+            error: "Failed to generate PDF report: #{e.message}"
+          }, status: :internal_server_error
+        end
+      end
+      
+      # Refresh analytics data by triggering background jobs
+      def refresh
+        begin
+          subscriptions = current_user.subscriptions.active
+          
+          if subscriptions.empty?
+            return render json: { 
+              success: false, 
+              message: 'No connected accounts to refresh' 
+            }
+          end
+          
+          # Track refresh initiated
+          Rails.logger.info "[Analytics Refresh] User #{current_user.id} initiated manual refresh for #{subscriptions.count} subscriptions"
+          
+          refresh_count = 0
+          
+          # Trigger refresh for each platform
+          subscriptions.group_by(&:platform).each do |platform, platform_subs|
+            case platform
+            when 'youtube'
+              platform_subs.each do |subscription|
+                # Enqueue YouTube analytics job for this subscription
+                FetchYoutubeAnalyticsJob.perform_async(subscription.id)
+                refresh_count += 1
+                Rails.logger.info "[Analytics Refresh] Enqueued YouTube job for subscription #{subscription.id}"
+              end
+            when 'tiktok'
+              platform_subs.each do |subscription|
+                # Enqueue TikTok job for this subscription
+                FetchTikTokDataJob.perform_async(subscription.id) if defined?(FetchTikTokDataJob)
+                refresh_count += 1
+                Rails.logger.info "[Analytics Refresh] Enqueued TikTok job for subscription #{subscription.id}"
+              end
+            else
+              Rails.logger.warn "[Analytics Refresh] Unknown platform: #{platform}"
+            end
+          end
+          
+          if refresh_count > 0
+            render json: {
+              success: true,
+              message: "Analytics refresh started for #{refresh_count} account(s). Data will update in 1-2 minutes.",
+              jobs_enqueued: refresh_count
+            }
+          else
+            render json: {
+              success: false,
+              message: "No supported platforms found to refresh"
+            }
+          end
+          
+        rescue => e
+          Rails.logger.error "[Analytics Refresh] Error: #{e.message}"
+          render json: {
+            success: false,
+            message: "Failed to start refresh: #{e.message}"
+          }, status: :internal_server_error
+        end
+      end
+      
       private
       
       def generate_real_chart_data(subscriptions, start_date, end_date)
@@ -356,6 +502,115 @@ module Api
       def calculate_percentage_change(current, previous)
         return 0 if previous.nil? || previous.zero?
         ((current - previous).to_f / previous * 100).round(1)
+      end
+      
+      def get_date_range(period)
+        case period
+        when 'last_7'
+          [7.days.ago.to_date, 1.day.ago.to_date]
+        when 'last_90' 
+          [90.days.ago.to_date, 1.day.ago.to_date]
+        when 'last_365'
+          [365.days.ago.to_date, 1.day.ago.to_date]
+        else # last_28 or default
+          [28.days.ago.to_date, 1.day.ago.to_date]
+        end
+      end
+      
+      def generate_csv_data(subscriptions, start_date, end_date, period)
+        require 'csv'
+        
+        CSV.generate(headers: true) do |csv|
+          # Add header row
+          csv << [
+            'Date',
+            'Platform', 
+            'Account Name',
+            'Daily Views',
+            'Daily Subscribers',
+            'Total Views',
+            'Total Subscribers',
+            'Estimated Revenue'
+          ]
+          
+          # Add summary row with totals
+          kpi_data = calculate_kpi_summary(subscriptions, start_date, end_date)
+          csv << [
+            "SUMMARY (#{period})",
+            'All Platforms',
+            "#{subscriptions.count} connected account(s)",
+            kpi_data[:views],
+            kpi_data[:subscribers],
+            '',
+            '',
+            "$#{kpi_data[:revenue]}"
+          ]
+          
+          # Add blank row
+          csv << []
+          
+          # Add daily data for each subscription
+          subscriptions.each do |subscription|
+            # Get daily tracking data
+            trackings = subscription.daily_view_trackings
+                                   .where(tracked_date: start_date..end_date)
+                                   .order(:tracked_date)
+            
+            if trackings.any?
+              trackings.each do |tracking|
+                csv << [
+                  tracking.tracked_date.strftime('%Y-%m-%d'),
+                  subscription.platform&.capitalize,
+                  subscription.account_name || subscription.platform_user_id,
+                  tracking.daily_view_gain || 0,
+                  tracking.daily_subscriber_gain || 0,
+                  tracking.total_views || 0,
+                  tracking.total_subscribers || 0,
+                  tracking.estimated_revenue ? "$#{tracking.estimated_revenue.round(2)}" : '$0.00'
+                ]
+              end
+            else
+              # Fallback to daily stats if no tracking data
+              daily_stats = subscription.daily_stats
+                                       .where(date: start_date..end_date)
+                                       .order(:date)
+              
+              previous_views = 0
+              previous_subs = 0
+              
+              daily_stats.each do |stat|
+                daily_views = (stat.views || 0) - previous_views
+                daily_subs = (stat.followers || 0) - previous_subs
+                
+                csv << [
+                  stat.date.strftime('%Y-%m-%d'),
+                  subscription.platform&.capitalize,
+                  subscription.account_name || subscription.platform_user_id,
+                  [daily_views, 0].max,
+                  daily_subs,
+                  stat.views || 0,
+                  stat.followers || 0,
+                  stat.revenue ? "$#{stat.revenue.round(2)}" : '$0.00'
+                ]
+                
+                previous_views = stat.views || 0
+                previous_subs = stat.followers || 0
+              end
+            end
+            
+            # Add blank row between accounts
+            csv << []
+          end
+          
+          # Add footer with export info
+          csv << []
+          csv << ['Export Info', '', '', '', '', '', '', '']
+          csv << ['Generated by', 'CreatorHub Studio', '', '', '', '', '', '']
+          csv << ['Export Date', Date.current.strftime('%Y-%m-%d'), '', '', '', '', '', '']
+          csv << ['User Email', current_user.email, '', '', '', '', '', '']
+          csv << ['Period', period, '', '', '', '', '', '']
+          csv << ['Date Range', "#{start_date} to #{end_date}", '', '', '', '', '', '']
+        end
       end
       
       def generate_chart_data(days)

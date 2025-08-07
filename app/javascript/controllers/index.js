@@ -6,12 +6,14 @@ import kpiSummaryController from "controllers/kpi_summary_controller";
 import chatSystemController from "controllers/chat_system_controller";
 import TimePeriodController from "controllers/time_period_controller";
 import subscriberCountdownController from "controllers/subscriber_countdown_controller";
+import dashboardToolbarController from "controllers/dashboard_toolbar_controller";
 application.register("views-chart", viewsChartController);
 application.register("export-report", exportReportController);
 application.register("kpi-summary", kpiSummaryController);
 application.register("chat-system", chatSystemController);
 application.register("time-period", TimePeriodController);
 application.register("subscriber-countdown", subscriberCountdownController);
+application.register("dashboard-toolbar", dashboardToolbarController);
 
 console.log("🚀 Stimulus application loaded")
 

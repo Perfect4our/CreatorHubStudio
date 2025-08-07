@@ -1,0 +1,256 @@
+<% data = @dashboard_data %>
+
+<!-- Expiration Notice -->
+<div class="expires-notice">
+  <i class="fas fa-clock me-2"></i>
+  <strong>Note:</strong> This shared dashboard link expires 
+  <% if @share_link.expires_in_hours < 1 %>
+    in less than 1 hour (<%= @share_link.expires_at.strftime('%I:%M %p on %B %d, %Y') %>)
+  <% elsif @share_link.expires_in_hours < 24 %>
+    in <%= @share_link.expires_in_hours.round(1) %> hours (<%= @share_link.expires_at.strftime('%I:%M %p on %B %d, %Y') %>)
+  <% else %>
+    on <%= @share_link.expires_at.strftime('%B %d, %Y at %I:%M %p') %>
+  <% end %>
+</div>
+
+<!-- Dashboard Header -->
+<div class="share-container">
+  <div class="row align-items-center mb-4">
+    <div class="col-md-8">
+      <h2 class="h3 mb-1">
+        <i class="fas fa-tachometer-alt me-2 text-primary"></i>
+        Analytics Overview
+      </h2>
+      <p class="text-muted mb-0">
+        <% if data['platform'].present? && data['platform'] != 'all' %>
+          <%= data['platform'].capitalize %> • 
+        <% end %>
+        <%= data['period'].humanize %> 
+        (<%= Date.parse(data['date_range']['start']).strftime('%b %d') %> - <%= Date.parse(data['date_range']['end']).strftime('%b %d, %Y') %>)
+      </p>
+    </div>
+    <div class="col-md-4 text-md-end">
+      <small class="text-muted">
+        <i class="fas fa-user me-1"></i>
+        <%= data['user_email'] %>
+        <br>
+        <i class="fas fa-calendar me-1"></i>
+        Generated <%= Time.parse(data['generated_at']).strftime('%b %d at %I:%M %p') %>
+      </small>
+    </div>
+  </div>
+
+  <!-- KPI Cards -->
+  <div class="row">
+    <div class="col-md-3 col-sm-6">
+      <div class="kpi-card">
+        <div class="kpi-value">
+          <%= number_with_delimiter(data.dig('kpis', 'views') || 0) %>
+        </div>
+        <div class="kpi-label">
+          <i class="fas fa-eye me-1"></i>
+          Total Views
+        </div>
+      </div>
+    </div>
+    
+    <div class="col-md-3 col-sm-6">
+      <div class="kpi-card">
+        <div class="kpi-value">
+          <% subscribers = data.dig('kpis', 'subscribers') || 0 %>
+          <%= subscribers > 0 ? "+#{number_with_delimiter(subscribers)}" : number_with_delimiter(subscribers) %>
+        </div>
+        <div class="kpi-label">
+          <i class="fas fa-users me-1"></i>
+          Subscribers
+        </div>
+      </div>
+    </div>
+    
+    <div class="col-md-3 col-sm-6">
+      <div class="kpi-card">
+        <div class="kpi-value">
+          $<%= '%.2f' % (data.dig('kpis', 'revenue') || 0) %>
+        </div>
+        <div class="kpi-label">
+          <i class="fas fa-dollar-sign me-1"></i>
+          Est. Revenue
+        </div>
+      </div>
+    </div>
+    
+    <div class="col-md-3 col-sm-6">
+      <div class="kpi-card">
+        <div class="kpi-value">
+          <%= (data['accounts'] || []).length %>
+        </div>
+        <div class="kpi-label">
+          <i class="fas fa-link me-1"></i>
+          Connected Accounts
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Connected Accounts -->
+<% if data['accounts']&.any? %>
+<div class="share-container">
+  <h4 class="mb-3">
+    <i class="fas fa-link me-2 text-primary"></i>
+    Connected Accounts
+  </h4>
+  
+  <div class="row">
+    <% data['accounts'].each do |account| %>
+      <div class="col-md-6 col-lg-4">
+        <div class="account-card">
+          <div class="d-flex align-items-center">
+            <div class="me-3">
+              <% case account['platform'] %>
+              <% when 'youtube' %>
+                <i class="fab fa-youtube text-danger platform-icon"></i>
+              <% when 'tiktok' %>
+                <i class="fab fa-tiktok text-dark platform-icon"></i>
+              <% when 'instagram' %>
+                <i class="fab fa-instagram text-danger platform-icon"></i>
+              <% when 'facebook' %>
+                <i class="fab fa-facebook text-primary platform-icon"></i>
+              <% when 'twitter' %>
+                <i class="fab fa-twitter text-info platform-icon"></i>
+              <% else %>
+                <i class="fas fa-video text-secondary platform-icon"></i>
+              <% end %>
+            </div>
+            <div>
+              <div class="fw-bold"><%= account['platform']&.capitalize %></div>
+              <div class="text-muted small">
+                <%= account['account_name'] || 'Connected Account' %>
+              </div>
+              <div class="text-muted" style="font-size: 0.75rem;">
+                Connected <%= Time.parse(account['connected_at']).strftime('%b %d, %Y') %>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    <% end %>
+  </div>
+</div>
+<% end %>
+
+<!-- Performance Insights -->
+<div class="share-container">
+  <h4 class="mb-3">
+    <i class="fas fa-lightbulb me-2 text-warning"></i>
+    Performance Insights
+  </h4>
+  
+  <% 
+    total_views = data.dig('kpis', 'views') || 0
+    total_subs = data.dig('kpis', 'subscribers') || 0
+    total_revenue = data.dig('kpis', 'revenue') || 0
+    account_count = (data['accounts'] || []).length
+    
+    days_in_period = case data['period']
+                     when 'last_7' then 7
+                     when 'last_90' then 90
+                     when 'last_365' then 365
+                     else 28
+                     end
+    
+    avg_daily_views = total_views > 0 ? (total_views / days_in_period.to_f).round : 0
+  %>
+  
+  <div class="row">
+    <div class="col-md-6">
+      <div class="d-flex align-items-start mb-3">
+        <div class="me-3 mt-1">
+          <i class="fas fa-chart-line text-success"></i>
+        </div>
+        <div>
+          <strong>Performance Overview</strong>
+          <p class="mb-0 text-muted">
+            <% if total_views > 1000 %>
+              Strong performance with <%= number_with_delimiter(total_views) %> total views averaging <%= number_with_delimiter(avg_daily_views) %> per day.
+            <% elsif total_views > 0 %>
+              Building momentum with <%= total_views %> views over this period.
+            <% else %>
+              Ready to track performance once content is published.
+            <% end %>
+          </p>
+        </div>
+      </div>
+    </div>
+    
+    <div class="col-md-6">
+      <div class="d-flex align-items-start mb-3">
+        <div class="me-3 mt-1">
+          <i class="fas fa-users text-info"></i>
+        </div>
+        <div>
+          <strong>Audience Growth</strong>
+          <p class="mb-0 text-muted">
+            <% if total_subs > 0 %>
+              Gained <%= total_subs %> new subscribers during this period.
+            <% elsif total_subs == 0 %>
+              Subscriber count remained stable.
+            <% else %>
+              Some subscriber fluctuation is normal.
+            <% end %>
+          </p>
+        </div>
+      </div>
+    </div>
+    
+    <div class="col-md-6">
+      <div class="d-flex align-items-start mb-3">
+        <div class="me-3 mt-1">
+          <i class="fas fa-dollar-sign text-warning"></i>
+        </div>
+        <div>
+          <strong>Revenue Tracking</strong>
+          <p class="mb-0 text-muted">
+            <% if total_revenue > 0 %>
+              Generated $<%= '%.2f' % total_revenue %> in estimated revenue.
+            <% else %>
+              Revenue tracking available as channels grow.
+            <% end %>
+          </p>
+        </div>
+      </div>
+    </div>
+    
+    <div class="col-md-6">
+      <div class="d-flex align-items-start mb-3">
+        <div class="me-3 mt-1">
+          <i class="fas fa-network-wired text-primary"></i>
+        </div>
+        <div>
+          <strong>Platform Reach</strong>
+          <p class="mb-0 text-muted">
+            <% if account_count > 1 %>
+              Multi-platform presence across <%= account_count %> connected accounts.
+            <% elsif account_count == 1 %>
+              Active on <%= data['accounts']&.first&.dig('platform')&.capitalize || 'one platform' %>.
+            <% else %>
+              Ready to connect social media accounts.
+            <% end %>
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Call to Action -->
+<div class="share-container text-center">
+  <h5 class="mb-3">Want your own analytics dashboard?</h5>
+  <p class="text-muted mb-4">
+    Track your content performance across multiple platforms with CreatorHub Studio's comprehensive analytics.
+  </p>
+  <a href="https://creatorhub.studio" class="btn btn-primary btn-lg" target="_blank">
+    <i class="fas fa-rocket me-2"></i>
+    Get Started Free
+  </a>
+</div>

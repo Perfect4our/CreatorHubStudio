@@ -1,0 +1,154 @@
+<div class="header">
+  <h1>📊 CreatorHub Studio</h1>
+  <h2>Analytics Report</h2>
+  <p><strong>Period:</strong> <%= period.humanize %> (<%= date_range[:start].strftime('%B %d, %Y') %> - <%= date_range[:end].strftime('%B %d, %Y') %>)</p>
+  <p><strong>Platform:</strong> <%= platform&.capitalize || 'All Platforms' %></p>
+  <p><strong>Generated:</strong> <%= Time.current.strftime('%B %d, %Y at %I:%M %p %Z') %></p>
+  <p><strong>User:</strong> <%= user.email %></p>
+</div>
+
+<div class="section">
+  <h3>📈 Key Performance Indicators</h3>
+  <div class="kpi-grid">
+    <div class="kpi-row">
+      <div class="kpi-item">
+        <span class="kpi-value"><%= kpi_data[:views].to_s.reverse.gsub(/(\d{3})(?=\d)/, '\\1,').reverse %></span>
+        <span class="kpi-label">Total Views</span>
+      </div>
+      <div class="kpi-item">
+        <span class="kpi-value"><%= kpi_data[:watch_time].round(1) %> hrs</span>
+        <span class="kpi-label">Watch Time</span>
+      </div>
+      <div class="kpi-item">
+        <span class="kpi-value"><%= kpi_data[:subscribers] > 0 ? "+#{kpi_data[:subscribers]}" : kpi_data[:subscribers] %></span>
+        <span class="kpi-label">Subscribers</span>
+      </div>
+      <div class="kpi-item">
+        <span class="kpi-value">$<%= kpi_data[:revenue].round(2) %></span>
+        <span class="kpi-label">Estimated Revenue</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<% if subscriptions.any? %>
+<div class="section">
+  <h3>🔗 Connected Accounts</h3>
+  <div class="accounts-grid">
+    <div class="accounts-row">
+      <% subscriptions.each_slice(3) do |subscription_slice| %>
+        <% subscription_slice.each do |subscription| %>
+          <div class="accounts-cell">
+            <strong><%= subscription.platform&.capitalize %></strong>
+            <div><%= subscription.account_name || subscription.platform_user_id || 'Connected Account' %></div>
+            <div style="color: #666; font-size: 10px;">
+              Connected: <%= subscription.created_at.strftime('%b %d, %Y') %>
+            </div>
+          </div>
+        <% end %>
+        <!-- Fill remaining cells if less than 3 accounts in last row -->
+        <% (3 - subscription_slice.length).times do %>
+          <div class="accounts-cell" style="border: none;"></div>
+        <% end %>
+      <% end %>
+    </div>
+  </div>
+</div>
+<% end %>
+
+<% if chart_data && chart_data[:dates].any? %>
+<div class="section">
+  <h3>📊 Daily Analytics Data</h3>
+  <div class="chart-data">
+    <table class="chart-table">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Views</th>
+          <th>Subscribers</th>
+          <th>Revenue</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% chart_data[:dates].each_with_index do |date, index| %>
+          <tr>
+            <td><%= Date.parse(date).strftime('%b %d') %></td>
+            <td><%= chart_data[:metrics][:views][index] %></td>
+            <td><%= chart_data[:metrics][:followers][index] %></td>
+            <td>$<%= (chart_data[:metrics][:revenue][index] || 0).round(2) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+      <tfoot>
+        <tr style="font-weight: bold; background-color: #e9ecef;">
+          <td>TOTAL</td>
+          <td><%= chart_data[:metrics][:views].sum %></td>
+          <td><%= chart_data[:metrics][:followers].sum %></td>
+          <td>$<%= chart_data[:metrics][:revenue].sum.round(2) %></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</div>
+<% end %>
+
+<div class="section">
+  <h3>💡 Insights & Recommendations</h3>
+  <% total_views = kpi_data[:views] %>
+  <% total_subs = kpi_data[:subscribers] %>
+  <% avg_daily_views = total_views / (date_range[:end] - date_range[:start] + 1).to_f %>
+  
+  <ul style="list-style-type: none; padding-left: 0;">
+    <li style="margin-bottom: 10px;">
+      <strong>📈 Performance Summary:</strong> 
+      <% if total_views > 1000 %>
+        Your content achieved <%= total_views.to_s.reverse.gsub(/(\d{3})(?=\d)/, '\\1,').reverse %> views with an average of <%= avg_daily_views.round %> views per day.
+      <% elsif total_views > 0 %>
+        Your content is building momentum with <%= total_views %> views. Keep creating consistently!
+      <% else %>
+        No view data available for this period. Consider connecting more accounts or publishing new content.
+      <% end %>
+    </li>
+    
+    <li style="margin-bottom: 10px;">
+      <strong>👥 Audience Growth:</strong>
+      <% if total_subs > 0 %>
+        Great work! You gained <%= total_subs %> new subscribers during this period.
+      <% elsif total_subs == 0 %>
+        Subscriber count remained stable. Focus on creating engaging content to encourage subscriptions.
+      <% else %>
+        Some subscriber fluctuation is normal. Focus on consistent, high-quality content.
+      <% end %>
+    </li>
+    
+    <li style="margin-bottom: 10px;">
+      <strong>💰 Revenue Insights:</strong>
+      <% if kpi_data[:revenue] > 0 %>
+        Generated $<%= kpi_data[:revenue].round(2) %> in estimated revenue (approximately $<%= (kpi_data[:revenue] / 30).round(2) %> per day average).
+      <% else %>
+        Revenue data will appear as your channels grow and meet monetization requirements.
+      <% end %>
+    </li>
+    
+    <li style="margin-bottom: 10px;">
+      <strong>🎯 Next Steps:</strong>
+      <% if subscriptions.count == 1 %>
+        Consider connecting additional social media platforms to diversify your content reach.
+      <% elsif avg_daily_views < 100 %>
+        Focus on consistent posting and engaging with your audience to boost daily views.
+      <% else %>
+        Your analytics show good engagement! Keep analyzing which content performs best.
+      <% end %>
+    </li>
+  </ul>
+</div>
+
+<div class="footer">
+  <p>This report was generated by CreatorHub Studio on <%= Date.current.strftime('%B %d, %Y') %></p>
+  <p>For support or questions, visit us at <strong>creatorhub.studio</strong></p>
+  <p style="margin-top: 10px; font-size: 9px;">
+    Data sources: <%= subscriptions.map { |s| s.platform&.capitalize }.uniq.join(', ') %>
+    • Report covers <%= (date_range[:end] - date_range[:start] + 1).to_i %> days
+    • All revenue estimates are approximations based on industry averages
+  </p>
+</div>

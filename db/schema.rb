@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2025_08_06_012447) do
+ActiveRecord::Schema[8.0].define(version: 2025_08_07_163618) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -61,6 +61,17 @@ ActiveRecord::Schema[8.0].define(version: 2025_08_06_012447) do
     t.index ["subscription_id", "tracked_date"], name: "index_daily_view_trackings_on_subscription_and_date"
     t.index ["subscription_id"], name: "index_daily_view_trackings_on_subscription_id"
     t.index ["tracked_date"], name: "index_daily_view_trackings_on_tracked_date"
+  end
+
+  create_table "share_links", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "token"
+    t.datetime "expires_at"
+    t.json "dashboard_data"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["token"], name: "index_share_links_on_token"
+    t.index ["user_id"], name: "index_share_links_on_user_id"
   end
 
   create_table "strategy_profiles", force: :cascade do |t|
@@ -348,6 +359,7 @@ ActiveRecord::Schema[8.0].define(version: 2025_08_06_012447) do
   add_foreign_key "analytics_snapshots", "subscriptions"
   add_foreign_key "daily_stats", "subscriptions"
   add_foreign_key "daily_view_trackings", "subscriptions"
+  add_foreign_key "share_links", "users"
   add_foreign_key "strategy_profiles", "users"
   add_foreign_key "subscriptions", "users"
   add_foreign_key "tik_tok_videos", "subscriptions"

@@ -20,26 +20,49 @@
 
             <h2>2. Information We Collect</h2>
             
-            <h3>2.1 Google User Data</h3>
-            <p>When you connect your accounts through our Service, we collect and process the following Google user data:</p>
+            <h3>2.1 YouTube Data (Google OAuth)</h3>
+            <p>When you connect your YouTube account, we request specific, limited permissions through Google's OAuth system:</p>
+            
+            <h4>Required Scope: youtube.readonly</h4>
+            <p>This scope allows us to access:</p>
             <ul>
-              <li><strong>YouTube Analytics Data:</strong> Video performance metrics, channel statistics, demographics data, revenue information</li>
-              <li><strong>YouTube Channel Information:</strong> Channel name, profile information, subscriber count</li>
-              <li><strong>YouTube Video Data:</strong> Video titles, descriptions, thumbnails, view counts, like counts, comment counts</li>
-              <li><strong>Google Account Information:</strong> Email address, profile name (for authentication purposes)</li>
+              <li><strong>Channel Information:</strong> Channel name, description, subscriber count, profile picture</li>
+              <li><strong>Video Metadata:</strong> Video titles, descriptions, thumbnails, publication dates</li>
+              <li><strong>Basic Statistics:</strong> View counts, like counts, comment counts (public data only)</li>
+              <li><strong>Channel Settings:</strong> Privacy settings and upload defaults (read-only)</li>
             </ul>
 
-            <h3>2.2 Platform Integration Data</h3>
-            <p>We may also collect similar analytics and performance data from other social media platforms you choose to connect:</p>
+            <h4>Optional Scope: yt-analytics.readonly (Analytics Features)</h4>
+            <p>For enhanced analytics features, we may request additional permission to access:</p>
             <ul>
-              <li>TikTok: Video metrics, follower counts, engagement data</li>
-              <li>Instagram: Post performance, story metrics, follower analytics</li>
-              <li>Twitter: Tweet performance, follower growth, engagement metrics</li>
-              <li>LinkedIn: Post analytics, connection data, page insights</li>
-              <li>Twitch: Stream metrics, follower data, chat analytics</li>
+              <li><strong>Analytics Data:</strong> Detailed view metrics, watch time, traffic sources</li>
+              <li><strong>Audience Insights:</strong> Demographics data (age groups, gender, geography)</li>
+              <li><strong>Performance Metrics:</strong> Historical performance data and trends</li>
+              <li><strong>Subscriber Analytics:</strong> Subscriber growth and retention metrics</li>
+            </ul>
+            
+            <p><em>Note: We do NOT request access to private data, monetization details, or the ability to modify your content.</em></p>
+
+            <h3>2.2 TikTok Data</h3>
+            <p>When you connect your TikTok account, we request specific permissions through TikTok's official API:</p>
+            
+            <h4>Required Scopes:</h4>
+            <ul>
+              <li><strong>user.info.basic:</strong> Basic profile information including username, display name, and avatar</li>
+              <li><strong>video.list:</strong> Access to your public video list and basic video statistics</li>
+            </ul>
+            
+            <p>This allows us to access:</p>
+            <ul>
+              <li><strong>Profile Information:</strong> Username, display name, profile picture, follower count</li>
+              <li><strong>Video Data:</strong> Video titles, view counts, like counts, share counts, comments count</li>
+              <li><strong>Basic Analytics:</strong> Video performance metrics and engagement data</li>
             </ul>
 
-            <h3>2.3 Account Information</h3>
+            <h3>2.3 Currently Supported Platforms</h3>
+            <p>CreatorHub Studio currently supports YouTube and TikTok integrations. We may add support for additional platforms in the future, including Instagram, Twitter, and LinkedIn, each with their own specific data access permissions.</p>
+
+            <h3>2.4 Account Information</h3>
             <p>We collect information you provide when creating an account:</p>
             <ul>
               <li>Email address</li>
@@ -50,14 +73,17 @@
             <h2>3. How We Use Your Information</h2>
             
             <h3>3.1 Service Functionality</h3>
-            <p>We use your Google user data and other collected information exclusively to:</p>
+            <p>We use your platform data exclusively to:</p>
             <ul>
-              <li><strong>Provide Analytics Dashboard:</strong> Display your content performance metrics in an organized, easy-to-understand format</li>
-              <li><strong>Generate Insights:</strong> Create personalized recommendations and insights about your content performance</li>
-              <li><strong>Track Growth:</strong> Monitor and visualize your follower and engagement growth over time</li>
-              <li><strong>Content Management:</strong> Help you organize and analyze your content across multiple platforms</li>
-              <li><strong>Real-time Updates:</strong> Provide live statistics and performance updates</li>
+              <li><strong>Analytics Dashboard:</strong> Display your YouTube and TikTok analytics in a unified dashboard</li>
+              <li><strong>Performance Tracking:</strong> Show view counts, subscriber counts, and engagement metrics over time</li>
+              <li><strong>Historical Analysis:</strong> Provide charts and graphs of your content performance trends</li>
+              <li><strong>Real-time Statistics:</strong> Display current subscriber counts and recent performance data</li>
+              <li><strong>Data Visualization:</strong> Create charts showing estimated vs. actual view data for forecasting</li>
+              <li><strong>Export Features:</strong> Generate CSV and PDF reports of your analytics data</li>
             </ul>
+            
+            <p><strong>Important:</strong> We only read your data - we never post content, modify settings, or take any actions on your behalf on any connected platform.</p>
 
             <h3>3.2 Service Improvement</h3>
             <p>We may use aggregated, anonymized data to improve our Service features and functionality.</p>
@@ -181,8 +207,8 @@
             <div class="text-center">
               <p class="text-muted">
                 <small>
-                  This privacy policy complies with Google API Services User Data Policy<br>
-                  and YouTube API Services Terms of Service requirements.
+                  This privacy policy complies with Google API Services User Data Policy,<br>
+                  YouTube API Services Terms of Service, and TikTok Developer Terms of Service requirements.
                 </small>
               </p>
             </div>

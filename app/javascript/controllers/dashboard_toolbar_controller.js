@@ -11,24 +11,62 @@ export default class extends Controller {
   // Share dashboard link
   async shareLink() {
     try {
-      const url = window.location.href
+      console.log("🔗 Creating shareable dashboard link...")
+      this.showNotification("Creating share link...", "info")
       
-      if (navigator.share) {
-        // Use native sharing if available
-        await navigator.share({
-          title: 'CreatorHub Studio Dashboard',
-          text: 'Check out my analytics dashboard!',
-          url: url
+      // Get current dashboard filters
+      const urlParams = new URLSearchParams(window.location.search)
+      const period = urlParams.get('period') || 'last_28'
+      const platform = urlParams.get('platform') || null
+      
+      // Create share link via API
+      const response = await fetch('/api/v1/share_links', {
+        method: 'POST',
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+          'X-CSRF-Token': this.getCSRFToken()
+        },
+        body: JSON.stringify({
+          period: period,
+          platform: platform,
+          expires_in: '24h' // 24 hours default
         })
-        console.log("✅ Shared successfully")
-      } else {
-        // Fallback: copy to clipboard
-        await navigator.clipboard.writeText(url)
-        this.showNotification("Dashboard link copied to clipboard!", "success")
+      })
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`)
       }
+
+      const data = await response.json()
+      
+      if (data.success) {
+        const shareUrl = data.share_link.url
+        
+        if (navigator.share) {
+          // Use native sharing if available
+          await navigator.share({
+            title: 'CreatorHub Studio Dashboard',
+            text: 'Check out my analytics dashboard!',
+            url: shareUrl
+          })
+          console.log("✅ Shared successfully")
+        } else {
+          // Fallback: copy to clipboard
+          await navigator.clipboard.writeText(shareUrl)
+          this.showNotification(
+            `Share link copied to clipboard! Link expires in ${data.share_link.expires_in_hours} hours.`, 
+            "success"
+          )
+        }
+      } else {
+        throw new Error(data.error || "Failed to create share link")
+      }
+      
     } catch (error) {
-      console.error("❌ Failed to share:", error)
-      this.showNotification("Failed to share link. Please try again.", "error")
+      console.error("❌ Failed to create share link:", error)
+      this.showNotification(`Failed to create share link: ${error.message}`, "error")
     }
   }
 

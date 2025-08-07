@@ -109,6 +109,9 @@ Rails.application.routes.draw do
       resources :analytics, only: [:index] do
         collection do
           get :kpi_summary
+          get 'export.csv', to: 'analytics#export_csv'
+          get 'export.pdf', to: 'analytics#export_pdf'
+          post :refresh
         end
       end
       resources :videos, only: [:index, :show]
@@ -125,6 +128,13 @@ Rails.application.routes.draw do
       
       # Dashboard time period updates
       post 'dashboard/update_period', to: 'dashboard#update_period'
+      
+      # Share links for dashboard
+      resources :share_links, only: [:show, :create, :destroy] do
+        member do
+          get :dashboard
+        end
+      end
     end
   end
   

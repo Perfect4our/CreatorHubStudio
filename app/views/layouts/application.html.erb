@@ -356,260 +356,32 @@
       </main>
     </div>
 
-    <%# Conditionally render the AI Chat System for logged-in users on appropriate pages %>
+    <%# Modern AI Chat System for logged-in users %>
     <% if user_signed_in? && !restricted_page_for_chat? %>
-      <div id="chat-system-container" data-controller="chat-system" data-turbo-permanent>
-        <button
-          class="chat-toggle-button"
-          data-action="click->chat-system#toggleChat"
-          data-chat-system-target="toggleButton">
-          🧠
-        </button>
-
-        <div class="chat-window" data-chat-system-target="chatWindow">
-          <div class="chat-header">
-            <div style="display:flex;align-items:center;gap:10px;">
-              <span style="font-weight:bold;">🧠 AI Strategist</span>
-              <div id="profile-indicator" class="text-xs opacity-80 bg-white/20 px-2 py-1 rounded-lg">
-                <span id="current-profile-name">Main</span>
-              </div>
-            </div>
-            <button data-action="click->chat-system#toggleChat" class="text-red-400 hover:text-red-600 text-xl">❌</button>
-          </div>
-          
-          <!-- Tab Navigation -->
-          <div style="display: flex; background: #2a2a2a; border-bottom: 1px solid #333;">
-            <button id="chat-tab" style="
-              flex: 1;
-              padding: 12px;
-              background: none;
-              border: none;
-              color: white;
-              cursor: pointer;
-              font-size: 14px;
-              border-bottom: 2px solid #667eea;
-            ">💬 Chat</button>
-            <button id="coaching-tab" style="
-              flex: 1;
-              padding: 12px;
-              background: none;
-              border: none;
-              color: #888;
-              cursor: pointer;
-              font-size: 14px;
-              border-bottom: 2px solid transparent;
-            ">🔔 Coaching</button>
-          </div>
-
-          <!-- Chat Content -->
-          <div id="chat-content" style="
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            min-height: 0;
-            height: calc(100% - 108px);
-          ">
-            
-            <!-- Chat Messages Tab -->
-            <div id="chat-messages-tab" style="
-              flex: 1;
-              display: flex;
-              flex-direction: column;
-              height: 100%;
-            ">
-              <!-- Messages Container -->
-              <div id="chat-messages" style="
-                flex: 1;
-                overflow-y: auto;
-                padding: 15px 20px;
-                background: #1a1a1a;
-                min-height: 0;
-                height: calc(100% - 80px);
-              " data-chat-system-target="messages">
-                <!-- Welcome Message -->
-                <div style="
-                  background: linear-gradient(135deg, #2a2a2a 0%, #3a3a3a 100%);
-                  padding: 15px;
-                  border-radius: 15px;
-                  margin-bottom: 15px;
-                  border-left: 4px solid #667eea;
-                  font-size: 14px;
-                  line-height: 1.4;
-                ">
-                  <strong>👋 Welcome to your AI Strategist!</strong><br><br>
-                  
-                  I'm powered by <strong>GPT-4o</strong> with persistent memory. I can help you with:<br><br>
-                  
-                  • 📊 <strong>Analytics insights</strong> & performance analysis<br>
-                  • 🎯 <strong>Content strategy</strong> & optimization tips<br>  
-                  • 🖼️ <strong>Image analysis</strong> (drag & drop screenshots!)<br>
-                  • 🧪 <strong>Video predictions</strong> & A/B testing<br>
-                  • 🔄 <strong>Multi-video comparisons</strong><br>
-                  • 🔥 <strong>Trending topics analysis</strong><br>
-                  • 🎬 <strong>Performance replay</strong> with AI annotations<br>
-                  • 🔔 <strong>Proactive coaching</strong> notifications<br><br>
-                  
-                  <strong>🚀 Try these commands:</strong><br>
-                  • "predict video" - Launch video prediction engine<br>
-                  • "compare videos" - Multi-video analysis<br>
-                  • "analytics insights" - Performance analysis<br>
-                  • "trending topics" - What's hot right now<br><br>
-                  
-                  What would you like to explore today?
-                </div>
-
-                <!-- Quick Actions Message Bubble -->
-                <div id="quick-actions-message" style="
-                  background: linear-gradient(135deg, #2a2a2a 0%, #3a3a3a 100%);
-                  padding: 15px;
-                  border-radius: 15px;
-                  margin-bottom: 15px;
-                  border-left: 4px solid #667eea;
-                  font-size: 14px;
-                  line-height: 1.4;
-                  cursor: pointer;
-                  transition: all 0.3s ease;
-                ">
-                  <div id="quick-actions-header" style="
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                    margin-bottom: 10px;
-                  ">
-                    <strong>🚀 Quick Actions</strong>
-                    <span id="quick-actions-toggle" style="
-                      font-size: 18px;
-                      color: #667eea;
-                      transition: transform 0.3s ease;
-                    ">▼</span>
-                  </div>
-                  
-                  <div id="quick-actions-content" style="
-                    display: block;
-                    transition: all 0.3s ease;
-                  ">
-                    <p style="margin: 0 0 15px 0; color: #ccc; font-size: 13px;">
-                      Click any button below to get started with AI-powered insights:
-                    </p>
-                    
-                    <div style="
-                      display: flex;
-                      gap: 8px;
-                      flex-wrap: wrap;
-                    ">
-                      <button class="quick-action-btn" data-action="predict" style="
-                        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-                        color: white;
-                        border: none;
-                        padding: 10px 16px;
-                        border-radius: 8px;
-                        cursor: pointer;
-                        font-size: 13px;
-                        font-weight: 500;
-                        transition: all 0.2s ease;
-                      " onmouseover="this.style.transform='translateY(-1px)'" onmouseout="this.style.transform='translateY(0)'">
-                        🧪 Predict Video
-                      </button>
-                      
-                      <button class="quick-action-btn" data-action="compare" style="
-                        background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
-                        color: white;
-                        border: none;
-                        padding: 10px 16px;
-                        border-radius: 8px;
-                        cursor: pointer;
-                        font-size: 13px;
-                        font-weight: 500;
-                        transition: all 0.2s ease;
-                      " onmouseover="this.style.transform='translateY(-1px)'" onmouseout="this.style.transform='translateY(0)'">
-                        🔄 Compare Videos
-                      </button>
-                      
-                      <button class="quick-action-btn" data-action="analytics" style="
-                        background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
-                        color: white;
-                        border: none;
-                        padding: 10px 16px;
-                        border-radius: 8px;
-                        cursor: pointer;
-                        font-size: 13px;
-                        font-weight: 500;
-                        transition: all 0.2s ease;
-                      " onmouseover="this.style.transform='translateY(-1px)'" onmouseout="this.style.transform='translateY(0)'">
-                        📊 Analytics
-                      </button>
-                      
-                      <button class="quick-action-btn" data-action="trending" style="
-                        background: linear-gradient(135deg, #fd7e14 0%, #ffc107 100%);
-                        color: white;
-                        border: none;
-                        padding: 10px 16px;
-                        border-radius: 8px;
-                        cursor: pointer;
-                        font-size: 13px;
-                        font-weight: 500;
-                        transition: all 0.2s ease;
-                      " onmouseover="this.style.transform='translateY(-1px)'" onmouseout="this.style.transform='translateY(0)'">
-                        🔥 Trending
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <button id="scrollButton" class="scroll-to-bottom-button" data-chat-system-target="scrollButton" data-action="click->chat-system#scrollToBottom">↓</button>
-            </div>
-
-            <!-- Chat Input Area -->
-            <div class="chat-input-area" style="padding:16px;">
-              <div style="display: flex; gap: 10px; align-items: flex-end;">
-                <textarea id="chat-input" placeholder="Ask me anything..." style="
-                  flex: 1;
-                  padding: 12px 16px;
-                  background: #333;
-                  border: 1px solid #555;
-                  border-radius: 12px;
-                  color: white;
-                  font-size: 14px;
-                  resize: none;
-                  height: 48px;
-                  min-height: 48px;
-                  max-height: 100px;
-                  font-family: inherit;
-                " data-chat-system-target="input" data-action="keydown->chat-system#handleKeydown"></textarea>
-                
-                <button id="send-btn" style="
-                  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-                  color: white;
-                  border: none;
-                  padding: 12px 16px;
-                  border-radius: 12px;
-                  cursor: pointer;
-                  font-size: 14px;
-                  font-weight: 500;
-                ">Send</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Coaching Tab -->
-          <div id="coaching-messages-tab" style="display: none; flex: 1; padding: 20px; text-align: center; color: #666;">
-            <div style="font-size: 48px; margin-bottom: 15px;">🔔</div>
-            <h4 style="margin: 0 0 10px 0; color: white;">Coaching Notifications</h4>
-            <p style="margin: 0; font-size: 14px;">Performance insights and recommendations will appear here.</p>
-            <button id="get-coaching-btn" style="
-              background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-              color: white;
-              border: none;
-              padding: 10px 20px;
-              border-radius: 10px;
-              cursor: pointer;
-              font-size: 14px;
-              margin-top: 15px;
-            ">Get Coaching Insights</button>
-          </div>
-        </div>
-      </div>
+      <%= render 'shared/modern_chat_system' %>
     <% end %>
+    
+    <script>
+      // Clear chat conversation on page refresh or logout
+      window.addEventListener('beforeunload', function() {
+        // Only clear if it's a full page reload, not navigation
+        if (performance.navigation.type === 1) {
+          localStorage.removeItem('chat_conversation');
+          console.log('🧠 Conversation cleared on page refresh');
+        }
+      });
+      
+      // Clear chat conversation on logout
+      document.addEventListener('DOMContentLoaded', function() {
+        const logoutLinks = document.querySelectorAll('a[href*="sign_out"], a[href*="logout"]');
+        logoutLinks.forEach(link => {
+          link.addEventListener('click', function() {
+            localStorage.removeItem('chat_conversation');
+            console.log('🧠 Conversation cleared on logout');
+          });
+        });
+      });
+    </script>
 
     <!-- Video Prediction Modal -->
     <div id="video-prediction-modal" style="

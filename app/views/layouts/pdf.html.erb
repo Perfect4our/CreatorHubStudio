@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>CreatorHub Studio - Analytics Report</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      font-size: 12px;
+      line-height: 1.4;
+      color: #333;
+      margin: 0;
+      padding: 20px;
+    }
+    
+    .header {
+      text-align: center;
+      border-bottom: 2px solid #007bff;
+      padding-bottom: 20px;
+      margin-bottom: 30px;
+    }
+    
+    .header h1 {
+      color: #007bff;
+      margin: 0;
+      font-size: 24px;
+    }
+    
+    .header h2 {
+      color: #666;
+      margin: 5px 0;
+      font-size: 16px;
+      font-weight: normal;
+    }
+    
+    .section {
+      margin-bottom: 30px;
+      page-break-inside: avoid;
+    }
+    
+    .section h3 {
+      color: #007bff;
+      border-bottom: 1px solid #ddd;
+      padding-bottom: 5px;
+      margin-bottom: 15px;
+      font-size: 16px;
+    }
+    
+    .kpi-grid {
+      display: table;
+      width: 100%;
+      margin-bottom: 20px;
+    }
+    
+    .kpi-row {
+      display: table-row;
+    }
+    
+    .kpi-item {
+      display: table-cell;
+      width: 25%;
+      padding: 15px;
+      border: 1px solid #ddd;
+      text-align: center;
+      vertical-align: middle;
+    }
+    
+    .kpi-value {
+      font-size: 20px;
+      font-weight: bold;
+      color: #007bff;
+      display: block;
+    }
+    
+    .kpi-label {
+      font-size: 11px;
+      color: #666;
+      text-transform: uppercase;
+      margin-top: 5px;
+    }
+    
+    .accounts-grid {
+      display: table;
+      width: 100%;
+      margin-bottom: 20px;
+    }
+    
+    .accounts-row {
+      display: table-row;
+    }
+    
+    .accounts-cell {
+      display: table-cell;
+      width: 33.33%;
+      padding: 10px;
+      border: 1px solid #ddd;
+      vertical-align: top;
+    }
+    
+    .accounts-cell strong {
+      color: #007bff;
+      display: block;
+      margin-bottom: 5px;
+    }
+    
+    .chart-data {
+      margin-top: 20px;
+    }
+    
+    .chart-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 10px;
+    }
+    
+    .chart-table th,
+    .chart-table td {
+      border: 1px solid #ddd;
+      padding: 6px;
+      text-align: center;
+    }
+    
+    .chart-table th {
+      background-color: #f8f9fa;
+      font-weight: bold;
+      color: #007bff;
+    }
+    
+    .chart-table tr:nth-child(even) {
+      background-color: #f8f9fa;
+    }
+    
+    .footer {
+      margin-top: 40px;
+      padding-top: 20px;
+      border-top: 1px solid #ddd;
+      text-align: center;
+      color: #666;
+      font-size: 10px;
+    }
+    
+    .page-break {
+      page-break-before: always;
+    }
+    
+    @media print {
+      body {
+        font-size: 11px;
+      }
+      
+      .kpi-item {
+        padding: 10px;
+      }
+      
+      .section {
+        margin-bottom: 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <%= yield %>
+</body>
+</html>

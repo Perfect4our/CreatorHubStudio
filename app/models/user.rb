@@ -15,6 +15,9 @@ class User < ApplicationRecord
   has_many :strategy_profiles, dependent: :destroy
   has_many :user_memories, dependent: :destroy
   has_one :default_strategy_profile, -> { where(is_default: true) }, class_name: 'StrategyProfile'
+  
+  # Share Links for dashboard sharing
+  has_many :share_links, dependent: :destroy
 
   validates :email, presence: true, uniqueness: true
   validates :name, presence: true

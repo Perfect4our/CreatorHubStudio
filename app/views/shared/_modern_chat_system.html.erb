@@ -1,0 +1,216 @@
+<%# Modern AI Chat System - Clean & Professional %>
+<div id="chat-system-container" data-controller="chat-system" data-turbo-permanent>
+  <!-- Toggle Button -->
+  <button
+    id="chat-toggle-button"
+    class="chat-toggle-button"
+    data-action="click->chat-system#toggleChat"
+    data-chat-system-target="toggleButton">
+    🧠
+  </button>
+
+  <!-- Chat Window -->
+  <div class="chat-window" data-chat-system-target="chatWindow">
+    <!-- Header -->
+    <div class="chat-header">
+      <div class="chat-header-left">
+        <span class="chat-header-title">🧠 AI Strategist</span>
+        <div class="chat-profile-indicator" id="profile-indicator">
+          <span id="current-profile-name">Main</span>
+        </div>
+      </div>
+      <button 
+        id="chat-close-btn"
+        class="chat-close-button" 
+        data-action="click->chat-system#toggleChat"
+        aria-label="Close chat">
+        ×
+      </button>
+    </div>
+    
+    <!-- Tab Navigation -->
+    <div class="chat-tabs">
+      <button 
+        class="chat-tab active" 
+        id="chat-tab"
+        data-action="click->chat-system#switchTab"
+        data-tab="chat">
+        💬 Chat
+      </button>
+      <button 
+        class="chat-tab" 
+        id="coaching-tab"
+        data-action="click->chat-system#switchTab"
+        data-tab="coaching">
+        🔔 Coaching
+      </button>
+    </div>
+
+    <!-- Content Area -->
+    <div class="chat-content">
+      <!-- Chat Tab Content -->
+      <div class="chat-tab-content active" id="chat-content">
+        <!-- Messages Area -->
+        <div class="chat-messages" id="chat-messages" data-chat-system-target="messages">
+          <!-- Welcome Message -->
+          <div class="message ai">
+            <div class="message-avatar">🧠</div>
+            <div class="message-content">
+              <strong>👋 Welcome to your AI Strategist!</strong><br><br>
+              
+              I'm powered by <strong>GPT-4o</strong> with persistent memory. I can help you with:<br><br>
+              
+              • 📊 <strong>Analytics insights</strong> & performance analysis<br>
+              • 🎯 <strong>Content strategy</strong> & optimization tips<br>  
+              • 🖼️ <strong>Image analysis</strong> (drag & drop screenshots!)<br>
+              • 🧪 <strong>Video predictions</strong> & A/B testing<br>
+              • 🔄 <strong>Multi-video comparisons</strong><br>
+              • 🔥 <strong>Trending topics analysis</strong><br>
+              • 🎬 <strong>Performance replay</strong> with AI annotations<br>
+              • 🔔 <strong>Proactive coaching</strong> notifications<br><br>
+              
+              <strong>🚀 Try these commands:</strong><br>
+              • "predict video" - Launch video prediction engine<br>
+              • "compare videos" - Multi-video analysis<br>
+              • "analytics insights" - Performance analysis<br>
+              • "trending topics" - What's hot right now<br><br>
+              
+              What would you like to explore today?
+            </div>
+          </div>
+
+          <!-- Quick Actions -->
+          <div class="message ai">
+            <div class="message-avatar">🚀</div>
+            <div class="message-content">
+              <strong>🚀 Quick Actions</strong><br><br>
+              Click any button below to get started with AI-powered insights:
+              
+              <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px;">
+                <button 
+                  class="quick-action-btn" 
+                  data-action="click->chat-system#predictVideo"
+                  style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 500; transition: all 0.2s ease;"
+                  onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 4px 15px rgba(102, 126, 234, 0.3)'"
+                  onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='none'">
+                  🧪 Predict Video
+                </button>
+                
+                <button 
+                  class="quick-action-btn" 
+                  data-action="click->chat-system#compareVideos"
+                  style="background: linear-gradient(135deg, #764ba2 0%, #667eea 100%); color: white; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 500; transition: all 0.2s ease;"
+                  onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 4px 15px rgba(118, 75, 162, 0.3)'"
+                  onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='none'">
+                  🔄 Compare Videos
+                </button>
+                
+                <button 
+                  class="quick-action-btn" 
+                  data-action="click->chat-system#getAnalytics"
+                  style="background: linear-gradient(135deg, #28a745 0%, #20c997 100%); color: white; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 500; transition: all 0.2s ease;"
+                  onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 4px 15px rgba(40, 167, 69, 0.3)'"
+                  onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='none'">
+                  📊 Analytics
+                </button>
+                
+                <button 
+                  class="quick-action-btn" 
+                  data-action="click->chat-system#getTrending"
+                  style="background: linear-gradient(135deg, #fd7e14 0%, #ffc107 100%); color: white; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 500; transition: all 0.2s ease;"
+                  onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 4px 15px rgba(253, 126, 20, 0.3)'"
+                  onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='none'">
+                  🔥 Trending
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Typing Indicator -->
+        <div class="typing-indicator" id="typing-indicator">
+          <div class="message-avatar">🧠</div>
+          <div class="typing-dots">
+            <div class="typing-dot"></div>
+            <div class="typing-dot"></div>
+            <div class="typing-dot"></div>
+          </div>
+        </div>
+
+        <!-- Input Area -->
+        <div class="chat-input-area">
+          <div class="chat-input-container">
+            <textarea 
+              class="chat-input" 
+              id="chat-input"
+              placeholder="Ask me anything..."
+              rows="1"
+              data-chat-system-target="input" 
+              data-action="keydown->chat-system#handleKeydown input->chat-system#autoResize"></textarea>
+            
+            <button 
+              class="chat-send-button" 
+              id="send-btn"
+              data-action="click->chat-system#sendMessage"
+              aria-label="Send message">
+              <i class="fas fa-paper-plane"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Coaching Tab Content -->
+      <div class="chat-tab-content" id="coaching-content">
+        <div class="coaching-content">
+          <div class="chat-empty-state">
+            <div class="chat-empty-state-icon">🔔</div>
+            <div class="chat-empty-state-title">AI Coaching Hub</div>
+            <div class="chat-empty-state-text">
+              Get personalized insights and recommendations to improve your content performance.
+            </div>
+            
+            <!-- Coaching Actions -->
+            <div class="coaching-actions" style="margin-top: 24px; display: flex; flex-direction: column; gap: 12px;">
+              <button 
+                id="get-coaching-btn"
+                style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; padding: 14px 20px; border-radius: 12px; cursor: pointer; font-size: 14px; font-weight: 600; transition: all 0.2s ease;"
+                data-action="click->chat-system#getCoachingInsights"
+                onmouseover="this.style.transform='scale(1.02)'; this.style.boxShadow='0 8px 25px rgba(102, 126, 234, 0.3)'"
+                onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='none'">
+                📊 Get Performance Insights
+              </button>
+              
+              <button 
+                style="background: linear-gradient(135deg, #48bb78 0%, #38a169 100%); color: white; border: none; padding: 14px 20px; border-radius: 12px; cursor: pointer; font-size: 14px; font-weight: 600; transition: all 0.2s ease;"
+                data-action="click->chat-system#switchTab"
+                data-tab="chat"
+                onmouseover="this.style.transform='scale(1.02)'; this.style.boxShadow='0 8px 25px rgba(72, 187, 120, 0.3)'"
+                onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='none'">
+                💬 Back to Chat
+              </button>
+            </div>
+            
+            <!-- Preview Cards -->
+            <div class="coaching-preview" style="margin-top: 32px; display: grid; gap: 16px;">
+              <div style="background: white; border: 1px solid rgba(102, 126, 234, 0.1); border-radius: 12px; padding: 16px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);">
+                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                  <div style="width: 24px; height: 24px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 6px; display: flex; align-items: center; justify-content: center; color: white; font-size: 12px;">📈</div>
+                  <strong style="font-size: 14px; color: #2d3748;">Growth Analysis</strong>
+                </div>
+                <p style="margin: 0; font-size: 13px; color: #4a5568; line-height: 1.4;">Get AI-powered insights on your subscriber growth, view patterns, and engagement trends.</p>
+              </div>
+              
+              <div style="background: white; border: 1px solid rgba(72, 187, 120, 0.1); border-radius: 12px; padding: 16px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);">
+                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                  <div style="width: 24px; height: 24px; background: linear-gradient(135deg, #48bb78 0%, #38a169 100%); border-radius: 6px; display: flex; align-items: center; justify-content: center; color: white; font-size: 12px;">🎯</div>
+                  <strong style="font-size: 14px; color: #2d3748;">Content Strategy</strong>
+                </div>
+                <p style="margin: 0; font-size: 13px; color: #4a5568; line-height: 1.4;">Receive personalized recommendations for improving your content strategy and engagement.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

@@ -83,3 +83,10 @@ gem 'parallel'
 # Google API client – YouTube Analytics v2
 gem 'google-apis-youtube_analytics_v2', '~> 0.18.0'
 gem 'google-api-client', '~> 0.53.0'
+
+# PDF generation
+gem 'wicked_pdf'
+gem 'wkhtmltopdf-binary'
+
+# CSV export (part of Ruby standard library, but ensure it's available)
+# gem 'csv' - Not needed, part of Ruby standard library
