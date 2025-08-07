@@ -1,7 +1,7 @@
 module Api
   module V1
     class ShareLinksController < ApplicationController
-      skip_before_action :authenticate_user!, only: [:show, :dashboard]
+      before_action :authenticate_user!, except: [:show, :dashboard]
       before_action :find_share_link, only: [:show, :dashboard, :destroy]
       
       # GET /api/v1/share_links/:id

@@ -9,6 +9,11 @@ class ApplicationController < ActionController::Base
   # CSRF protection
   protect_from_forgery with: :exception
   
+  # Add Devise authentication helper
+  def authenticate_user!
+    redirect_to new_user_session_path unless user_signed_in?
+  end
+  
   # Skip CSRF for CSP violation reports (they come from browser, not user forms)
   skip_before_action :verify_authenticity_token, only: [:csp_report]
 
