@@ -5,10 +5,7 @@ require 'connection_pool'
 redis_url = ENV["REDIS_URL"] || "redis://localhost:6379/1"
 redis_options = { 
   url: redis_url,
-  timeout: 1,
-  reconnect_attempts: 3,
-  reconnect_delay: 0.5,
-  reconnect_delay_max: 5
+  timeout: 1
 }
 
 # For production with SSL Redis (like Heroku), skip SSL verification for self-signed certs
