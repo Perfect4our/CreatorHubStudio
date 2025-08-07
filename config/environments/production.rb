@@ -26,7 +26,7 @@ Rails.application.configure do
   }
   
   # Enable compression for better performance
-  config.middleware.use Rack::Deflate
+  config.middleware.use Rack::Deflater
 
   # Enable serving of images, stylesheets, and JavaScripts from an asset server.
   # config.asset_host = "http://assets.example.com"
