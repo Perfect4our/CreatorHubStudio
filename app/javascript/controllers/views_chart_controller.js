@@ -14,12 +14,13 @@ export default class extends Controller {
   }
 
   connect() {
-    console.log('ViewsChart controller connected');
-    console.log('Demo metrics value:', this.demoMetricsValue);
-    console.log('Demo summary value:', this.demoSummaryValue);
-    console.log('Has demo metrics:', this.hasDemoMetricsValue);
-    console.log('Demo metrics length:', this.demoMetricsValue?.length);
-    console.log('Demo metrics sample:', this.demoMetricsValue?.slice(0, 3));
+    console.log('🔌 ViewsChart controller connected');
+    console.log('🔌 Demo metrics value:', this.demoMetricsValue);
+    console.log('🔌 Demo summary value:', this.demoSummaryValue);
+    console.log('🔌 Has demo metrics:', this.hasDemoMetricsValue);
+    console.log('🔌 Demo metrics type:', typeof this.demoMetricsValue);
+    console.log('🔌 Demo metrics length:', this.demoMetricsValue?.length);
+    console.log('🔌 Demo metrics sample:', this.demoMetricsValue?.slice(0, 3));
     
     // Initialize React root
     this.initReactRoot();
@@ -28,16 +29,27 @@ export default class extends Controller {
     this.handleUpdateEvent = this.handleUpdateEvent.bind(this);
     this.element.addEventListener('views-chart:updateData', this.handleUpdateEvent);
     
-    // If we have demo data provided, use it instead of making API calls
-    if (this.hasDemoMetricsValue && this.demoMetricsValue.length > 0) {
+    // Check if we have ANY demo data (more lenient check)
+    const hasValidDemoData = this.demoMetricsValue && 
+                            Array.isArray(this.demoMetricsValue) && 
+                            this.demoMetricsValue.length > 0;
+                            
+    console.log('🔌 Has valid demo data:', hasValidDemoData);
+    
+    if (hasValidDemoData) {
       console.log('✅ Using demo data for chart - bypassing API calls');
       console.log('📊 Demo chart data:', { metrics: this.demoMetricsValue, summary: this.demoSummaryValue });
       this.renderChart({ metrics: this.demoMetricsValue, summary: this.demoSummaryValue || {} });
       this.dispatchSummary(this.demoSummaryValue || {});
     } else {
-      console.log('❌ No demo data available - loading real data for chart');
-      console.log('Reasons: hasDemoMetrics =', this.hasDemoMetricsValue, ', length =', this.demoMetricsValue?.length);
-      // Initial empty render and load real data
+      console.log('❌ No valid demo data - trying to load real data');
+      console.log('🔍 Debug info:', {
+        hasDemoMetricsValue: this.hasDemoMetricsValue,
+        demoMetricsValue: this.demoMetricsValue,
+        isArray: Array.isArray(this.demoMetricsValue),
+        length: this.demoMetricsValue?.length
+      });
+      // Try to load real data since demo data isn't available
       this.renderChart({ metrics: [], summary: {} });
       this.loadData();
     }
@@ -191,16 +203,25 @@ export default class extends Controller {
       // Get current theme
       const theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
       
-      console.log('Rendering chart with data:', data);
-      console.log('Theme:', theme);
+      // Ensure data has safe defaults to prevent chart errors
+      const safeData = {
+        metrics: Array.isArray(data?.metrics) ? data.metrics : [],
+        summary: (data?.summary && typeof data.summary === 'object') ? data.summary : {},
+        multiChannelData: data?.multiChannelData || null,
+        singleChannelColor: data?.singleChannelColor || null,
+        theme: theme
+      };
+      
+      console.log('📊 Rendering chart with safe data:', safeData);
+      console.log('📊 Theme:', theme);
       
       // Render the chart component
       container._reactRoot.render(React.createElement(ViewsChart, {
-        metrics: data.metrics || [],
-        summary: data.summary || {},
-        theme: theme,
-        multiChannelData: data.multiChannelData || null,
-        singleChannelColor: data.singleChannelColor || null
+        metrics: safeData.metrics,
+        summary: safeData.summary,
+        theme: safeData.theme,
+        multiChannelData: safeData.multiChannelData,
+        singleChannelColor: safeData.singleChannelColor
       }));
       
     } catch (error) {

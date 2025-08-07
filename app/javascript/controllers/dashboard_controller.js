@@ -18,25 +18,7 @@ export default class extends Controller {
     
       this.syncConnectionStatus()
     
-      // Try immediate setup
-      this.setupMobileSidebar()
-    
-      // Also try with delays in case of timing issues
-      setTimeout(() => {
-        console.log('📊 Retrying mobile sidebar setup after 100ms...')
-        this.setupMobileSidebar()
-      }, 100)
-    
-      setTimeout(() => {
-        console.log('📊 Final retry mobile sidebar setup after 500ms...')
-        this.setupMobileSidebar()
-      }, 500)
-    
-      // Make function available globally for debugging
-      window.debugMobileSidebar = () => {
-        console.log('🔧 Manual mobile sidebar debug triggered')
-        this.setupMobileSidebar()
-      }
+      // Mobile sidebar functionality is now handled by mobile_sidebar_controller
     
       // Sync connection status between main and mobile elements
       const mainStatus = document.getElementById('connection-status-indicator')
@@ -52,11 +34,7 @@ export default class extends Controller {
       console.error('📊 ❌ Stack trace:', error.stack)
       
       // Still try to setup mobile menu even if there's an error
-      try {
-        this.setupMobileSidebar()
-      } catch (sidebarError) {
-        console.error('📊 ❌ Mobile sidebar setup error:', sidebarError)
-      }
+      // Mobile sidebar setup moved to mobile_sidebar_controller
     }
   }
 

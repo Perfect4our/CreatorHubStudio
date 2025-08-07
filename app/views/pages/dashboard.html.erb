@@ -5,8 +5,8 @@
     <!-- Sidebar -->
     <%= render 'shared/sidebar' %>
     
-    <!-- Sidebar backdrop for mobile -->
-    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+    <!-- Simple mobile backdrop -->
+    <div class="mobile-backdrop" id="mobileBackdrop"></div>
     
     <!-- Main content -->
     <div class="col-md-10 main-content" data-controller="button dashboard metrics-loader" data-section="dashboard"
@@ -542,7 +542,90 @@
         });
       }
       
-      // Note: Mobile sidebar functionality is now handled by the dashboard controller
+      // ENHANCED: Setup click-outside-to-close functionality
+      function setupMobileMenuHandlers() {
+        console.log('🍔 Setting up mobile menu handlers...');
+        
+        // Add click handler to main content area
+        const mainContent = document.querySelector('.main-content');
+        if (mainContent) {
+          mainContent.addEventListener('click', function(e) {
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('mobileBackdrop');
+            
+            // Only close if menu is open and click is not on sidebar
+            if (sidebar && sidebar.classList.contains('mobile-open')) {
+              // Make sure click wasn't on the sidebar itself
+              if (!sidebar.contains(e.target)) {
+                console.log('🍔 Main content clicked - closing menu');
+                sidebar.classList.remove('mobile-open');
+                if (backdrop) backdrop.classList.remove('show');
+                document.body.style.overflow = '';
+              }
+            }
+          });
+          console.log('🍔 Main content click handler added');
+        }
+        
+        // Also setup backdrop handler if it exists
+        const backdrop = document.getElementById('mobileBackdrop');
+        if (backdrop) {
+          backdrop.addEventListener('click', function() {
+            console.log('🍔 Backdrop clicked');
+            const sidebar = document.getElementById('sidebar');
+            if (sidebar) {
+              sidebar.classList.remove('mobile-open');
+              backdrop.classList.remove('show');
+              document.body.style.overflow = '';
+              console.log('🍔 Menu closed via backdrop');
+            }
+          });
+          console.log('🍔 Backdrop handler setup complete');
+        }
+      }
+      
+      // Setup all mobile menu handlers
+      setTimeout(setupMobileMenuHandlers, 100);
+      setTimeout(setupMobileMenuHandlers, 500); // Backup attempt
+      
+      // Global test function for manual testing
+      window.testMobileMenu = function() {
+        const sidebar = document.getElementById('sidebar');
+        const backdrop = document.getElementById('mobileBackdrop');
+        const hamburger = document.getElementById('mobileSidebarToggle');
+        const mainContent = document.querySelector('.main-content');
+        
+        console.log('🧪 Mobile Menu Test Results:', { 
+          hamburger: !!hamburger, 
+          sidebar: !!sidebar,
+          backdrop: !!backdrop,
+          mainContent: !!mainContent,
+          isMenuOpen: sidebar ? sidebar.classList.contains('mobile-open') : false,
+          sidebarClasses: sidebar ? sidebar.className : 'null',
+          windowWidth: window.innerWidth,
+          isMobile: window.innerWidth <= 991
+        });
+        
+        if (hamburger) {
+          console.log('🧪 Triggering hamburger click...');
+          hamburger.click();
+        } else {
+          console.error('🧪 No hamburger found! (Normal on desktop)');
+        }
+      }
+      
+      // Also add a function to manually close menu
+      window.closeMobileMenu = function() {
+        const sidebar = document.getElementById('sidebar');
+        const backdrop = document.getElementById('mobileBackdrop');
+        
+        if (sidebar) {
+          sidebar.classList.remove('mobile-open');
+          if (backdrop) backdrop.classList.remove('show');
+          document.body.style.overflow = '';
+          console.log('🧪 Manual close: Menu closed');
+        }
+      }
       
       // IMMEDIATE mobile menu debugging - run right away
       console.log('🚨 IMMEDIATE: Checking mobile menu setup...')
@@ -568,84 +651,7 @@
       console.log('🚨 IMMEDIATE mobileSidebarToggle:', immediateToggle)
       console.log('🚨 IMMEDIATE sidebar:', immediateSidebar)
       
-      // Force setup mobile menu immediately with vanilla JS
-      window.forceSetupMobileMenu = function() {
-        console.log('🔧 FORCE SETUP: Starting...')
-        
-        // Find elements multiple ways
-        const toggle = document.getElementById('mobileSidebarToggle') || 
-                      document.querySelector('#mobileSidebarToggle') ||
-                      document.querySelector('.navbar-toggler')
-        
-        const sidebar = document.getElementById('sidebar') || 
-                       document.querySelector('#sidebar') ||
-                       document.querySelector('.sidebar')
-        
-        console.log('🔧 FORCE: Found toggle:', toggle)
-        console.log('🔧 FORCE: Found sidebar:', sidebar)
-        
-        if (!toggle || !sidebar) {
-          console.log('🔧 FORCE: ❌ Missing elements, searching all...')
-          console.log('🔧 All buttons:', document.querySelectorAll('button'))
-          console.log('🔧 All .navbar-toggler:', document.querySelectorAll('.navbar-toggler'))
-          console.log('🔧 All divs with sidebar:', document.querySelectorAll('div[class*="sidebar"]'))
-          return
-        }
-        
-        // Create backdrop
-        let backdrop = document.querySelector('.sidebar-backdrop')
-        if (!backdrop) {
-          backdrop = document.createElement('div')
-          backdrop.className = 'sidebar-backdrop'
-          backdrop.style.cssText = `
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            background-color: rgba(0, 0, 0, 0.6);
-            z-index: 1020;
-            display: none;
-          `
-          document.body.appendChild(backdrop)
-          console.log('🔧 FORCE: Created backdrop')
-        }
-        
-        // Remove existing listeners and add new one
-        const newToggle = toggle.cloneNode(true)
-        toggle.parentNode.replaceChild(newToggle, toggle)
-        
-        newToggle.addEventListener('click', function(e) {
-          console.log('🔧 FORCE: 🍔 CLICK DETECTED!')
-          e.preventDefault()
-          e.stopPropagation()
-          
-          const isShown = sidebar.classList.contains('show')
-          console.log('🔧 FORCE: Current state:', isShown)
-          
-          if (isShown) {
-            sidebar.classList.remove('show')
-            backdrop.style.display = 'none'
-            document.body.style.overflow = ''
-            console.log('🔧 FORCE: ✅ Hiding sidebar')
-          } else {
-            sidebar.classList.add('show')
-            backdrop.style.display = 'block'
-            document.body.style.overflow = 'hidden'
-            console.log('🔧 FORCE: ✅ Showing sidebar')
-          }
-        })
-        
-        // Backdrop click to close
-        backdrop.addEventListener('click', function() {
-          sidebar.classList.remove('show')
-          backdrop.style.display = 'none'
-          document.body.style.overflow = ''
-          console.log('🔧 FORCE: ✅ Closed via backdrop')
-        })
-        
-        console.log('🔧 FORCE: ✅ Setup complete!')
-      }
+      // Mobile sidebar functionality is now handled by the mobile-sidebar Stimulus controller
       
       // Add global debug functions for mobile testing
       window.testMobileMenu = function() {
@@ -682,84 +688,7 @@
                  console.log('🔍 All .sidebar-backdrop:', document.querySelectorAll('.sidebar-backdrop'))
        }
        
-       // Auto-run the force setup after page loads (fallback)
-       setTimeout(function() {
-         console.log('🚨 AUTO-RUNNING force mobile menu setup...')
-         if (window.forceSetupMobileMenu) {
-           window.forceSetupMobileMenu()
-         }
-       }, 1000)
-       
-       // Also run immediately if DOM is ready
-       if (document.readyState === 'complete' || document.readyState === 'interactive') {
-         console.log('🚨 DOM ready, running force setup immediately...')
-         setTimeout(function() {
-           if (window.forceSetupMobileMenu) {
-             window.forceSetupMobileMenu()
-           }
-         }, 100)
-       }
-       
-       // FAILSAFE: Pure vanilla JS hamburger menu (no Stimulus dependency)
-       window.vanillaHamburgerSetup = function() {
-         console.log('🆘 FAILSAFE: Setting up vanilla hamburger menu...')
-         
-         // Find hamburger button - try multiple selectors
-         const hamburger = document.querySelector('#mobileSidebarToggle') ||
-                          document.querySelector('.navbar-toggler') ||
-                          document.querySelector('button[aria-label*="Toggle"]')
-         
-         // Find sidebar
-         const sidebar = document.querySelector('#sidebar') ||
-                        document.querySelector('.sidebar')
-         
-         console.log('🆘 FAILSAFE: Hamburger found:', hamburger)
-         console.log('🆘 FAILSAFE: Sidebar found:', sidebar)
-         
-         if (!hamburger || !sidebar) {
-           console.log('🆘 FAILSAFE: ❌ Missing elements')
-           return false
-         }
-         
-         // Remove any existing click handlers
-         hamburger.onclick = null
-         
-         // Add click handler
-         hamburger.addEventListener('click', function(e) {
-           console.log('🆘 FAILSAFE: 🍔 HAMBURGER CLICKED!')
-           e.preventDefault()
-           e.stopPropagation()
-           
-           // Toggle sidebar visibility
-           if (sidebar.style.left === '0px') {
-             sidebar.style.left = '-100%'
-             console.log('🆘 FAILSAFE: ✅ Hiding sidebar')
-           } else {
-             sidebar.style.left = '0px'
-             console.log('🆘 FAILSAFE: ✅ Showing sidebar')
-           }
-         })
-         
-         // Ensure sidebar has correct styles
-         sidebar.style.position = 'fixed'
-         sidebar.style.top = '56px'
-         sidebar.style.left = '-100%'
-         sidebar.style.width = '85%'
-         sidebar.style.maxWidth = '320px'
-         sidebar.style.height = 'calc(100vh - 56px)'
-         sidebar.style.zIndex = '1030'
-         sidebar.style.backgroundColor = '#ffffff'
-         sidebar.style.transition = 'left 0.3s ease'
-         
-         console.log('🆘 FAILSAFE: ✅ Vanilla hamburger menu setup complete!')
-         return true
-       }
-       
-       // Run failsafe setup immediately
-       setTimeout(function() {
-         console.log('🆘 Running failsafe vanilla hamburger setup...')
-         window.vanillaHamburgerSetup()
-       }, 2000)
+       // All mobile sidebar functionality is now handled by the mobile-sidebar Stimulus controller
       
       // Video search functionality
       const videoSearchInput = document.getElementById('videoSearch');

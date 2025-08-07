@@ -37,31 +37,44 @@ export default function ViewsChart({ metrics, summary, theme, multiChannelData, 
             chartMetrics = Object.values(metrics);
         }
 
-        console.log('Processed chartMetrics:', chartMetrics);
+        console.log('📊 Processed chartMetrics:', chartMetrics);
 
         // 🧪 Debug raw metrics and fallback shaping
-        console.log("🧪 Sample raw metric:", metrics?.[0]);
-        console.log("📊 Chart preview:", metrics.map(m => ({
-          date: m.analytics_date || m.date || m.day,
-          views: m.views || m.total_views || m.daily_views,
-          raw: m
-        })));
+        if (Array.isArray(metrics) && metrics.length > 0) {
+          console.log("🧪 Sample raw metric:", metrics[0]);
+          console.log("📊 Chart preview:", metrics.slice(0, 3).map(m => ({
+            date: m.analytics_date || m.date || m.day,
+            views: m.views || m.total_views || m.daily_views,
+            raw: m
+          })));
+        }
 
-        const chartMetricsFixed = metrics?.map(m => ({
-          date: m.analytics_date || m.date || m.day,
-          views: m.views ?? m.total_views ?? m.daily_views ?? 0,
-        })).filter(m => m.date && m.views !== undefined);
+        // Only try to fix metrics if we have data to work with
+        let chartMetricsFixed = [];
+        if (Array.isArray(metrics) && metrics.length > 0) {
+          chartMetricsFixed = metrics.map(m => ({
+            date: m.analytics_date || m.date || m.day,
+            views: m.views ?? m.total_views ?? m.daily_views ?? 0,
+            estimated: m.estimated || m.is_estimated, // 🎯 PRESERVE ESTIMATED FLAG!
+          })).filter(m => m.date && m.views !== undefined);
+          
+          console.log("✅ Fixed chart metrics:", chartMetricsFixed.length, "items");
+          console.log("🎯 Fixed metrics with estimated flags:", chartMetricsFixed.slice(-5));
+        }
 
-        console.log("✅ Final chart metrics to render:", chartMetricsFixed);
-
-        // Apply fallback if original chartMetrics is empty
-        if ((!chartMetrics || chartMetrics.length === 0) && chartMetricsFixed.length) {
+        // Use the better of the two metric arrays
+        if (chartMetricsFixed.length > 0) {
+          console.log("✅ Using fixed metrics");
           chartMetrics = chartMetricsFixed;
         }
 
+        console.log('📊 Final metrics for chart:', chartMetrics.length, 'items');
+
+        // Only show empty state if we truly have no usable data
         if (!chartMetrics || chartMetrics.length === 0) {
-            console.warn('No chart metrics available');
+            console.log('📊 Chart: No usable data - showing empty state');
             setIsLoading(false);
+            setError(null);
             return;
         }
 
@@ -97,7 +110,7 @@ export default function ViewsChart({ metrics, summary, theme, multiChannelData, 
 
                 // Use single-channel color if provided, otherwise use default theme colors
                 const baseColor = singleChannelColor ? singleChannelColor.primary : (theme === 'dark' ? '#4ade80' : '#2563eb');
-                const estimatedColor = singleChannelColor ? singleChannelColor.estimated : (theme === 'dark' ? '#fbbf24' : '#f59e42');
+                const estimatedColor = singleChannelColor ? singleChannelColor.estimated : (theme === 'dark' ? '#f97316' : '#ea580c'); // Brighter orange
                 
                 // Convert hex to rgba for gradients
                 const hexToRgba = (hex, opacity) => {
@@ -250,30 +263,55 @@ export default function ViewsChart({ metrics, summary, theme, multiChannelData, 
                     let lastOfficialIndex = -1;
                     let lastOfficialValue = null;
                     
-                    // First pass: build official data and find the last official point
+                    // Debug: Check for estimated data in the dataset  
+                    const estimatedCount = chartMetrics.filter(m => m.estimated === true || m.estimated === 'true' || m.is_estimated === true).length;
+                    console.log('🔍 Debugging estimated data:');
+                    console.log('🔍 Total metrics:', chartMetrics.length);
+                    console.log('🔍 Estimated count:', estimatedCount);
+                    console.log('🔍 Sample metrics with estimated flags:', chartMetrics.slice(-5).map(m => ({
+                        date: m.date || m.analytics_date,
+                        views: m.views || m.total_views,
+                        estimated: m.estimated,
+                        is_estimated: m.is_estimated
+                    })));
+                    
+                    // 🎯 KEY DEBUG: Show if we have real estimated data from API
+                    if (estimatedCount > 0) {
+                        console.log('🎯 FOUND REAL ESTIMATED DATA FROM API!', estimatedCount, 'estimated points');
+                    } else {
+                        console.log('🎯 No estimated data from API - will try fallback generation');
+                    }
+
+                    // Build datasets with visual connection but clean tooltips
                     chartMetrics.forEach((m, index) => {
                         const views = m.views ?? m.total_views ?? 0;
-                        if (m.estimated === true) {
+                        const isEstimated = m.estimated === true || m.estimated === 'true' || m.is_estimated === true;
+                        
+                        console.log(`🎯 Point ${index}: views=${views}, estimated=${isEstimated}, date=${m.date || m.analytics_date}`);
+                        
+                        if (isEstimated) {
+                            // This point is estimated - only add to estimated dataset
                             officialData.push({ x: index, y: null });
+                            estimatedData.push({ x: index, y: views, isOriginalEstimated: true });
                         } else {
-                            officialData.push({ x: index, y: views });
+                            // This point is official - add to official dataset
+                            officialData.push({ x: index, y: views, isOriginalEstimated: false });
+                            estimatedData.push({ x: index, y: null });
                             lastOfficialIndex = index;
                             lastOfficialValue = views;
                         }
                     });
                     
-                    // Second pass: build estimated data starting from last official point
-                    chartMetrics.forEach((m, index) => {
-                        const views = m.views ?? m.total_views ?? 0;
-                        if (m.estimated === true) {
-                            estimatedData.push({ x: index, y: views });
-                        } else if (index === lastOfficialIndex) {
-                            // Include the last official point in estimated data to connect the lines
-                            estimatedData.push({ x: index, y: views });
-                        } else {
-                            estimatedData.push({ x: index, y: null });
-                        }
-                    });
+                    // Add connection point to estimated dataset for visual continuity
+                    if (lastOfficialIndex >= 0 && lastOfficialValue !== null) {
+                        // Include the last official point in estimated data to connect the lines
+                        estimatedData[lastOfficialIndex] = { 
+                            x: lastOfficialIndex, 
+                            y: lastOfficialValue, 
+                            isOriginalEstimated: false  // Mark as connection point, not actually estimated
+                        };
+                        console.log('🎯 Added connection point at index', lastOfficialIndex, 'for visual continuity');
+                    }
 
                     // Official data line
                     console.log('📊 Official data check:', officialData.some(d => d.y !== null));
@@ -289,7 +327,7 @@ export default function ViewsChart({ metrics, summary, theme, multiChannelData, 
                             tension: 0.1, // Reduced for straighter lines
                             pointRadius: 0, // Remove dots
                             pointHoverRadius: 8, // Show on hover only
-                            spanGaps: false
+                            spanGaps: true // Allow connections across null points
                         });
                     } else {
                         console.log('❌ No official data to display');
@@ -298,19 +336,24 @@ export default function ViewsChart({ metrics, summary, theme, multiChannelData, 
                     // Estimated data line (dashed)
                     console.log('📊 Estimated data check:', estimatedData.some(d => d.y !== null));
                     console.log('📊 Estimated data sample:', estimatedData.slice(0, 3));
+                    
                     if (estimatedData.some(d => d.y !== null)) {
-                        console.log('✅ Adding estimated dataset');
+                        console.log('🎯 ✅ ADDING ORANGE ESTIMATED DATASET!');
+                        console.log('🎯 Estimated data points:', estimatedData.filter(d => d.y !== null).length);
+                        console.log('🎯 Estimated color:', colors.estimatedBorder);
+                        console.log('🎯 Estimated data structure sample:', estimatedData.filter(d => d.y !== null).slice(0, 3));
                         datasets.push({
                             label: "Estimated Views",
                             data: estimatedData,
                             borderColor: colors.estimatedBorder,
                             backgroundColor: 'transparent',
-                            borderDash: [5, 5],
+                            borderDash: [8, 4], // More distinct dashing pattern
+                            borderWidth: 2.5, // Slightly thicker line
                             fill: false,
                             tension: 0.1, // Reduced for straighter lines
                             pointRadius: 0, // Remove dots
                             pointHoverRadius: 8, // Show on hover only
-                            spanGaps: false
+                            spanGaps: true // Allow smooth connections
                         });
                     } else {
                         console.log('❌ No estimated data to display');
@@ -400,6 +443,23 @@ export default function ViewsChart({ metrics, summary, theme, multiChannelData, 
                                 position: 'nearest', // Position tooltip near cursor
                                 caretPadding: 10,     // Add padding around tooltip
                                 displayColors: true,   // Show dataset colors in tooltip
+                                filter: function(tooltipItem) {
+                                    // Hide estimated dataset tooltip for connection points
+                                    if (tooltipItem.dataset.label === 'Estimated Views') {
+                                        const dataPoint = tooltipItem.dataset.data[tooltipItem.dataIndex];
+                                        console.log('🎯 Tooltip filter check:', {
+                                            index: tooltipItem.dataIndex,
+                                            dataPoint: dataPoint,
+                                            isOriginalEstimated: dataPoint?.isOriginalEstimated
+                                        });
+                                        // Hide if this is a connection point (not originally estimated)
+                                        if (dataPoint && dataPoint.isOriginalEstimated === false) {
+                                            console.log('🎯 Hiding estimated tooltip for connection point');
+                                            return false;
+                                        }
+                                    }
+                                    return true;
+                                },
                                 callbacks: {
                                     title: (c) => {
                                         try {
