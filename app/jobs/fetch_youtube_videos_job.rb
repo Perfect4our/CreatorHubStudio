@@ -112,6 +112,19 @@ class FetchYoutubeVideosJob
       Rails.logger.warn "[YouTube::VideosJob] ⚠️ High error rate: #{error_count}/#{videos_data.size} videos failed to process"
     end
     
+    # Broadcast completion to real-time dashboard
+    if subscription
+      DataSyncChannel.broadcast_job_completion(subscription.user_id, 'youtube_videos', 'completed', {
+        videos_processed: upsert_count,
+        errors: error_count,
+        duration: duration.round(2)
+      })
+      DataSyncChannel.broadcast_data_ready(subscription.user_id, 'videos', true, {
+        videos_count: YoutubeVideo.where(subscription_id: subscription_id).count
+      })
+      Rails.logger.info "[YouTube::VideosJob] 📡 Broadcasted videos completion to user #{subscription.user_id}"
+    end
+    
   rescue => e
     duration = Time.current - start_time
     Rails.logger.error "[YouTube::VideosJob] ❌ Fatal error after #{duration.round(2)}s for subscription #{subscription_id}: #{e.class.name} - #{e.message}"

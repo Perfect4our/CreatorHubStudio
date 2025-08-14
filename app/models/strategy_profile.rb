@@ -47,4 +47,4 @@ class StrategyProfile < ApplicationRecord
     
     "#{total_count} total memories, #{recent_count} recent conversations"
   end
-end 
+end

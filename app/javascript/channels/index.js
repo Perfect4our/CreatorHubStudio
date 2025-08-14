@@ -3,3 +3,4 @@
 
 import "channels/consumer"
 import "channels/live_counter_channel"
+import "channels/data_sync_channel"

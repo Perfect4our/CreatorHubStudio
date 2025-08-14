@@ -90,6 +90,28 @@ module ApplicationHelper
     end
   end
 
+  # Helper to determine if the current page should have theme control
+  # Theme system should only apply to dashboard/authenticated pages
+  def dashboard_page?
+    # Skip theme on public pages
+    return false if controller_name == 'pages' && action_name == 'home'
+    return false if controller_name == 'billing' && action_name == 'pricing'
+    return false if devise_controller? && !user_signed_in?
+    
+    # Apply theme to authenticated dashboard areas
+    return true if user_signed_in? && (
+      controller_name == 'pages' && action_name == 'dashboard' ||
+      controller_name == 'settings' ||
+      controller_name == 'videos' ||
+      controller_name == 'analytics' ||
+      controller_name == 'subscriptions' ||
+      (controller_name == 'billing' && action_name != 'pricing')
+    )
+    
+    # Default to no theme for safety
+    false
+  end
+
   # Helper to determine if the current page is one where the chat UI should be hidden.
   # This is used to avoid showing the chat button on sensitive or irrelevant pages
   # like sign-in, settings, billing, etc.

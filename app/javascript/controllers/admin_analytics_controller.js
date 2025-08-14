@@ -37,6 +37,18 @@ export default class extends Controller {
     if (this.refreshInterval) {
       clearInterval(this.refreshInterval)
     }
+    
+    // Unregister charts from global registry
+    if (window.unregisterChart) {
+      window.unregisterChart('admin-signups-chart');
+      window.unregisterChart('admin-revenue-chart');
+      window.unregisterChart('admin-top-pages-chart');
+      window.unregisterChart('admin-conversion-chart');
+      window.unregisterChart('admin-platform-chart');
+      window.unregisterChart('admin-retention-chart');
+      window.unregisterChart('admin-geographic-chart');
+      window.unregisterChart('admin-subscription-chart');
+    }
   }
 
   initializeCharts() {
@@ -149,6 +161,11 @@ export default class extends Controller {
         }
       }
     })
+    
+    // Register chart for theme updates
+    if (window.registerChart) {
+      window.registerChart('admin-signups-chart', this.signupsChart);
+    }
   }
 
   initializeTopPagesChart() {

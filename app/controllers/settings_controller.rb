@@ -6,7 +6,7 @@ class SettingsController < ApplicationController
   end
 
   def update_realtime
-    subscription = current_user.subscriptions.find_by(id: params[:subscription_id])
+    subscription = current_user.subscriptions.active.find_by(id: params[:subscription_id])
     
     if subscription
       subscription.update(enable_realtime: params[:enable_realtime])

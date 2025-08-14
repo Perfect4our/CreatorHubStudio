@@ -434,4 +434,4 @@ class ChatController < ApplicationController
     total_views = recent_videos.sum(&:view_count)
     "Last 3 videos: #{total_views} total views"
   end
-end 
+end

@@ -308,7 +308,12 @@ module Api
 
       def ensure_youtube_token_fresh
         return if demo_mode_active?
-        YoutubeAuth.ensure_fresh_token(current_user)
+        
+        # For API endpoints that might work on specific channels,
+        # refresh all active YouTube subscriptions to be safe
+        current_user.subscriptions.active.where(platform: 'youtube').each do |sub|
+          YoutubeAuth.ensure_fresh_token_for(sub)
+        end
       end
 
       # Check if demo mode should be active

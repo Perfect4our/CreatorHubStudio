@@ -5,7 +5,11 @@ pin "@hotwired/turbo-rails", to: "turbo.min.js"
 pin "@hotwired/stimulus", to: "stimulus.min.js"
 pin "@hotwired/stimulus-loading", to: "stimulus-loading.js"
 pin_all_from "app/javascript/controllers", under: "controllers"
-pin_all_from "app/javascript/channels", under: "channels"
+# ActionCable channels - explicit pins for proper loading
+pin "channels", to: "channels/index.js"
+pin "channels/consumer", to: "channels/consumer.js"
+pin "channels/data_sync_channel", to: "channels/data_sync_channel.js"
+pin "channels/live_counter_channel", to: "channels/live_counter_channel.js"
 pin "@rails/ujs", to: "https://ga.jspm.io/npm:@rails/ujs@7.1.3/app/assets/javascripts/rails-ujs.js"
 pin "@rails/actioncable", to: "actioncable.esm.js"
 

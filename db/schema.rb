@@ -10,9 +10,14 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2025_08_07_163618) do
+ActiveRecord::Schema[8.0].define(version: 2025_08_13_214640) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "ai_chat_systems", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+  end
 
   create_table "analytics_snapshots", force: :cascade do |t|
     t.bigint "subscription_id", null: false
@@ -117,9 +122,11 @@ ActiveRecord::Schema[8.0].define(version: 2025_08_07_163618) do
     t.datetime "subscriber_count_updated_at"
     t.float "hourly_subscriber_velocity"
     t.datetime "last_velocity_check"
+    t.string "google_account_id"
     t.index ["last_analytics_sync"], name: "index_subscriptions_on_last_analytics_sync"
     t.index ["token_refresh_failures"], name: "index_subscriptions_on_token_refresh_failures"
     t.index ["user_id", "active"], name: "index_subscriptions_on_user_and_active"
+    t.index ["user_id", "google_account_id", "platform"], name: "idx_subscriptions_user_google_platform"
     t.index ["user_id", "platform", "active"], name: "index_subscriptions_on_user_platform_active"
     t.index ["user_id", "platform", "channel_id"], name: "index_subscriptions_on_user_platform_channel", unique: true
     t.index ["user_id", "platform"], name: "index_subscriptions_on_user_platform"

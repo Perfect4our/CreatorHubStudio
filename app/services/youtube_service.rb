@@ -150,6 +150,35 @@ class YoutubeService < BasePlatformService
     channels.first
   end
 
+  # Get Google account ID using OAuth2 userinfo endpoint
+  def get_google_account_id(access_token)
+    Rails.logger.info "[YouTube::OAuth] Getting Google account ID"
+    
+    begin
+      uri = URI('https://www.googleapis.com/oauth2/v2/userinfo')
+      http = Net::HTTP.new(uri.host, uri.port)
+      http.use_ssl = true
+      
+      request = Net::HTTP::Get.new(uri)
+      request['Authorization'] = "Bearer #{access_token}"
+      
+      response = http.request(request)
+      
+      if response.code == '200'
+        user_info = JSON.parse(response.body)
+        google_account_id = user_info['id']
+        Rails.logger.info "[YouTube::OAuth] Google account ID retrieved: #{google_account_id}"
+        return google_account_id
+      else
+        Rails.logger.error "[YouTube::OAuth] Failed to get Google account ID: #{response.code} - #{response.body}"
+        return nil
+      end
+    rescue => e
+      Rails.logger.error "[YouTube::OAuth] Error getting Google account ID: #{e.message}"
+      return nil
+    end
+  end
+
   # Get single channel info for subscription-based calls
   def get_single_channel_info
 
@@ -688,66 +717,27 @@ class YoutubeService < BasePlatformService
         return false
       end
       
-      # Calculate stats from real channel data
+      # Calculate stats from real channel data - IMPORTANT: Never store cumulative totals as daily data!
+      # YouTube API returns cumulative totals, but daily_stats should contain daily increments
       total_views = channel_data[:view_count].to_i
       follower_count = channel_data[:subscriber_count].to_i
-      # Fallback revenue since calculate_estimated_revenue is unavailable
-      revenue = 0
-
-      # For consistency with dashboard (which ends at Date.yesterday)
-      target_date = Date.yesterday
       
-      # Update or create daily stat with real data
-      daily_stat = subscription.daily_stats.find_or_initialize_by(date: target_date)
-      daily_stat.assign_attributes(
-      views: total_views,
-      followers: follower_count,
-        revenue: revenue,
-        platform: 'youtube'
-      )
+      Rails.logger.warn "[YouTube::Sync] 🚨 PREVENTING DATA CONTAMINATION: Not storing cumulative totals (#{total_views} total views) as daily data"
+      Rails.logger.warn "[YouTube::Sync] 🚨 This would cause massive spikes in charts! Use YouTube Analytics API for daily data instead."
       
-      if daily_stat.save
-        Rails.logger.info("Successfully synced YouTube data for subscription #{subscription.id}: #{total_views} views, #{follower_count} subscribers, $#{revenue} revenue")
-        
-        # Also update or create analytics snapshot
-        snapshot = subscription.analytics_snapshots.find_or_initialize_by(snapshot_date: today)
-        snapshot.assign_attributes(
-          follower_count: follower_count,
-          total_views: total_views,
-          total_likes: 0, # YouTube API doesn't provide total likes easily
-          revenue_cents: (revenue * 100).to_i
-        )
-        snapshot.save
-        
-        # Also write/update DailyViewTracking so dashboards pick up data immediately
-        begin
-          tracking = subscription.daily_view_trackings.find_or_initialize_by(tracked_date: target_date)
-          prev_total_views = subscription.daily_view_trackings.where("tracked_date < ?", target_date).order(:tracked_date).last&.total_views.to_i
-          prev_total_subs  = subscription.daily_view_trackings.where("tracked_date < ?", target_date).order(:tracked_date).last&.total_subscribers.to_i
-
-          tracking.assign_attributes(
-            total_views: total_views,
-            total_subscribers: follower_count,
-            daily_view_gain: total_views - prev_total_views,
-            daily_subscriber_gain: follower_count - prev_total_subs,
-            estimated_revenue: revenue,
-            platform: 'youtube'
-          )
-          tracking.save!
-        rescue => e
-          Rails.logger.error "Failed to upsert DailyViewTracking for subscription #{subscription.id}: #{e.message}"
-        end
-
-        true
-      else
-        Rails.logger.error("Failed to save daily stat for subscription #{subscription.id}: #{daily_stat.errors.full_messages}")
-        false
-      end
+      # DO NOT store cumulative totals as daily views - this causes the spike issue!
+      # The proper daily view data should come from YouTube Analytics API via fetch_and_store_analytics_data
       
-  rescue => e
+      Rails.logger.info "[YouTube::Sync] ✅ Channel info fetched successfully but NOT stored to prevent data spikes"
+      Rails.logger.info "[YouTube::Sync] 📊 Channel totals: #{total_views} total views, #{follower_count} subscribers"
+      Rails.logger.info "[YouTube::Sync] 📊 For daily data, use FetchYoutubeAnalyticsJob instead"
+      
+      return true  # Success, but data not stored to prevent contamination
+      
+    rescue => e
       Rails.logger.error("Error syncing YouTube stats for subscription #{subscription.id}: #{e.message}")
       Rails.logger.error("Error details: #{e.backtrace.first(5).join('\n')}")
-    false
+      false
     end
   end
   

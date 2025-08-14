@@ -1,0 +1,282 @@
+/* ===== MODERN ACCOUNT CARDS (MATCHING IMAGE 2) ===== */
+
+.account-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+  gap: 24px;
+  margin-top: 24px;
+}
+
+.account-card-wrapper {
+  width: 100%;
+}
+
+.account-card-simple {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  padding: 24px;
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  transition: all 0.3s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+  position: relative;
+  overflow: hidden;
+}
+
+.account-card-simple::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #ff0000 0%, #ff4444 100%);
+}
+
+.account-card-simple:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.12), 0 4px 10px rgba(0, 0, 0, 0.08);
+  border-color: #d1d5db;
+}
+
+/* ===== CARD ICON ===== */
+.card-icon {
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  background: #ff0000;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-size: 22px;
+  box-shadow: 0 2px 8px rgba(255, 0, 0, 0.2);
+}
+
+/* ===== CARD BODY ===== */
+.card-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.account-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: #111827;
+  margin: 0 0 6px 0;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+
+.account-platform {
+  font-size: 15px;
+  color: #6b7280;
+  margin: 0 0 16px 0;
+  font-weight: 500;
+}
+
+/* ===== ACCOUNT DETAILS ===== */
+.account-details {
+  margin-bottom: 16px;
+}
+
+.detail-line {
+  font-size: 14px;
+  color: #374151;
+  margin: 0 0 6px 0;
+  line-height: 1.5;
+}
+
+.detail-line strong {
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.detail-line.feature {
+  color: #2563eb;
+  font-weight: 500;
+}
+
+.detail-line.feature i {
+  margin-right: 4px;
+}
+
+.text-danger {
+  color: #dc2626 !important;
+}
+
+.text-success {
+  color: #16a34a !important;
+}
+
+/* ===== BUTTON ROW ===== */
+.button-row {
+  display: flex;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.btn-simple {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid;
+  transition: all 0.2s ease;
+  cursor: pointer;
+  text-align: center;
+  justify-content: center;
+  min-width: 120px;
+}
+
+.btn-simple.primary {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: white;
+  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.3);
+}
+
+.btn-simple.primary:hover {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: white;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
+}
+
+.btn-simple.danger {
+  background: transparent;
+  border-color: #dc2626;
+  color: #dc2626;
+}
+
+.btn-simple.danger:hover {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: white;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3);
+}
+
+/* ===== DARK MODE ===== */
+[data-theme="dark"] .account-card-simple {
+  background: #1f2937;
+  border-color: #374151;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+[data-theme="dark"] .account-card-simple::before {
+  background: linear-gradient(90deg, #ff0000 0%, #ff4444 100%);
+}
+
+[data-theme="dark"] .account-card-simple:hover {
+  background: #1f2937;
+  border-color: #4b5563;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4), 0 4px 10px rgba(0, 0, 0, 0.3);
+}
+
+[data-theme="dark"] .account-title {
+  color: #f9fafb;
+}
+
+[data-theme="dark"] .account-platform {
+  color: #9ca3af;
+}
+
+[data-theme="dark"] .detail-line {
+  color: #d1d5db;
+}
+
+[data-theme="dark"] .detail-line strong {
+  color: #9ca3af;
+}
+
+[data-theme="dark"] .detail-line.feature {
+  color: #60a5fa;
+}
+
+[data-theme="dark"] .text-danger {
+  color: #f87171 !important;
+}
+
+[data-theme="dark"] .text-success {
+  color: #4ade80 !important;
+}
+
+[data-theme="dark"] .btn-simple.primary {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: white;
+}
+
+[data-theme="dark"] .btn-simple.primary:hover {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+}
+
+[data-theme="dark"] .btn-simple.danger {
+  background: transparent;
+  border-color: #f87171;
+  color: #f87171;
+}
+
+[data-theme="dark"] .btn-simple.danger:hover {
+  background: #f87171;
+  border-color: #f87171;
+  color: #1f2937;
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 768px) {
+  .account-cards-grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  
+  .account-card-simple {
+    padding: 20px;
+  }
+  
+  .card-icon {
+    width: 44px;
+    height: 44px;
+    font-size: 20px;
+  }
+  
+  .account-title {
+    font-size: 18px;
+  }
+  
+  .button-row {
+    flex-direction: column;
+    gap: 8px;
+  }
+  
+  .btn-simple {
+    justify-content: center;
+    min-width: auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .account-cards-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .account-card-simple {
+    flex-direction: column;
+    text-align: center;
+    gap: 12px;
+  }
+  
+  .card-icon {
+    align-self: center;
+  }
+}

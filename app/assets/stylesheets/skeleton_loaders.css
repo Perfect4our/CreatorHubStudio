@@ -1,0 +1,166 @@
+/* Skeleton Loaders for Real-time Data Loading */
+
+/* ================================
+   Base Skeleton Container Styles
+   ================================ */
+
+.skeleton-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 200px;
+  border-radius: 12px;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Light Theme Container */
+.skeleton-container[data-theme="light"] {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+/* Dark Theme Container */
+.skeleton-container[data-theme="dark"] {
+  background: #1a202c;
+  border: 1px solid #2d3748;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+/* ================================
+   Spinner Animation
+   ================================ */
+
+.skeleton-spinner {
+  width: 40px;
+  height: 40px;
+  border: 3px solid transparent;
+  border-radius: 50%;
+  animation: skeleton-spin 1s linear infinite;
+  position: relative;
+}
+
+/* Light Theme Spinner */
+.skeleton-container[data-theme="light"] .skeleton-spinner {
+  border-top-color: #4285f4;
+  border-right-color: #4285f4;
+  border-bottom-color: rgba(66, 133, 244, 0.2);
+  border-left-color: rgba(66, 133, 244, 0.2);
+}
+
+/* Dark Theme Spinner */
+.skeleton-container[data-theme="dark"] .skeleton-spinner {
+  border-top-color: #60a5fa;
+  border-right-color: #60a5fa;
+  border-bottom-color: rgba(96, 165, 250, 0.2);
+  border-left-color: rgba(96, 165, 250, 0.2);
+}
+
+/* Spinner Animation Keyframes */
+@keyframes skeleton-spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* ================================
+   Specific Component Containers
+   ================================ */
+
+/* Views Chart Skeleton */
+.views-chart-skeleton {
+  min-height: 400px;
+  border-radius: 12px;
+}
+
+/* Video List Skeleton */
+.videos-list-skeleton {
+  min-height: 300px;
+  border-radius: 12px;
+}
+
+/* KPI Cards Skeleton (if needed) */
+.kpi-skeleton {
+  min-height: 120px;
+  border-radius: 8px;
+}
+
+/* ================================
+   Responsive Design
+   ================================ */
+
+@media (max-width: 768px) {
+  .skeleton-container {
+    min-height: 150px;
+  }
+  
+  .skeleton-spinner {
+    width: 32px;
+    height: 32px;
+    border-width: 2px;
+  }
+  
+  .views-chart-skeleton {
+    min-height: 300px;
+  }
+  
+  .videos-list-skeleton {
+    min-height: 200px;
+  }
+}
+
+/* ================================
+   Accessibility & Performance
+   ================================ */
+
+/* Respect reduced motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-spinner {
+    animation: none;
+    border: 3px solid;
+  }
+  
+  .skeleton-container[data-theme="light"] .skeleton-spinner {
+    border-color: #4285f4;
+  }
+  
+  .skeleton-container[data-theme="dark"] .skeleton-spinner {
+    border-color: #60a5fa;
+  }
+}
+
+/* Ensure GPU acceleration for smooth animation */
+.skeleton-spinner {
+  will-change: transform;
+  transform: translateZ(0);
+}
+
+/* ================================
+   Utility Classes
+   ================================ */
+
+.skeleton-text {
+  color: #6b7280;
+  font-size: 14px;
+  margin-top: 12px;
+  opacity: 0.7;
+}
+
+.skeleton-container[data-theme="dark"] .skeleton-text {
+  color: #9ca3af;
+}
+
+/* Hidden class for smooth transitions */
+.skeleton-hidden {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.skeleton-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity 0.3s ease;
+}

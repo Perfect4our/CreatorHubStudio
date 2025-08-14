@@ -108,9 +108,12 @@ export default function ViewsChart({ metrics, summary, theme, multiChannelData, 
 
                 if (!isMounted || !canvasRef.current) return; // Component unmounted or ref missing
 
-                // Use single-channel color if provided, otherwise use default theme colors
-                const baseColor = singleChannelColor ? singleChannelColor.primary : (theme === 'dark' ? '#4ade80' : '#2563eb');
-                const estimatedColor = singleChannelColor ? singleChannelColor.estimated : (theme === 'dark' ? '#f97316' : '#ea580c'); // Brighter orange
+                // Use single-channel color if provided, otherwise use homepage theme colors
+                console.log('🎨 ViewsChart theme received:', theme);
+                console.log('🎨 Single channel color:', singleChannelColor);
+                const baseColor = singleChannelColor ? singleChannelColor.primary : (theme === 'dark' ? '#0ea5e9' : '#2563eb');
+                const estimatedColor = singleChannelColor ? singleChannelColor.estimated : (theme === 'dark' ? '#22c55e' : '#ea580c'); // Homepage green for dark mode
+                console.log('🎨 Colors selected:', { baseColor, estimatedColor, theme });
                 
                 // Convert hex to rgba for gradients
                 const hexToRgba = (hex, opacity) => {
@@ -121,8 +124,8 @@ export default function ViewsChart({ metrics, summary, theme, multiChannelData, 
                 };
 
                 const colors = {
-                    text: theme === 'dark' ? '#e5e7eb' : '#374151',
-                    grid: theme === 'dark' ? 'rgba(156,163,175,0.2)' : 'rgba(209,213,219,0.4)',
+                    text: theme === 'dark' ? '#ffffff' : '#374151',
+                    grid: theme === 'dark' ? 'rgba(255,255,255,0.2)' : 'rgba(209,213,219,0.4)',
                     primaryBorder: baseColor,
                     primaryFillStart: hexToRgba(baseColor, 0.3),
                     primaryFillEnd: hexToRgba(baseColor, 0.0),
@@ -577,9 +580,106 @@ export default function ViewsChart({ metrics, summary, theme, multiChannelData, 
           ])
         ]),
 
-        // Loading overlay
-        isLoading && !error && h('div', { style: overlayStyle, key: 'chart-loading' }, [
-          h('div', { style: { color: theme === 'dark' ? '#9ca3af' : '#6b7280' } }, 'Loading chart…')
+        // Loading overlay with animated skeleton
+        isLoading && !error && h('div', { style: { ...overlayStyle, backgroundColor: 'transparent' }, key: 'chart-loading' }, [
+          h('div', { 
+            style: { 
+              width: '100%', 
+              height: '100%', 
+              display: 'flex', 
+              flexDirection: 'column',
+              justifyContent: 'center',
+              alignItems: 'center',
+              position: 'relative'
+            } 
+          }, [
+            // Chart skeleton animation
+            h('div', {
+              style: {
+                width: '90%',
+                height: '200px',
+                position: 'relative',
+                background: theme === 'dark' ? 'linear-gradient(135deg, rgba(30, 41, 59, 0.4) 0%, rgba(51, 65, 85, 0.4) 100%)' : 'linear-gradient(135deg, rgba(248, 250, 252, 0.8) 0%, rgba(241, 245, 249, 0.8) 100%)',
+                borderRadius: '12px',
+                border: `1px solid ${theme === 'dark' ? 'rgba(71, 85, 105, 0.3)' : 'rgba(203, 213, 225, 0.5)'}`,
+                overflow: 'hidden',
+                marginBottom: '16px'
+              }
+            }, [
+              // Animated bars skeleton
+              ...Array.from({ length: 12 }, (_, i) => 
+                h('div', {
+                  key: `bar-${i}`,
+                  style: {
+                    position: 'absolute',
+                    bottom: '20px',
+                    left: `${8 + i * 7}%`,
+                    width: '4px',
+                    height: `${30 + Math.sin(i * 0.5) * 40}px`,
+                    background: theme === 'dark' 
+                      ? 'linear-gradient(to top, rgba(14, 165, 233, 0.6), rgba(14, 165, 233, 0.2))' 
+                      : 'linear-gradient(to top, rgba(37, 99, 235, 0.6), rgba(37, 99, 235, 0.2))',
+                    borderRadius: '2px',
+                    animation: `chart-pulse 2s ease-in-out infinite ${i * 0.1}s`,
+                    transformOrigin: 'bottom'
+                  }
+                })
+              ),
+              // Grid lines skeleton
+              ...Array.from({ length: 4 }, (_, i) => 
+                h('div', {
+                  key: `grid-${i}`,
+                  style: {
+                    position: 'absolute',
+                    top: `${20 + i * 40}px`,
+                    left: '20px',
+                    right: '20px',
+                    height: '1px',
+                    background: theme === 'dark' ? 'rgba(71, 85, 105, 0.3)' : 'rgba(203, 213, 225, 0.4)',
+                    opacity: 0.5
+                  }
+                })
+              ),
+              // Shimmer effect overlay
+              h('div', {
+                style: {
+                  position: 'absolute',
+                  top: 0,
+                  left: '-100%',
+                  width: '100%',
+                  height: '100%',
+                  background: theme === 'dark' 
+                    ? 'linear-gradient(90deg, transparent, rgba(148, 163, 184, 0.1), transparent)'
+                    : 'linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6), transparent)',
+                  animation: 'shimmer 2.5s ease-in-out infinite'
+                }
+              })
+            ]),
+            
+            // Loading text with spinner
+            h('div', { 
+              style: { 
+                display: 'flex', 
+                alignItems: 'center', 
+                gap: '8px',
+                color: theme === 'dark' ? '#9ca3af' : '#6b7280',
+                fontSize: '14px',
+                fontWeight: '500'
+              } 
+            }, [
+              h('div', {
+                style: {
+                  width: '16px',
+                  height: '16px',
+                  border: `2px solid ${theme === 'dark' ? 'rgba(148, 163, 184, 0.3)' : 'rgba(107, 114, 128, 0.3)'}`,
+                  borderTop: `2px solid ${theme === 'dark' ? '#0ea5e9' : '#2563eb'}`,
+                  borderRadius: '50%',
+                  animation: 'spin 1s linear infinite'
+                }
+              }),
+              h('span', {}, 'Loading chart data...')
+            ])
+          ])
         ])
       ])
     );

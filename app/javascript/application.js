@@ -54,61 +54,13 @@ window.triggerYoutubeRefresh = function(btn) {
     });
 }
 
+// Legacy pollJobStatus function removed - polling now handled by metrics_loader_controller.js
 function pollJobStatus(jobId, btn, spinner, icon) {
-  const pollInterval = setInterval(() => {
-    fetch(`/api/v1/youtube_daily_metrics/refresh_status?job_id=${jobId}`)
-      .then(r => r.json())
-      .then(data => {
-        if (data.success && data.completed) {
-          clearInterval(pollInterval);
-          
-          // Show appropriate notification based on status
-          let message, type;
-          switch (data.status) {
-            case 'success':
-              message = data.message || 'New data found! Chart updated.';
-              type = 'success';
-              break;
-            case 'failed':
-              message = data.message || 'Failed to refresh analytics.';
-              type = 'error';
-              break;
-            case 'no_new_data':
-              message = data.message || 'No new data available from YouTube.';
-              type = 'info';
-              break;
-            default:
-              message = data.message || 'Refresh completed.';
-              type = 'info';
-          }
-          
-          if (window.showToast) window.showToast(message, type);
-          
-          // Refresh the chart if we have new data
-          if (data.status === 'success' || data.status === 'no_new_data') {
-            // Trigger chart refresh if ViewsOverTimeChart component exists
-            if (window.refreshChartData) {
-              window.refreshChartData();
-            }
-          }
-          
-          resetButton(btn, spinner, icon);
-        }
-      })
-      .catch(error => {
-        console.error('Error polling job status:', error);
-        clearInterval(pollInterval);
-        if (window.showToast) window.showToast('Error checking refresh status.', 'error');
-        resetButton(btn, spinner, icon);
-      });
-  }, 2000); // Poll every 2 seconds
-  
-  // Timeout after 5 minutes
-  setTimeout(() => {
-    clearInterval(pollInterval);
-    if (window.showToast) window.showToast('Refresh timed out. Please try again.', 'warn');
-    resetButton(btn, spinner, icon);
-  }, 300000);
+  console.log('🚫 Legacy polling disabled - using metrics_loader_controller.js instead');
+  resetButton(btn, spinner, icon);
+  if (window.showToast) {
+    window.showToast('Refresh system updated - please reload the page', 'info');
+  }
 }
 
 function resetButton(btn, spinner, icon) {

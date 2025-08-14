@@ -1,64 +1,94 @@
-<div class="pricing-page">
-  <div class="container py-5">
-    <div class="text-center mb-5">
-      <h1 class="display-4 fw-bold gradient-text">Choose Your Plan</h1>
-      <p class="lead text-muted">Start free, upgrade when you're ready to grow</p>
-    </div>
-    
-    <% if ENV["STRIPE_SECRET_KEY"].blank? || ENV["STRIPE_PUBLISHABLE_KEY"].blank? %>
-      <div class="alert alert-warning mb-4">
-        <h6 class="alert-heading">
-          <i class="fas fa-exclamation-triangle me-2"></i>
-          Stripe Setup Required
-        </h6>
-        <p class="mb-2">Stripe is not fully configured yet. To enable billing:</p>
-        <ol class="mb-2">
-          <li>Set up your Stripe account</li>
-          <li>Add your API keys to environment variables or Rails credentials</li>
-          <li>Create products and pricing in your Stripe dashboard</li>
-        </ol>
-        <p class="mb-0">
-          <small>See <code>STRIPE_SETUP_GUIDE.md</code> for detailed instructions.</small>
+<main class="pricing-glass-container">
+  <!-- Floating ambient background elements -->
+  <div class="pricing-ambient-layer">
+    <div class="pricing-ambient-orb pricing-ambient-orb--primary"></div>
+    <div class="pricing-ambient-orb pricing-ambient-orb--secondary"></div>
+    <div class="pricing-ambient-orb pricing-ambient-orb--accent"></div>
+    <div class="pricing-ambient-orb pricing-ambient-orb--fourth"></div>
+  </div>
+
+  <!-- Pricing Hero Section -->
+  <section class="pricing-hero-section">
+    <div class="pricing-hero-container">
+      <div class="pricing-hero-content">
+        <div class="pricing-hero-badge">
+          <span class="pricing-badge-text">🚀 Trusted by 10,000+ Creators</span>
+        </div>
+
+        <h1 class="pricing-hero-title">
+          <span class="pricing-title-gradient">Choose Your Plan</span>
+        </h1>
+        
+        <p class="pricing-hero-description">
+          Start free, upgrade when you're ready to grow. Scale your content strategy with powerful analytics and insights.
         </p>
+      </div>
+    </div>
+  </section>
+
+  <div class="pricing-content-wrapper">
+    
+    <!-- Stripe Setup Warning -->
+    <% if ENV["STRIPE_SECRET_KEY"].blank? || ENV["STRIPE_PUBLISHABLE_KEY"].blank? %>
+      <div class="pricing-stripe-warning">
+        <div class="pricing-warning-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 2L13.09 8.26L22 9L13.09 9.74L12 16L10.91 9.74L2 9L10.91 8.26L12 2Z" fill="currentColor"/>
+          </svg>
+        </div>
+        <div class="pricing-warning-content">
+          <h6>Stripe Setup Required</h6>
+          <p>Stripe is not fully configured yet. To enable billing:</p>
+          <ul>
+            <li>Set up your Stripe account</li>
+            <li>Add your API keys to environment variables or Rails credentials</li>
+            <li>Create products and pricing in your Stripe dashboard</li>
+          </ul>
+          <p class="pricing-warning-note">
+            See <code>STRIPE_SETUP_GUIDE.md</code> for detailed instructions.
+          </p>
+        </div>
       </div>
     <% end %>
     
     <!-- Development Bypass Section -->
     <% if Rails.env.development? || Rails.env.production? %>
-      <div class="card mb-4" style="border: 2px dashed #17a2b8; background: #f1f9ff;">
-        <div class="card-body text-center">
-          <h6 class="text-info mb-3">
-            <i class="fas fa-code me-2"></i>
-            Development Bypass
-          </h6>
+      <div class="pricing-dev-bypass">
+        <div class="pricing-dev-content">
+          <div class="pricing-dev-header">
+            <div class="pricing-dev-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M8 4H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-2m-4-1v8m0 0l3-3m-3 3L9 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <h6>Development Bypass</h6>
+          </div>
+          
           <% if user_signed_in? %>
-            <p class="text-muted mb-3">For testing purposes, enter the bypass code to simulate a subscription:</p>
+            <p>For testing purposes, enter the bypass code to simulate a subscription:</p>
             
-            <div class="row justify-content-center">
-              <div class="col-md-6">
-                <div class="input-group">
-                  <input type="text" 
-                         class="form-control" 
-                         id="bypassCode" 
-                         placeholder="Enter bypass code..."
-                         style="border-radius: 8px 0 0 8px;">
-                  <button class="btn btn-info" 
-                          type="button" 
-                          id="applyBypass"
-                          style="border-radius: 0 8px 8px 0;">
-                    <i class="fas fa-unlock me-1"></i>
-                    Apply
-                  </button>
-                </div>
+            <div class="pricing-dev-form">
+              <div class="pricing-dev-input-group">
+                <input type="text" 
+                       class="pricing-dev-input" 
+                       id="bypassCode" 
+                       placeholder="Enter bypass code...">
+                <button class="pricing-dev-button" 
+                        type="button" 
+                        id="applyBypass">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 2L15.09 8.26L22 9L15.09 9.74L12 22L8.91 9.74L2 9L8.91 8.26L12 2Z" fill="currentColor"/>
+                  </svg>
+                  Apply
+                </button>
               </div>
             </div>
           <% else %>
-            <p class="text-muted mb-3">
-              <i class="fas fa-info-circle me-1"></i>
-              Development bypass is available after signing in.
-            </p>
-            <a href="<%= new_user_session_path %>" class="btn btn-outline-info">
-              <i class="fas fa-sign-in-alt me-1"></i>
+            <p>Development bypass is available after signing in.</p>
+            <a href="<%= new_user_session_path %>" class="pricing-dev-signin">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M9 12l2 2 4-4M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
               Sign In to Use Bypass
             </a>
           <% end %>
@@ -67,258 +97,381 @@
     <% end %>
     
     <!-- Billing Toggle -->
-    <div class="text-center mb-4">
-      <div class="billing-toggle">
-        <span class="toggle-label monthly active">Monthly</span>
-        <div class="toggle-switch" id="billingToggle">
-          <div class="toggle-slider"></div>
+    <div class="pricing-billing-toggle-section">
+      <div class="pricing-billing-toggle">
+        <span class="pricing-toggle-label monthly active">Monthly</span>
+        <div class="pricing-toggle-switch" id="billingToggle">
+          <div class="pricing-toggle-slider"></div>
         </div>
-        <span class="toggle-label yearly">
+        <span class="pricing-toggle-label yearly">
           Yearly 
-          <span class="save-badge">Save 20%</span>
+          <span class="pricing-save-badge">Save 20%</span>
         </span>
       </div>
     </div>
     
-    <div class="row justify-content-center">
+    <!-- Pricing Cards -->
+    <div class="pricing-cards-grid">
+      
       <!-- Free Plan -->
-      <div class="col-lg-4 col-md-6 mb-4">
-        <div class="pricing-card h-100">
-          <div class="card-header text-center">
-            <h3 class="plan-name">Free</h3>
-            <div class="price">
-              <span class="currency">$</span>
-              <span class="amount">0</span>
-              <span class="period">/forever</span>
+      <div class="pricing-card pricing-card--free">
+        <div class="pricing-card-content">
+          <div class="pricing-card-header">
+            <h3 class="pricing-plan-name">Free</h3>
+            <div class="pricing-plan-price">
+              <span class="pricing-currency">$</span>
+              <span class="pricing-amount">0</span>
+              <span class="pricing-period">/forever</span>
             </div>
-            <p class="text-muted">Perfect for getting started</p>
+            <p class="pricing-plan-description">Perfect for getting started</p>
           </div>
           
-          <div class="card-body">
-            <ul class="features-list">
-              <li><i class="fas fa-check"></i> 1 platform connection</li>
-              <li><i class="fas fa-check"></i> Basic analytics</li>
-              <li><i class="fas fa-check"></i> 7-day data history</li>
-              <li><i class="fas fa-check"></i> Community support</li>
-              <li><i class="fas fa-times text-muted"></i> Real-time stats</li>
-              <li><i class="fas fa-times text-muted"></i> Advanced demographics</li>
-              <li><i class="fas fa-times text-muted"></i> Revenue insights</li>
+          <div class="pricing-card-features">
+            <ul class="pricing-features-list">
+              <li class="pricing-feature pricing-feature--included">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M9 12l2 2 4-4M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                1 platform connection
+              </li>
+              <li class="pricing-feature pricing-feature--included">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M9 12l2 2 4-4M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Basic analytics
+              </li>
+              <li class="pricing-feature pricing-feature--included">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M9 12l2 2 4-4M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                7-day data history
+              </li>
+              <li class="pricing-feature pricing-feature--included">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M9 12l2 2 4-4M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Community support
+              </li>
+              <li class="pricing-feature pricing-feature--excluded">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Real-time stats
+              </li>
+              <li class="pricing-feature pricing-feature--excluded">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Advanced demographics
+              </li>
+              <li class="pricing-feature pricing-feature--excluded">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Revenue insights
+              </li>
             </ul>
           </div>
           
-          <div class="card-footer">
+          <div class="pricing-card-footer">
             <% if user_signed_in? %>
               <% if current_user.user_has_active_subscription? %>
                 <% if current_user.has_free_plan? %>
-                  <button class="btn btn-success btn-lg w-100" disabled>
-                    <i class="fas fa-check me-2"></i>Current Plan
+                  <button class="pricing-btn pricing-btn--current" disabled>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M9 12l2 2 4-4M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    Current Plan
                   </button>
                 <% else %>
-                  <button class="btn btn-outline-secondary btn-lg w-100" disabled>
-                    <i class="fas fa-arrow-up me-2"></i>Upgrade Available
+                  <button class="pricing-btn pricing-btn--upgrade" disabled>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    Upgrade Available
                   </button>
                 <% end %>
               <% else %>
-                <%= form_with url: activate_free_plan_path, method: :post, local: true, class: "w-100" do |form| %>
-                  <%= form.submit "Get Started for Free", 
-                                  class: "btn btn-success btn-lg w-100",
-                                  style: "background: #28a745; border: none; box-shadow: 0 3px 10px rgba(40, 167, 69, 0.2);" %>
+                <%= form_with url: activate_free_plan_path, method: :post, local: true, class: "pricing-form" do |form| %>
+                  <%= form.submit "Get Started for Free", class: "pricing-btn pricing-btn--primary" %>
                 <% end %>
-                <small class="text-muted d-block mt-2 text-center">No credit card required</small>
+                <p class="pricing-btn-note">No credit card required</p>
               <% end %>
             <% else %>
-              <%= link_to "Get Started for Free", new_user_session_path, 
-                          class: "btn btn-success btn-lg w-100",
-                          style: "background: #28a745; border: none; box-shadow: 0 3px 10px rgba(40, 167, 69, 0.2);" %>
-              <small class="text-muted d-block mt-2 text-center">Sign up to continue • No credit card required</small>
+              <%= link_to "Get Started for Free", new_user_session_path, class: "pricing-btn pricing-btn--primary" %>
+              <p class="pricing-btn-note">Sign up to continue • No credit card required</p>
             <% end %>
           </div>
         </div>
       </div>
       
       <!-- Pro Plan (Popular) -->
-      <div class="col-lg-4 col-md-6 mb-4">
-        <div class="pricing-card h-100 popular">
-          <div class="popular-badge">
-            <span>Most Popular</span>
-          </div>
-          
-          <div class="card-header text-center">
-            <h3 class="plan-name">Pro</h3>
-            <div class="price">
-              <span class="currency">$</span>
-              <span class="amount monthly-price">9.99</span>
-              <span class="amount yearly-price" style="display: none;">100</span>
-              <span class="period monthly-period">/month</span>
-              <span class="period yearly-period" style="display: none;">/year</span>
+      <div class="pricing-card pricing-card--pro pricing-card--popular">
+        <div class="pricing-popular-badge">
+          <span>Most Popular</span>
+        </div>
+        
+        <div class="pricing-card-content">
+          <div class="pricing-card-header">
+            <h3 class="pricing-plan-name">Pro</h3>
+            <div class="pricing-plan-price">
+              <span class="pricing-currency">$</span>
+              <span class="pricing-amount monthly-price">9.99</span>
+              <span class="pricing-amount yearly-price" style="display: none;">100</span>
+              <span class="pricing-period monthly-period">/month</span>
+              <span class="pricing-period yearly-period" style="display: none;">/year</span>
             </div>
-            <p class="text-success mb-2 yearly-savings" style="display: none;">
+            <p class="pricing-savings yearly-savings" style="display: none;">
               <strong>Save $20/year!</strong>
             </p>
-            <p class="text-muted">Best for growing creators</p>
+            <p class="pricing-plan-description">Best for growing creators</p>
           </div>
           
-          <div class="card-body">
-            <ul class="features-list">
-              <li><i class="fas fa-check"></i> Everything in Free</li>
-              <li><i class="fas fa-check"></i> <strong>5 platform connections</strong></li>
-              <li><i class="fas fa-check"></i> Real-time stats tracking</li>
-              <li><i class="fas fa-check"></i> Advanced demographics</li>
-              <li><i class="fas fa-check"></i> Revenue insights</li>
-              <li><i class="fas fa-check"></i> 90-day data history</li>
-              <li><i class="fas fa-check"></i> Priority support</li>
-              <li><i class="fas fa-check"></i> Export data & reports</li>
+          <div class="pricing-card-features">
+            <ul class="pricing-features-list">
+              <li class="pricing-feature pricing-feature--included">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M9 12l2 2 4-4M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Everything in Free
+              </li>
+              <li class="pricing-feature pricing-feature--included pricing-feature--highlight">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M9 12l2 2 4-4M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <strong>5 platform connections</strong>
+              </li>
+              <li class="pricing-feature pricing-feature--included">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M9 12l2 2 4-4M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Real-time stats tracking
+              </li>
+              <li class="pricing-feature pricing-feature--included">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M9 12l2 2 4-4M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Advanced demographics
+              </li>
+              <li class="pricing-feature pricing-feature--included">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M9 12l2 2 4-4M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Revenue insights
+              </li>
+              <li class="pricing-feature pricing-feature--included">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M9 12l2 2 4-4M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                90-day data history
+              </li>
+              <li class="pricing-feature pricing-feature--included">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M9 12l2 2 4-4M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Priority support
+              </li>
+              <li class="pricing-feature pricing-feature--included">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M9 12l2 2 4-4M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Export data & reports
+              </li>
             </ul>
           </div>
           
-          <div class="card-footer">
+          <div class="pricing-card-footer">
             <% if user_signed_in? %>
-              <%= form_with url: create_checkout_session_path, method: :post, local: true, class: "w-100", data: { turbo: false } do |form| %>
+              <%= form_with url: create_checkout_session_path, method: :post, local: true, class: "pricing-form", data: { turbo: false } do |form| %>
                 <%= form.hidden_field :plan, value: "monthly_pro", id: "pro_plan", class: "plan-input" %>
                 <%= form.submit "Subscribe Monthly", 
-                                class: "btn btn-primary btn-lg w-100 pro-btn-monthly",
+                                class: "pricing-btn pricing-btn--primary pro-btn-monthly",
                                 disabled: ENV["STRIPE_SECRET_KEY"].blank? || ENV["STRIPE_PUBLISHABLE_KEY"].blank? %>
                 <%= form.submit "Subscribe Yearly", 
-                                class: "btn btn-primary btn-lg w-100 pro-btn-yearly",
+                                class: "pricing-btn pricing-btn--primary pro-btn-yearly",
                                 style: "display: none;",
                                 disabled: ENV["STRIPE_SECRET_KEY"].blank? || ENV["STRIPE_PUBLISHABLE_KEY"].blank? %>
               <% end %>
             <% else %>
-              <%= link_to "Subscribe to Pro", new_user_session_path, 
-                          class: "btn btn-primary btn-lg w-100" %>
-              <small class="text-muted d-block mt-2">Sign in to continue</small>
+              <%= link_to "Subscribe to Pro", new_user_session_path, class: "pricing-btn pricing-btn--primary" %>
+              <p class="pricing-btn-note">Sign in to continue</p>
             <% end %>
           </div>
         </div>
       </div>
       
       <!-- Elite Plan -->
-      <div class="col-lg-4 col-md-6 mb-4">
-        <div class="pricing-card h-100 elite">
-          <div class="card-header text-center">
-            <h3 class="plan-name">Elite</h3>
-            <div class="price">
-              <span class="currency">$</span>
-              <span class="amount monthly-price">29.99</span>
-              <span class="amount yearly-price" style="display: none;">249.99</span>
-              <span class="period monthly-period">/month</span>
-              <span class="period yearly-period" style="display: none;">/year</span>
+      <div class="pricing-card pricing-card--elite">
+        <div class="pricing-card-content">
+          <div class="pricing-card-header">
+            <h3 class="pricing-plan-name">Elite</h3>
+            <div class="pricing-plan-price">
+              <span class="pricing-currency">$</span>
+              <span class="pricing-amount monthly-price">29.99</span>
+              <span class="pricing-amount yearly-price" style="display: none;">249.99</span>
+              <span class="pricing-period monthly-period">/month</span>
+              <span class="pricing-period yearly-period" style="display: none;">/year</span>
             </div>
-            <p class="text-success mb-2 yearly-savings" style="display: none;">
+            <p class="pricing-savings yearly-savings" style="display: none;">
               <strong>Save $110/year!</strong>
             </p>
-            <p class="text-muted">For serious creators & agencies</p>
+            <p class="pricing-plan-description">For serious creators & agencies</p>
           </div>
           
-          <div class="card-body">
-            <ul class="features-list">
-              <li><i class="fas fa-check"></i> Everything in Pro</li>
-              <li><i class="fas fa-check"></i> <strong>Unlimited connections</strong></li>
-              <li><i class="fas fa-check"></i> Advanced AI insights</li>
-              <li><i class="fas fa-check"></i> Custom branding</li>
-              <li><i class="fas fa-check"></i> White-label reports</li>
-              <li><i class="fas fa-check"></i> Dedicated account manager</li>
-              <li><i class="fas fa-check"></i> API access</li>
-              <li><i class="fas fa-check"></i> Early access to features</li>
+          <div class="pricing-card-features">
+            <ul class="pricing-features-list">
+              <li class="pricing-feature pricing-feature--included">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M9 12l2 2 4-4M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Everything in Pro
+              </li>
+              <li class="pricing-feature pricing-feature--included pricing-feature--highlight">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M9 12l2 2 4-4M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <strong>Unlimited connections</strong>
+              </li>
+              <li class="pricing-feature pricing-feature--included">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M9 12l2 2 4-4M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Advanced AI insights
+              </li>
+              <li class="pricing-feature pricing-feature--included">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M9 12l2 2 4-4M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Custom branding
+              </li>
+              <li class="pricing-feature pricing-feature--included">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M9 12l2 2 4-4M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                White-label reports
+              </li>
+              <li class="pricing-feature pricing-feature--included">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M9 12l2 2 4-4M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Dedicated account manager
+              </li>
+              <li class="pricing-feature pricing-feature--included">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M9 12l2 2 4-4M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                API access
+              </li>
+              <li class="pricing-feature pricing-feature--included">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M9 12l2 2 4-4M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Early access to features
+              </li>
             </ul>
           </div>
           
-          <div class="card-footer">
+          <div class="pricing-card-footer">
             <% if user_signed_in? %>
-              <%= form_with url: create_checkout_session_path, method: :post, local: true, class: "w-100", data: { turbo: false } do |form| %>
+              <%= form_with url: create_checkout_session_path, method: :post, local: true, class: "pricing-form", data: { turbo: false } do |form| %>
                 <%= form.hidden_field :plan, value: "monthly_elite", id: "elite_plan", class: "plan-input" %>
                 <%= form.submit "Subscribe Monthly", 
-                                class: "btn btn-success btn-lg w-100 elite-btn-monthly",
+                                class: "pricing-btn pricing-btn--secondary elite-btn-monthly",
                                 disabled: ENV["STRIPE_SECRET_KEY"].blank? || ENV["STRIPE_PUBLISHABLE_KEY"].blank? %>
                 <%= form.submit "Subscribe Yearly", 
-                                class: "btn btn-success btn-lg w-100 elite-btn-yearly",
+                                class: "pricing-btn pricing-btn--secondary elite-btn-yearly",
                                 style: "display: none;",
                                 disabled: ENV["STRIPE_SECRET_KEY"].blank? || ENV["STRIPE_PUBLISHABLE_KEY"].blank? %>
               <% end %>
             <% else %>
-              <%= link_to "Subscribe to Elite", new_user_session_path, 
-                          class: "btn btn-success btn-lg w-100" %>
-              <small class="text-muted d-block mt-2">Sign in to continue</small>
+              <%= link_to "Subscribe to Elite", new_user_session_path, class: "pricing-btn pricing-btn--secondary" %>
+              <p class="pricing-btn-note">Sign in to continue</p>
             <% end %>
           </div>
         </div>
       </div>
     </div>
     
-    <!-- Subtle Skip Option for Users Who Want to Continue Free -->
+    <!-- Skip Section -->
     <% if user_signed_in? && !current_user.user_has_active_subscription? %>
-      <div class="text-center mt-4 mb-5">
-        <div class="skip-section">
-          <p class="text-muted mb-2">Not ready to choose a plan?</p>
-          <%= form_with url: activate_free_plan_path, method: :post, local: true, class: "d-inline" do |form| %>
+      <div class="pricing-skip-section">
+        <div class="pricing-skip-content">
+          <p>Not ready to choose a plan?</p>
+          <%= form_with url: activate_free_plan_path, method: :post, local: true, class: "pricing-skip-form" do |form| %>
             <%= form.submit "Skip for now, continue with Free plan", 
-                            class: "btn btn-link text-decoration-none",
-                            style: "color: #6c757d; font-size: 0.9rem; padding: 0.5rem 1rem;",
+                            class: "pricing-skip-btn",
                             data: { confirm: "Continue with the Free plan? You can upgrade anytime from your dashboard." } %>
           <% end %>
-          <br>
-          <small class="text-muted" style="font-size: 0.8rem;">
-            <i class="fas fa-info-circle me-1"></i>
+          <p class="pricing-skip-note">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2"/>
+              <line x1="12" y1="16" x2="12" y2="12" stroke="currentColor" stroke-width="2"/>
+              <line x1="12" y1="8" x2="12.01" y2="8" stroke="currentColor" stroke-width="2"/>
+            </svg>
             You can upgrade to Pro or Elite anytime from your dashboard
-          </small>
+          </p>
         </div>
       </div>
     <% elsif !user_signed_in? %>
-      <div class="text-center mt-4 mb-5">
-        <div class="skip-section">
-          <p class="text-muted mb-2">Just want to look around first?</p>
-          <%= link_to "Explore with Free account", new_user_session_path + "?plan=free", 
-                      class: "btn btn-link text-decoration-none",
-                      style: "color: #6c757d; font-size: 0.9rem; padding: 0.5rem 1rem;" %>
-          <br>
-          <small class="text-muted" style="font-size: 0.8rem;">
-            <i class="fas fa-info-circle me-1"></i>
+      <div class="pricing-skip-section">
+        <div class="pricing-skip-content">
+          <p>Just want to look around first?</p>
+          <%= link_to "Explore with Free account", new_user_session_path + "?plan=free", class: "pricing-skip-btn" %>
+          <p class="pricing-skip-note">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2"/>
+              <line x1="12" y1="16" x2="12" y2="12" stroke="currentColor" stroke-width="2"/>
+              <line x1="12" y1="8" x2="12.01" y2="8" stroke="currentColor" stroke-width="2"/>
+            </svg>
             Sign up free, no credit card needed
-          </small>
+          </p>
         </div>
       </div>
     <% end %>
     
     <!-- FAQ Section -->
-    <div class="row mt-5">
-      <div class="col-lg-8 mx-auto">
-        <h3 class="text-center mb-4">Frequently Asked Questions</h3>
+    <div class="pricing-faq-section">
+      <div class="pricing-faq-container">
+        <h3 class="pricing-faq-title">Frequently Asked Questions</h3>
         
-        <div class="accordion" id="pricingFAQ">
-          <div class="accordion-item">
-            <h2 class="accordion-header">
-              <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#faq1">
-                Can I cancel anytime?
-              </button>
-            </h2>
-            <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#pricingFAQ">
-              <div class="accordion-body">
+        <div class="pricing-faq-accordion">
+          <div class="pricing-faq-item">
+            <button class="pricing-faq-question" type="button" data-bs-toggle="collapse" data-bs-target="#faq1">
+              <span>Can I cancel anytime?</span>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <div id="faq1" class="pricing-faq-answer collapse show">
+              <div class="pricing-faq-content">
                 Yes! You can cancel your subscription at any time. You'll continue to have access until the end of your current billing period.
               </div>
             </div>
           </div>
           
-          <div class="accordion-item">
-            <h2 class="accordion-header">
-              <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2">
-                Can I upgrade or downgrade my plan?
-              </button>
-            </h2>
-            <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#pricingFAQ">
-              <div class="accordion-body">
+          <div class="pricing-faq-item">
+            <button class="pricing-faq-question collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2">
+              <span>Can I upgrade or downgrade my plan?</span>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <div id="faq2" class="pricing-faq-answer collapse">
+              <div class="pricing-faq-content">
                 Absolutely! You can upgrade or downgrade your plan at any time. Changes take effect immediately, and we'll prorate the billing.
               </div>
             </div>
           </div>
           
-          <div class="accordion-item">
-            <h2 class="accordion-header">
-              <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq3">
-                Which platforms do you support?
-              </button>
-            </h2>
-            <div id="faq3" class="accordion-collapse collapse" data-bs-parent="#pricingFAQ">
-              <div class="accordion-body">
+          <div class="pricing-faq-item">
+            <button class="pricing-faq-question collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq3">
+              <span>Which platforms do you support?</span>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <div id="faq3" class="pricing-faq-answer collapse">
+              <div class="pricing-faq-content">
                 We support TikTok, YouTube, Instagram, Twitter, Twitch, LinkedIn, and Facebook. More platforms are added regularly based on user feedback.
               </div>
             </div>
@@ -328,89 +481,396 @@
     </div>
     
     <!-- Security & Trust -->
-    <div class="row mt-5">
-      <div class="col-lg-8 mx-auto text-center">
-        <div class="security-badges">
-          <h4 class="mb-3">Secure Payment Processing</h4>
-          <div class="d-flex justify-content-center align-items-center gap-4">
-            <div class="security-badge">
-              <i class="fab fa-stripe fa-2x"></i>
-              <small>Powered by Stripe</small>
-            </div>
-            <div class="security-badge">
-              <i class="fas fa-lock fa-2x"></i>
-              <small>SSL Encrypted</small>
-            </div>
-            <div class="security-badge">
-              <i class="fas fa-shield-alt fa-2x"></i>
-              <small>PCI Compliant</small>
-            </div>
+    <div class="pricing-security-section">
+      <div class="pricing-security-container">
+        <h4 class="pricing-security-title">Secure Payment Processing</h4>
+        <div class="pricing-security-badges">
+          <div class="pricing-security-badge">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="3" y="11" width="18" height="10" rx="2" ry="2" stroke="currentColor" stroke-width="2"/>
+              <circle cx="12" cy="16" r="1" fill="currentColor"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" stroke="currentColor" stroke-width="2"/>
+            </svg>
+            <span>Powered by Stripe</span>
+          </div>
+          <div class="pricing-security-badge">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" stroke="currentColor" stroke-width="2"/>
+            </svg>
+            <span>SSL Encrypted</span>
+          </div>
+          <div class="pricing-security-badge">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M9 12l2 2 4-4M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>PCI Compliant</span>
           </div>
         </div>
       </div>
     </div>
   </div>
-</div>
+</main>
 
 <style>
-/* Performance optimizations */
+/* =============================================
+   GLASS OCEAN THEME - PRICING PAGE  
+   Matching Homepage & Auth Theme
+   ============================================= */
+
+/* Global Reset & Base */
 * {
   box-sizing: border-box;
 }
 
-.pricing-page * {
-  transform-style: preserve-3d;
-  backface-visibility: hidden;
-}
-
-.pricing-page {
-  background: #f8f9fa;
+/* Main Container */
+.pricing-glass-container {
   min-height: 100vh;
-  padding: 2rem 0;
+  position: relative;
+  background: linear-gradient(135deg, 
+    #0f172a 0%,     /* Deep slate */
+    #1e293b 25%,    /* Slate gray */
+    #0c4a6e 50%,    /* Deep ocean blue */
+    #164e63 75%,    /* Teal blue */
+    #0f172a 100%    /* Back to deep slate */
+  );
+  background-size: 400% 400%;
+  animation: oceanFlow 20s ease-in-out infinite;
+  color: #f8fafc;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  overflow-x: hidden;
 }
 
-.gradient-text {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+/* Ambient Background Layer */
+.pricing-ambient-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.pricing-ambient-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(100px);
+  opacity: 0.4;
+  animation: gentleFloat 25s ease-in-out infinite;
+}
+
+.pricing-ambient-orb--primary {
+  width: 400px;
+  height: 400px;
+  background: radial-gradient(circle, rgba(14, 165, 233, 0.3) 0%, transparent 70%);
+  top: 10%;
+  left: -15%;
+  animation-delay: 0s;
+}
+
+.pricing-ambient-orb--secondary {
+  width: 320px;
+  height: 320px;
+  background: radial-gradient(circle, rgba(6, 182, 212, 0.25) 0%, transparent 70%);
+  bottom: 15%;
+  right: -10%;
+  animation-delay: -12s;
+}
+
+.pricing-ambient-orb--accent {
+  width: 360px;
+  height: 360px;
+  background: radial-gradient(circle, rgba(34, 197, 94, 0.2) 0%, transparent 70%);
+  top: 50%;
+  left: 70%;
+  animation-delay: -8s;
+}
+
+.pricing-ambient-orb--fourth {
+  width: 280px;
+  height: 280px;
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.15) 0%, transparent 70%);
+  top: 20%;
+  right: 20%;
+  animation-delay: -16s;
+}
+
+/* Hero Section */
+.pricing-hero-section {
+  position: relative;
+  z-index: 10;
+  padding: 4rem 2rem 2rem;
+  text-align: center;
+}
+
+.pricing-hero-container {
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.pricing-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2rem;
+}
+
+.pricing-badge-text {
+  background: rgba(30, 41, 59, 0.8);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 50px;
+  padding: 0.75rem 1.5rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: #e2e8f0;
+  letter-spacing: 0.025em;
+}
+
+.pricing-hero-title {
+  margin: 0 0 2rem;
+  font-size: 3.5rem;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+}
+
+.pricing-title-gradient {
+  background: linear-gradient(135deg, #f8fafc 0%, #0ea5e9 50%, #06b6d4 100%);
+  background-clip: text;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
-  background-clip: text;
 }
 
-/* Billing Toggle */
-.billing-toggle {
+.pricing-hero-description {
+  margin: 0 0 3rem;
+  font-size: 1.25rem;
+  line-height: 1.6;
+  color: rgba(203, 213, 225, 0.9);
+  max-width: 600px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* Content Wrapper */
+.pricing-content-wrapper {
+  position: relative;
+  z-index: 10;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 2rem 4rem;
+}
+
+/* Stripe Warning */
+.pricing-stripe-warning {
+  background: rgba(239, 68, 68, 0.1);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(248, 113, 113, 0.3);
+  border-radius: 20px;
+  padding: 2rem;
+  margin-bottom: 3rem;
+  display: flex;
+  gap: 1.5rem;
+}
+
+.pricing-warning-icon {
+  flex-shrink: 0;
+  color: #f87171;
+  margin-top: 0.25rem;
+}
+
+.pricing-warning-content h6 {
+  margin: 0 0 1rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: #fca5a5;
+}
+
+.pricing-warning-content p {
+  margin: 0 0 1rem;
+  color: rgba(252, 165, 165, 0.9);
+  line-height: 1.6;
+}
+
+.pricing-warning-content ul {
+  margin: 0 0 1rem;
+  padding-left: 1.5rem;
+  color: rgba(252, 165, 165, 0.9);
+}
+
+.pricing-warning-content li {
+  margin-bottom: 0.5rem;
+}
+
+.pricing-warning-note {
+  margin: 0 !important;
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+
+.pricing-warning-note code {
+  background: rgba(0, 0, 0, 0.2);
+  padding: 0.25rem 0.5rem;
+  border-radius: 6px;
+  font-family: 'SF Mono', Monaco, monospace;
+}
+
+/* Development Bypass */
+.pricing-dev-bypass {
+  background: rgba(30, 41, 59, 0.8);
+  backdrop-filter: blur(20px);
+  border: 2px dashed rgba(6, 182, 212, 0.4);
+  border-radius: 20px;
+  padding: 2rem;
+  margin-bottom: 3rem;
+  text-align: center;
+}
+
+.pricing-dev-content {
+  max-width: 500px;
+  margin: 0 auto;
+}
+
+.pricing-dev-header {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 1rem;
-  margin: 2rem 0;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
 }
 
-.toggle-label {
+.pricing-dev-icon {
+  color: #06b6d4;
+}
+
+.pricing-dev-header h6 {
+  margin: 0;
+  font-size: 1.125rem;
   font-weight: 600;
-  color: #6c757d;
+  color: #06b6d4;
+}
+
+.pricing-dev-content p {
+  margin: 0 0 1.5rem;
+  color: rgba(203, 213, 225, 0.9);
+  line-height: 1.6;
+}
+
+.pricing-dev-form {
+  margin: 1.5rem 0;
+}
+
+.pricing-dev-input-group {
+  display: flex;
+  gap: 0;
+  max-width: 400px;
+  margin: 0 auto;
+}
+
+.pricing-dev-input {
+  flex: 1;
+  padding: 1rem 1.25rem;
+  background: rgba(51, 65, 85, 0.6);
+  border: 1.5px solid rgba(148, 163, 184, 0.2);
+  border-right: none;
+  border-radius: 12px 0 0 12px;
+  color: #f8fafc;
+  font-size: 1rem;
+  outline: none;
+  transition: all 0.3s ease;
+}
+
+.pricing-dev-input::placeholder {
+  color: rgba(148, 163, 184, 0.6);
+}
+
+.pricing-dev-input:focus {
+  background: rgba(51, 65, 85, 0.8);
+  border-color: #06b6d4;
+  box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.15);
+}
+
+.pricing-dev-button {
+  padding: 1rem 1.5rem;
+  background: linear-gradient(135deg, #06b6d4 0%, #0ea5e9 100%);
+  border: none;
+  border-radius: 0 12px 12px 0;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: all 0.3s ease;
+}
+
+.pricing-dev-button:hover {
+  background: linear-gradient(135deg, #0891b2 0%, #0284c7 100%);
+  transform: translateY(-1px);
+}
+
+.pricing-dev-signin {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1rem 1.5rem;
+  background: rgba(51, 65, 85, 0.6);
+  border: 1.5px solid rgba(148, 163, 184, 0.2);
+  border-radius: 12px;
+  color: #06b6d4;
+  text-decoration: none;
+  font-weight: 500;
+  transition: all 0.3s ease;
+}
+
+.pricing-dev-signin:hover {
+  background: rgba(51, 65, 85, 0.8);
+  border-color: #06b6d4;
+  color: #67e8f9;
+  transform: translateY(-1px);
+}
+
+/* Billing Toggle */
+.pricing-billing-toggle-section {
+  text-align: center;
+  margin-bottom: 3rem;
+}
+
+.pricing-billing-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.5rem;
+  background: rgba(30, 41, 59, 0.8);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 50px;
+  padding: 1rem 2rem;
+}
+
+.pricing-toggle-label {
+  font-weight: 600;
+  color: rgba(148, 163, 184, 0.8);
   transition: color 0.3s ease;
   cursor: pointer;
+  user-select: none;
 }
 
-.toggle-label.active {
-  color: #007bff;
+.pricing-toggle-label.active {
+  color: #0ea5e9;
 }
 
-.toggle-switch {
+.pricing-toggle-switch {
   position: relative;
   width: 60px;
   height: 30px;
-  background: #e9ecef;
+  background: rgba(51, 65, 85, 0.6);
   border-radius: 15px;
   cursor: pointer;
   transition: background-color 0.3s ease;
 }
 
-.toggle-switch.yearly {
-  background: #007bff;
+.pricing-toggle-switch.yearly {
+  background: linear-gradient(135deg, #0ea5e9 0%, #06b6d4 100%);
 }
 
-.toggle-slider {
+.pricing-toggle-slider {
   position: absolute;
   top: 3px;
   left: 3px;
@@ -419,674 +879,915 @@
   background: white;
   border-radius: 50%;
   transition: transform 0.3s ease;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 
-.toggle-switch.yearly .toggle-slider {
+.pricing-toggle-switch.yearly .pricing-toggle-slider {
   transform: translateX(30px);
 }
 
-.save-badge {
-  background: #28a745;
+.pricing-save-badge {
+  background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
   color: white;
-  padding: 2px 6px;
-  border-radius: 4px;
+  padding: 0.25rem 0.75rem;
+  border-radius: 20px;
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 700;
   margin-left: 0.5rem;
+  letter-spacing: 0.025em;
+}
+
+/* Pricing Cards Grid */
+.pricing-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+  gap: 2rem;
+  margin-bottom: 4rem;
+  align-items: stretch;
 }
 
 /* Pricing Cards */
 .pricing-card {
-  background: white;
-  border-radius: 20px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-  border: 1px solid rgba(0, 0, 0, 0.05);
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
   position: relative;
-  overflow: hidden;
   height: 100%;
-  display: flex;
-  flex-direction: column;
-  will-change: transform;
+  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .pricing-card:hover {
   transform: translateY(-8px);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
 }
 
-.pricing-card.popular {
-  border: 2px solid #007bff;
-  transform: scale(1.03);
-  box-shadow: 0 6px 25px rgba(0, 123, 255, 0.15);
-}
-
-.pricing-card.popular:hover {
-  transform: scale(1.03) translateY(-8px);
-  box-shadow: 0 10px 35px rgba(0, 123, 255, 0.2);
-}
-
-.pricing-card.elite {
-  border: 2px solid #28a745;
-}
-
-.pricing-card.elite:hover {
-  box-shadow: 0 8px 30px rgba(40, 167, 69, 0.15);
-}
-
-.popular-badge {
-  position: absolute;
-  top: 25px;
-  right: -40px;
-  background: #007bff;
-  color: white;
-  padding: 10px 50px;
-  font-size: 13px;
-  font-weight: 700;
-  transform: rotate(45deg);
+.pricing-card--popular {
+  transform: scale(1.05);
   z-index: 2;
 }
 
-.card-header {
-  background: none;
-  border: none;
-  padding: 2.5rem 2rem 1.5rem;
-  text-align: center;
+.pricing-card--popular:hover {
+  transform: scale(1.05) translateY(-8px);
 }
 
-.plan-name {
+.pricing-card-content {
+  height: 100%;
+  background: rgba(30, 41, 59, 0.85);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(148, 163, 184, 0.15);
+  border-radius: 24px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.pricing-card--pro .pricing-card-content {
+  border: 2px solid rgba(14, 165, 233, 0.4);
+  box-shadow: 
+    0 20px 40px rgba(0, 0, 0, 0.3),
+    0 0 0 1px rgba(14, 165, 233, 0.1),
+    inset 0 1px 0 rgba(248, 250, 252, 0.1);
+}
+
+.pricing-card--elite .pricing-card-content {
+  border: 2px solid rgba(34, 197, 94, 0.4);
+}
+
+.pricing-card-content::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  opacity: 0.6;
+}
+
+.pricing-card--free .pricing-card-content::before {
+  background: linear-gradient(90deg, transparent 0%, #64748b 50%, transparent 100%);
+}
+
+.pricing-card--pro .pricing-card-content::before {
+  background: linear-gradient(90deg, transparent 0%, #0ea5e9 25%, #06b6d4 50%, #22c55e 75%, transparent 100%);
+}
+
+.pricing-card--elite .pricing-card-content::before {
+  background: linear-gradient(90deg, transparent 0%, #22c55e 25%, #16a34a 50%, #15803d 75%, transparent 100%);
+}
+
+/* Popular Badge */
+.pricing-popular-badge {
+  position: absolute;
+  top: 20px;
+  right: -35px;
+  background: linear-gradient(135deg, #0ea5e9 0%, #06b6d4 100%);
+  color: white;
+  padding: 0.75rem 3rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  transform: rotate(45deg);
+  z-index: 3;
+  letter-spacing: 0.025em;
+  box-shadow: 0 4px 12px rgba(14, 165, 233, 0.3);
+}
+
+/* Card Header */
+.pricing-card-header {
+  padding: 2.5rem 2rem 2rem;
+  text-align: center;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+}
+
+.pricing-plan-name {
+  margin: 0 0 1.5rem;
   font-size: 1.75rem;
   font-weight: 700;
-  margin-bottom: 1.5rem;
-  color: #2c3e50;
+  color: #f8fafc;
+  letter-spacing: -0.025em;
 }
 
-.price {
-  margin-bottom: 1.5rem;
+.pricing-plan-price {
   display: flex;
   align-items: baseline;
   justify-content: center;
   gap: 0.25rem;
+  margin-bottom: 1rem;
 }
 
-.price .currency {
+.pricing-currency {
   font-size: 1.5rem;
-  color: #6c757d;
+  color: rgba(148, 163, 184, 0.8);
   font-weight: 600;
 }
 
-.price .amount {
+.pricing-amount {
   font-size: 3.5rem;
   font-weight: 800;
-  color: #2c3e50;
+  color: #f8fafc;
   line-height: 1;
   transition: opacity 0.3s ease;
 }
 
-.price .period {
+.pricing-period {
   font-size: 1.1rem;
-  color: #6c757d;
+  color: rgba(148, 163, 184, 0.8);
   font-weight: 500;
   transition: opacity 0.3s ease;
 }
 
-.card-body {
-  padding: 1.5rem 2rem;
+.pricing-savings {
+  color: #22c55e;
+  font-size: 0.9rem;
+  margin-bottom: 1rem;
+}
+
+.pricing-plan-description {
+  margin: 0;
+  color: rgba(203, 213, 225, 0.9);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+/* Card Features */
+.pricing-card-features {
+  padding: 2rem;
   flex-grow: 1;
 }
 
-.features-list {
+.pricing-features-list {
   list-style: none;
   padding: 0;
   margin: 0;
 }
 
-.features-list li {
-  padding: 1rem 0;
-  border-bottom: 1px solid #f1f3f5;
+.pricing-feature {
   display: flex;
-  align-items: center;
-  font-size: 1rem;
-  color: #495057;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+  font-size: 0.95rem;
   line-height: 1.5;
 }
 
-.features-list li:last-child {
+.pricing-feature:last-child {
   border-bottom: none;
 }
 
-.features-list i {
-  margin-right: 1rem;
-  width: 20px;
-  height: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 14px;
+.pricing-feature svg {
   flex-shrink: 0;
+  margin-top: 0.125rem;
 }
 
-.features-list i.fa-check {
-  color: #28a745;
+.pricing-feature--included {
+  color: #e2e8f0;
 }
 
-.features-list i.fa-times {
-  color: #dc3545;
+.pricing-feature--included svg {
+  color: #22c55e;
 }
 
-.card-footer {
-  background: none;
-  border: none;
-  padding: 1.5rem 2rem 2.5rem;
+.pricing-feature--excluded {
+  color: rgba(148, 163, 184, 0.6);
+}
+
+.pricing-feature--excluded svg {
+  color: rgba(239, 68, 68, 0.8);
+}
+
+.pricing-feature--highlight {
+  background: rgba(14, 165, 233, 0.1);
+  border-radius: 8px;
+  padding: 1rem;
+  margin: 0.5rem 0;
+  border: 1px solid rgba(14, 165, 233, 0.2);
+}
+
+/* Card Footer */
+.pricing-card-footer {
+  padding: 2rem;
   margin-top: auto;
 }
 
-.card-footer .btn {
+.pricing-form {
+  width: 100%;
+}
+
+.pricing-btn {
+  width: 100%;
+  padding: 1.25rem 1.5rem;
+  border: none;
+  border-radius: 14px;
+  font-size: 1rem;
   font-weight: 600;
-  font-size: 1.1rem;
-  padding: 1rem 2rem;
-  border-radius: 12px;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-  text-transform: none;
-  letter-spacing: 0.5px;
-  will-change: transform;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  text-decoration: none;
+  letter-spacing: 0.025em;
+  background: none;
 }
 
-.card-footer .btn-outline-primary {
-  border: 2px solid #007bff;
-  color: #007bff;
-}
-
-.card-footer .btn-outline-primary:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 15px rgba(0, 123, 255, 0.3);
-  background: #007bff;
+.pricing-btn--primary {
+  background: linear-gradient(135deg, #0ea5e9 0%, #06b6d4 50%, #22c55e 100%);
   color: white;
+  box-shadow: 
+    0 8px 25px rgba(14, 165, 233, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 
-.card-footer .btn-primary {
-  background: #007bff;
-  border: none;
-  box-shadow: 0 3px 10px rgba(0, 123, 255, 0.2);
+.pricing-btn--primary:hover {
+  background: linear-gradient(135deg, #0284c7 0%, #0891b2 50%, #16a34a 100%);
+  transform: translateY(-2px);
+  box-shadow: 
+    0 12px 30px rgba(14, 165, 233, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  color: white;
+  text-decoration: none;
 }
 
-.card-footer .btn-primary:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 15px rgba(0, 123, 255, 0.3);
-  background: #0056b3;
+.pricing-btn--secondary {
+  background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+  color: white;
+  box-shadow: 
+    0 8px 25px rgba(34, 197, 94, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 
-.card-footer .btn-success {
-  background: #28a745;
-  border: none;
-  box-shadow: 0 3px 10px rgba(40, 167, 69, 0.2);
+.pricing-btn--secondary:hover {
+  background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
+  transform: translateY(-2px);
+  box-shadow: 
+    0 12px 30px rgba(34, 197, 94, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  color: white;
+  text-decoration: none;
 }
 
-.card-footer .btn-success:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 15px rgba(40, 167, 69, 0.3);
-  background: #20c997;
+.pricing-btn--current {
+  background: rgba(34, 197, 94, 0.2);
+  border: 1px solid rgba(34, 197, 94, 0.4);
+  color: #22c55e;
+  cursor: not-allowed;
 }
 
-.security-badges {
-  background: white;
-  padding: 2.5rem;
-  border-radius: 16px;
-  box-shadow: 0 3px 15px rgba(0, 0, 0, 0.06);
-  border: 1px solid rgba(0, 0, 0, 0.05);
+.pricing-btn--upgrade {
+  background: rgba(148, 163, 184, 0.2);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  color: rgba(148, 163, 184, 0.8);
+  cursor: not-allowed;
 }
 
-.security-badge {
+.pricing-btn-note {
+  margin: 1rem 0 0;
   text-align: center;
-  padding: 0 1rem;
-}
-
-.security-badge i {
-  color: #6c757d;
-  margin-bottom: 0.75rem;
-}
-
-.security-badge small {
-  display: block;
-  color: #6c757d;
   font-size: 0.85rem;
-  font-weight: 500;
+  color: rgba(148, 163, 184, 0.8);
+  line-height: 1.4;
 }
 
-.accordion-item {
-  border: none;
-  margin-bottom: 1rem;
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
-  border: 1px solid rgba(0, 0, 0, 0.05);
+/* Skip Section */
+.pricing-skip-section {
+  text-align: center;
+  margin-bottom: 3rem;
 }
 
-.accordion-button {
-  background: white;
-  border: none;
-  font-weight: 600;
-  padding: 1.25rem 1.5rem;
-  font-size: 1.05rem;
-  transition: background-color 0.15s ease;
+.pricing-skip-content {
+  max-width: 400px;
+  margin: 0 auto;
+  background: rgba(30, 41, 59, 0.6);
+  backdrop-filter: blur(20px);
+  border: 1px dashed rgba(148, 163, 184, 0.3);
+  border-radius: 16px;
+  padding: 2rem;
 }
 
-.accordion-button:not(.collapsed) {
-  background: #f8f9fa;
-  color: #2c3e50;
-  box-shadow: none;
-}
-
-.accordion-body {
-  background: white;
-  padding: 1.25rem 1.5rem;
-  color: #495057;
+.pricing-skip-content p {
+  margin: 0 0 1.5rem;
+  color: rgba(203, 213, 225, 0.9);
   line-height: 1.6;
 }
 
-/* Mobile responsiveness */
-@media (max-width: 768px) {
-  .pricing-card.popular {
-    transform: none;
-    margin-bottom: 2rem;
-  }
-  
-  .pricing-card.popular:hover {
-    transform: translateY(-8px);
-  }
-  
-  .card-header {
-    padding: 2rem 1.5rem 1rem;
-  }
-  
-  .card-body {
-    padding: 1rem 1.5rem;
-  }
-  
-  .card-footer {
-    padding: 1rem 1.5rem 2rem;
-  }
-  
-  .price .amount {
-    font-size: 3rem;
-  }
-  
-  .billing-toggle {
-    flex-direction: column;
-    gap: 0.5rem;
-  }
+.pricing-skip-form {
+  margin: 1.5rem 0;
 }
 
-/* Skip Section Styling */
-.skip-section {
-  padding: 1.5rem;
-  background: rgba(248, 249, 250, 0.8);
-  border-radius: 12px;
-  border: 1px dashed #dee2e6;
-  max-width: 400px;
+.pricing-skip-btn {
+  background: none;
+  border: none;
+  color: rgba(148, 163, 184, 0.8);
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 500;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  transition: all 0.3s ease;
+  cursor: pointer;
+}
+
+.pricing-skip-btn:hover {
+  color: #e2e8f0;
+  background: rgba(148, 163, 184, 0.1);
+  text-decoration: underline;
+}
+
+.pricing-skip-note {
+  margin: 1.5rem 0 0 !important;
+  font-size: 0.8rem;
+  color: rgba(148, 163, 184, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+/* FAQ Section */
+.pricing-faq-section {
+  margin-bottom: 4rem;
+}
+
+.pricing-faq-container {
+  max-width: 800px;
   margin: 0 auto;
 }
 
-.skip-section .btn-link:hover {
-  color: #495057 !important;
-  text-decoration: underline !important;
+.pricing-faq-title {
+  text-align: center;
+  margin: 0 0 3rem;
+  font-size: 2rem;
+  font-weight: 700;
+  color: #f8fafc;
+  letter-spacing: -0.025em;
 }
 
-.skip-section p {
-  margin-bottom: 0.75rem;
+.pricing-faq-accordion {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.pricing-faq-item {
+  background: rgba(30, 41, 59, 0.8);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(148, 163, 184, 0.15);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.pricing-faq-question {
+  width: 100%;
+  background: none;
+  border: none;
+  padding: 1.5rem 2rem;
+  text-align: left;
+  color: #f8fafc;
+  font-size: 1.1rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: all 0.3s ease;
+}
+
+.pricing-faq-question:hover {
+  background: rgba(51, 65, 85, 0.3);
+}
+
+.pricing-faq-question svg {
+  transition: transform 0.3s ease;
+  color: rgba(148, 163, 184, 0.8);
+}
+
+.pricing-faq-question:not(.collapsed) svg {
+  transform: rotate(180deg);
+}
+
+.pricing-faq-answer {
+  border-top: 1px solid rgba(148, 163, 184, 0.1);
+}
+
+.pricing-faq-content {
+  padding: 1.5rem 2rem;
+  color: rgba(203, 213, 225, 0.9);
+  line-height: 1.6;
+}
+
+/* Security Section */
+.pricing-security-section {
+  text-align: center;
+}
+
+.pricing-security-container {
+  max-width: 600px;
+  margin: 0 auto;
+  background: rgba(30, 41, 59, 0.8);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(148, 163, 184, 0.15);
+  border-radius: 20px;
+  padding: 3rem 2rem;
+}
+
+.pricing-security-title {
+  margin: 0 0 2rem;
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.pricing-security-badges {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 3rem;
+  flex-wrap: wrap;
+}
+
+.pricing-security-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  color: rgba(148, 163, 184, 0.8);
+}
+
+.pricing-security-badge svg {
+  color: #0ea5e9;
+}
+
+.pricing-security-badge span {
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+/* Animations */
+@keyframes oceanFlow {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@keyframes gentleFloat {
+  0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.4; }
+  33% { transform: translate(20px, -20px) scale(1.05); opacity: 0.5; }
+  66% { transform: translate(-15px, 15px) scale(0.95); opacity: 0.3; }
+}
+
+/* Mobile Responsiveness */
+@media (max-width: 768px) {
+  .pricing-hero-title {
+    font-size: 2.5rem;
+  }
+  
+  .pricing-hero-description {
+    font-size: 1.1rem;
+  }
+  
+  .pricing-cards-grid {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+  
+  .pricing-card--popular {
+    transform: none;
+  }
+  
+  .pricing-card--popular:hover {
+    transform: translateY(-8px);
+  }
+  
+  .pricing-billing-toggle {
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.5rem;
+  }
+  
+  .pricing-content-wrapper {
+    padding: 0 1rem 2rem;
+  }
+  
+  .pricing-hero-section {
+    padding: 2rem 1rem 1rem;
+  }
+  
+  .pricing-security-badges {
+    gap: 2rem;
+  }
+  
+  .pricing-ambient-orb {
+    width: 250px !important;
+    height: 250px !important;
+  }
+}
+
+/* Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (prefers-contrast: high) {
+  .pricing-card-content {
+    border-color: rgba(148, 163, 184, 0.4);
+  }
+  
+  .pricing-dev-input:focus {
+    border-color: #0ea5e9;
+    box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.3);
+  }
 }
 </style>
+
+<script>
+// Prevent duplicate initialization
+if (!window.pricingPageInitialized) {
+  window.pricingPageInitialized = true;
   
-  <script>
-    // Prevent duplicate initialization
-    if (!window.pricingPageInitialized) {
-      window.pricingPageInitialized = true;
+  document.addEventListener('DOMContentLoaded', function() {
+    
+    // Billing Toggle Functionality
+    const billingToggle = document.getElementById('billingToggle');
+    const monthlyLabels = document.querySelectorAll('.pricing-toggle-label.monthly');
+    const yearlyLabels = document.querySelectorAll('.pricing-toggle-label.yearly');
+    let isYearly = false;
+    
+    console.log('🔄 Billing toggle elements found:', {
+      billingToggle: !!billingToggle,
+      monthlyLabels: monthlyLabels.length,
+      yearlyLabels: yearlyLabels.length
+    });
+    
+    function updatePricing(yearly = false) {
+      console.log('🔄 updatePricing called with yearly:', yearly);
+      isYearly = yearly;
       
-      document.addEventListener('DOMContentLoaded', function() {
-        
-        // Billing Toggle Functionality
-        const billingToggle = document.getElementById('billingToggle');
-        const monthlyLabels = document.querySelectorAll('.toggle-label.monthly');
-        const yearlyLabels = document.querySelectorAll('.toggle-label.yearly');
-        let isYearly = false;
-        
-        console.log('🔄 Billing toggle elements found:', {
-          billingToggle: !!billingToggle,
-          monthlyLabels: monthlyLabels.length,
-          yearlyLabels: yearlyLabels.length
-        });
-        
-        function updatePricing(yearly = false) {
-          console.log('🔄 updatePricing called with yearly:', yearly);
-          isYearly = yearly;
-          
-          // Update toggle appearance
-          if (billingToggle) {
-            if (yearly) {
-              billingToggle.classList.add('yearly');
-              monthlyLabels.forEach(label => label.classList.remove('active'));
-              yearlyLabels.forEach(label => label.classList.add('active'));
-            } else {
-              billingToggle.classList.remove('yearly');
-              monthlyLabels.forEach(label => label.classList.add('active'));
-              yearlyLabels.forEach(label => label.classList.remove('active'));
-            }
-          }
-          
-          // Update visible prices and buttons
-          document.querySelectorAll('.monthly-price').forEach(el => {
-            el.style.display = yearly ? 'none' : 'inline';
-          });
-          document.querySelectorAll('.yearly-price').forEach(el => {
-            el.style.display = yearly ? 'inline' : 'none';
-          });
-          document.querySelectorAll('.monthly-period').forEach(el => {
-            el.style.display = yearly ? 'none' : 'inline';
-          });
-          document.querySelectorAll('.yearly-period').forEach(el => {
-            el.style.display = yearly ? 'inline' : 'none';
-          });
-          document.querySelectorAll('.yearly-savings').forEach(el => {
-            el.style.display = yearly ? 'block' : 'none';
-          });
-          
-          // Update buttons
-          document.querySelectorAll('.pro-btn-monthly').forEach(btn => {
-            btn.style.display = yearly ? 'none' : 'block';
-          });
-          document.querySelectorAll('.pro-btn-yearly').forEach(btn => {
-            btn.style.display = yearly ? 'block' : 'none';
-          });
-          document.querySelectorAll('.elite-btn-monthly').forEach(btn => {
-            btn.style.display = yearly ? 'none' : 'block';
-          });
-          document.querySelectorAll('.elite-btn-yearly').forEach(btn => {
-            btn.style.display = yearly ? 'block' : 'none';
-          });
-          
-          // Update hidden form inputs
-          const proInput = document.getElementById('pro_plan');
-          const eliteInput = document.getElementById('elite_plan');
-          if (proInput) proInput.value = yearly ? 'yearly_pro' : 'monthly_pro';
-          if (eliteInput) eliteInput.value = yearly ? 'yearly_elite' : 'monthly_elite';
-          
-          console.log('✅ Pricing updated successfully');
-        }
-        
-        // Toggle click handlers
-        if (billingToggle) {
-          billingToggle.addEventListener('click', function() {
-            console.log('🖱️ Toggle clicked, current isYearly:', isYearly);
-            updatePricing(!isYearly);
-            
-            // Track toggle interaction
-            trackPricingEvent('billing_toggle_switched', {
-              selected_billing: isYearly ? 'yearly' : 'monthly',
-              page_location: 'pricing'
-            });
-          });
-          console.log('✅ Toggle click handler attached');
+      // Update toggle appearance
+      if (billingToggle) {
+        if (yearly) {
+          billingToggle.classList.add('yearly');
+          monthlyLabels.forEach(label => label.classList.remove('active'));
+          yearlyLabels.forEach(label => label.classList.add('active'));
         } else {
-          console.error('❌ billingToggle element not found');
+          billingToggle.classList.remove('yearly');
+          monthlyLabels.forEach(label => label.classList.add('active'));
+          yearlyLabels.forEach(label => label.classList.remove('active'));
         }
-        
-        // Label click handlers
-        monthlyLabels.forEach(label => {
-          label.addEventListener('click', () => {
-            console.log('🖱️ Monthly label clicked');
-            updatePricing(false);
-          });
-        });
-        yearlyLabels.forEach(label => {
-          label.addEventListener('click', () => {
-            console.log('🖱️ Yearly label clicked');
-            updatePricing(true);
-          });
-        });
-        
-        // Development Bypass Logic
-        const bypassInput = document.getElementById('bypassCode');
-        const applyBtn = document.getElementById('applyBypass');
-        
-        if (bypassInput && applyBtn && !applyBtn.dataset.initialized) {
-          applyBtn.dataset.initialized = 'true';
-          
-          // Handle Enter key in input
-          bypassInput.addEventListener('keypress', function(e) {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              applyBypass();
-            }
-          });
-          
-          // Handle button click
-          applyBtn.addEventListener('click', function(e) {
-            e.preventDefault();
-            applyBypass();
-          });
-          
-          function applyBypass() {
-            // Prevent multiple clicks
-            if (applyBtn.disabled) return;
-            
-            const code = bypassInput.value.trim();
-            console.log('🔧 Applying bypass code:', code);
-            
-            if (code === 'dev2025') {
-              // Show loading state
-              applyBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Applying...';
-              applyBtn.disabled = true;
-              
-              // Get CSRF token
-              const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
-              if (!csrfToken) {
-                console.error('❌ CSRF token not found');
-                showError('Security token missing. Please refresh the page.');
-                return;
-              }
-              
-              // Send request to bypass endpoint
-              fetch('/billing/dev_bypass', {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  'X-CSRF-Token': csrfToken,
-                  'Accept': 'application/json'
-                },
-                body: JSON.stringify({ code: code })
-              })
-              .then(response => {
-                console.log('🔧 Response status:', response.status);
-                if (!response.ok) {
-                  throw new Error(`HTTP ${response.status}`);
-                }
-                return response.json();
-              })
-              .then(data => {
-                console.log('🔧 Response data:', data);
-                if (data.success) {
-                  // Show success and redirect
-                  applyBtn.innerHTML = '<i class="fas fa-check me-1"></i>Success!';
-                  applyBtn.className = 'btn btn-success';
-                  
-                  setTimeout(() => {
-                    window.location.href = '/dashboard';
-                  }, 1500);
-                } else if (data.requires_auth) {
-                  // User needs to sign in first
-                  applyBtn.innerHTML = '<i class="fas fa-sign-in-alt me-1"></i>Sign In Required';
-                  applyBtn.className = 'btn btn-warning';
-                  
-                  setTimeout(() => {
-                    window.location.href = '/users/sign_in?redirect_to=' + encodeURIComponent('/pricing');
-                  }, 1500);
-                } else {
-                  throw new Error(data.message || 'Invalid code');
-                }
-              })
-              .catch(error => {
-                console.error('❌ Bypass error:', error);
-                if (error.message.includes('401') || error.message.includes('Please sign in')) {
-                  applyBtn.innerHTML = '<i class="fas fa-sign-in-alt me-1"></i>Sign In Required';
-                  applyBtn.className = 'btn btn-warning';
-                  
-                  setTimeout(() => {
-                    window.location.href = '/users/sign_in?redirect_to=' + encodeURIComponent('/pricing');
-                  }, 1500);
-                } else {
-                  showError(error.message || 'Request failed');
-                }
-              });
-            } else {
-              // Invalid code
-              bypassInput.style.borderColor = '#dc3545';
-              bypassInput.focus();
-              
-              setTimeout(() => {
-                bypassInput.style.borderColor = '';
-              }, 2000);
-            }
-          }
-          
-          function showError(message) {
-            // Show error
-            applyBtn.innerHTML = '<i class="fas fa-times me-1"></i>Error';
-            applyBtn.className = 'btn btn-danger';
-            
-            console.error('Dev bypass error:', message);
-            
-            setTimeout(() => {
-              applyBtn.innerHTML = '<i class="fas fa-unlock me-1"></i>Apply';
-              applyBtn.className = 'btn btn-info';
-              applyBtn.disabled = false;
-            }, 2000);
-          }
-        }
-      });
-    }
-
-    // Analytics tracking function
-    function trackPricingEvent(event, properties = {}) {
-      try {
-        if (window.safePosthogCapture && typeof window.safePosthogCapture === 'function') {
-          window.safePosthogCapture(event, properties);
-        } else {
-          console.warn('Global safe PostHog capture not available, using fallback');
-          fetch('/analytics/track', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.content
-            },
-            body: JSON.stringify({
-              event: event,
-              properties: properties || {}
-            })
-          }).catch(error => {
-            console.warn('Pricing page analytics tracking failed:', error);
-          });
-        }
-      } catch (error) {
-        console.error('Error in trackPricingEvent:', error);
       }
+      
+      // Update visible prices and buttons
+      document.querySelectorAll('.monthly-price').forEach(el => {
+        el.style.display = yearly ? 'none' : 'inline';
+      });
+      document.querySelectorAll('.yearly-price').forEach(el => {
+        el.style.display = yearly ? 'inline' : 'none';
+      });
+      document.querySelectorAll('.monthly-period').forEach(el => {
+        el.style.display = yearly ? 'none' : 'inline';
+      });
+      document.querySelectorAll('.yearly-period').forEach(el => {
+        el.style.display = yearly ? 'inline' : 'none';
+      });
+      document.querySelectorAll('.yearly-savings').forEach(el => {
+        el.style.display = yearly ? 'block' : 'none';
+      });
+      
+      // Update buttons
+      document.querySelectorAll('.pro-btn-monthly').forEach(btn => {
+        btn.style.display = yearly ? 'none' : 'block';
+      });
+      document.querySelectorAll('.pro-btn-yearly').forEach(btn => {
+        btn.style.display = yearly ? 'block' : 'none';
+      });
+      document.querySelectorAll('.elite-btn-monthly').forEach(btn => {
+        btn.style.display = yearly ? 'none' : 'block';
+      });
+      document.querySelectorAll('.elite-btn-yearly').forEach(btn => {
+        btn.style.display = yearly ? 'block' : 'none';
+      });
+      
+      // Update hidden form inputs
+      const proInput = document.getElementById('pro_plan');
+      const eliteInput = document.getElementById('elite_plan');
+      if (proInput) proInput.value = yearly ? 'yearly_pro' : 'monthly_pro';
+      if (eliteInput) eliteInput.value = yearly ? 'yearly_elite' : 'monthly_elite';
+      
+      console.log('✅ Pricing updated successfully');
     }
-
-    // Track pricing page view
-    trackPricingEvent('pricing_page_viewed', {
-      <% if user_signed_in? %>
-      user_authenticated: true,
-      user_id: "<%= current_user.id %>",
-      has_existing_subscription: <%= current_user.user_has_active_subscription? %>,
-      current_plan: "<%= current_user.plan_name || 'none' %>",
-      <% else %>
-      user_authenticated: false,
-      <% end %>
-      page_location: 'pricing',
-      stripe_configured: <%= !ENV["STRIPE_SECRET_KEY"].blank? && !ENV["STRIPE_PUBLISHABLE_KEY"].blank? %>
-    });
-
-    // Track plan button clicks
-    document.querySelectorAll('form[action*="create_checkout_session"], form[action*="activate_free_plan"]').forEach(form => {
-      form.addEventListener('submit', function(e) {
-        const planInput = this.querySelector('input[name="plan"]');
-        const planType = planInput ? planInput.value : 'free';
-        const submitButton = this.querySelector('input[type="submit"]');
-        
-        // Check if Stripe is configured for paid plans
-        const isPaidPlan = planType !== 'free';
-        const stripeConfigured = <%= !ENV["STRIPE_SECRET_KEY"].blank? && !ENV["STRIPE_PUBLISHABLE_KEY"].blank? %>;
-        
-        if (isPaidPlan && !stripeConfigured) {
-          e.preventDefault();
-          alert('Billing system is not configured yet. Please contact support.');
-          return false;
-        }
-        
-        // Show loading state
-        if (submitButton) {
-          const originalValue = submitButton.value;
-          submitButton.disabled = true;
-          
-          if (planType === 'free') {
-            submitButton.value = 'Activating...';
-          } else {
-            submitButton.value = 'Processing...';
-          }
-          
-          // Reset button after timeout in case of error
-          setTimeout(() => {
-            if (submitButton.disabled) {
-              submitButton.disabled = false;
-              submitButton.value = originalValue;
-            }
-          }, 10000);
-        }
-        
-        trackPricingEvent('subscription_plan_selected', {
-          plan_type: planType,
-          <% if user_signed_in? %>
-          user_id: "<%= current_user.id %>",
-          user_email: "<%= current_user.email %>",
-          <% end %>
-          page_location: 'pricing',
-          conversion_step: isPaidPlan ? 'checkout_initiated' : 'free_plan_activated',
-          stripe_configured: stripeConfigured
-        });
-      });
-    });
     
-    // Track sign-in link clicks for unauthenticated users
-    document.querySelectorAll('a[href*="sign_in"]').forEach(link => {
-      link.addEventListener('click', function() {
-        trackPricingEvent('pricing_signin_clicked', {
-          page_location: 'pricing',
-          conversion_step: 'authentication_required'
-        });
-      });
-    });
-    
-    // Track FAQ interactions
-    document.querySelectorAll('.accordion-button').forEach(button => {
-      button.addEventListener('click', function() {
-        const faqTitle = this.textContent.trim();
-        trackPricingEvent('pricing_faq_opened', {
-          faq_question: faqTitle,
+    // Toggle click handlers
+    if (billingToggle) {
+      billingToggle.addEventListener('click', function() {
+        console.log('🖱️ Toggle clicked, current isYearly:', isYearly);
+        updatePricing(!isYearly);
+        
+        // Track toggle interaction
+        trackPricingEvent('billing_toggle_switched', {
+          selected_billing: isYearly ? 'yearly' : 'monthly',
           page_location: 'pricing'
         });
       });
+      console.log('✅ Toggle click handler attached');
+    } else {
+      console.error('❌ billingToggle element not found');
+    }
+    
+    // Label click handlers
+    monthlyLabels.forEach(label => {
+      label.addEventListener('click', () => {
+        console.log('🖱️ Monthly label clicked');
+        updatePricing(false);
+      });
+    });
+    yearlyLabels.forEach(label => {
+      label.addEventListener('click', () => {
+        console.log('🖱️ Yearly label clicked');
+        updatePricing(true);
+      });
     });
     
-    <% if Rails.env.development? %>
-    // Track development bypass usage
-    const bypassBtn = document.getElementById('applyBypass');
-    if (bypassBtn) {
-      bypassBtn.addEventListener('click', function() {
-        trackPricingEvent('dev_bypass_attempted', {
-          page_location: 'pricing',
-          environment: 'development'
-        });
+    // Development Bypass Logic
+    const bypassInput = document.getElementById('bypassCode');
+    const applyBtn = document.getElementById('applyBypass');
+    
+    if (bypassInput && applyBtn && !applyBtn.dataset.initialized) {
+      applyBtn.dataset.initialized = 'true';
+      
+      // Handle Enter key in input
+      bypassInput.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          applyBypass();
+        }
+      });
+      
+      // Handle button click
+      applyBtn.addEventListener('click', function(e) {
+        e.preventDefault();
+        applyBypass();
+      });
+      
+      function applyBypass() {
+        // Prevent multiple clicks
+        if (applyBtn.disabled) return;
+        
+        const code = bypassInput.value.trim();
+        console.log('🔧 Applying bypass code:', code);
+        
+        if (code === 'dev2025') {
+          // Show loading state
+          applyBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2L15.09 8.26L22 9L15.09 9.74L12 22L8.91 9.74L2 9L8.91 8.26L12 2Z" fill="currentColor" class="animate-spin"/></svg>Applying...';
+          applyBtn.disabled = true;
+          
+          // Get CSRF token
+          const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+          if (!csrfToken) {
+            console.error('❌ CSRF token not found');
+            showError('Security token missing. Please refresh the page.');
+            return;
+          }
+          
+          // Send request to bypass endpoint
+          fetch('/billing/dev_bypass', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRF-Token': csrfToken,
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify({ code: code })
+          })
+          .then(response => {
+            console.log('🔧 Response status:', response.status);
+            if (!response.ok) {
+              throw new Error(`HTTP ${response.status}`);
+            }
+            return response.json();
+          })
+          .then(data => {
+            console.log('🔧 Response data:', data);
+            if (data.success) {
+              // Show success and redirect
+              applyBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M9 12l2 2 4-4M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Success!';
+              applyBtn.style.background = 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)';
+              
+              setTimeout(() => {
+                window.location.href = '/dashboard';
+              }, 1500);
+            } else if (data.requires_auth) {
+              // User needs to sign in first
+              applyBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M9 12l2 2 4-4M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Sign In Required';
+              applyBtn.style.background = 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)';
+              
+              setTimeout(() => {
+                window.location.href = '/users/sign_in?redirect_to=' + encodeURIComponent('/pricing');
+              }, 1500);
+            } else {
+              throw new Error(data.message || 'Invalid code');
+            }
+          })
+          .catch(error => {
+            console.error('❌ Bypass error:', error);
+            if (error.message.includes('401') || error.message.includes('Please sign in')) {
+              applyBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M9 12l2 2 4-4M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Sign In Required';
+              applyBtn.style.background = 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)';
+              
+              setTimeout(() => {
+                window.location.href = '/users/sign_in?redirect_to=' + encodeURIComponent('/pricing');
+              }, 1500);
+            } else {
+              showError(error.message || 'Request failed');
+            }
+          });
+        } else {
+          // Invalid code
+          bypassInput.style.borderColor = '#ef4444';
+          bypassInput.focus();
+          
+          setTimeout(() => {
+            bypassInput.style.borderColor = '';
+          }, 2000);
+        }
+      }
+      
+      function showError(message) {
+        // Show error
+        applyBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Error';
+        applyBtn.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
+        
+        console.error('Dev bypass error:', message);
+        
+        setTimeout(() => {
+          applyBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2L15.09 8.26L22 9L15.09 9.74L12 22L8.91 9.74L2 9L8.91 8.26L12 2Z" fill="currentColor"/></svg>Apply';
+          applyBtn.style.background = 'linear-gradient(135deg, #06b6d4 0%, #0ea5e9 100%)';
+          applyBtn.disabled = false;
+        }, 2000);
+      }
+    }
+  });
+}
+
+// Analytics tracking function
+function trackPricingEvent(event, properties = {}) {
+  try {
+    if (window.safePosthogCapture && typeof window.safePosthogCapture === 'function') {
+      window.safePosthogCapture(event, properties);
+    } else {
+      console.warn('Global safe PostHog capture not available, using fallback');
+      fetch('/analytics/track', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.content
+        },
+        body: JSON.stringify({
+          event: event,
+          properties: properties || {}
+        })
+      }).catch(error => {
+        console.warn('Pricing page analytics tracking failed:', error);
       });
     }
-    <% end %>
-  </script> 
+  } catch (error) {
+    console.error('Error in trackPricingEvent:', error);
+  }
+}
+
+// Track pricing page view
+trackPricingEvent('pricing_page_viewed', {
+  <% if user_signed_in? %>
+  user_authenticated: true,
+  user_id: "<%= current_user.id %>",
+  has_existing_subscription: <%= current_user.user_has_active_subscription? %>,
+  current_plan: "<%= current_user.plan_name || 'none' %>",
+  <% else %>
+  user_authenticated: false,
+  <% end %>
+  page_location: 'pricing',
+  stripe_configured: <%= !ENV["STRIPE_SECRET_KEY"].blank? && !ENV["STRIPE_PUBLISHABLE_KEY"].blank? %>
+});
+
+// Track plan button clicks
+document.querySelectorAll('form[action*="create_checkout_session"], form[action*="activate_free_plan"]').forEach(form => {
+  form.addEventListener('submit', function(e) {
+    const planInput = this.querySelector('input[name="plan"]');
+    const planType = planInput ? planInput.value : 'free';
+    const submitButton = this.querySelector('input[type="submit"]');
+    
+    // Check if Stripe is configured for paid plans
+    const isPaidPlan = planType !== 'free';
+    const stripeConfigured = <%= !ENV["STRIPE_SECRET_KEY"].blank? && !ENV["STRIPE_PUBLISHABLE_KEY"].blank? %>;
+    
+    if (isPaidPlan && !stripeConfigured) {
+      e.preventDefault();
+      alert('Billing system is not configured yet. Please contact support.');
+      return false;
+    }
+    
+    // Show loading state
+    if (submitButton) {
+      const originalValue = submitButton.value;
+      submitButton.disabled = true;
+      
+      if (planType === 'free') {
+        submitButton.value = 'Activating...';
+      } else {
+        submitButton.value = 'Processing...';
+      }
+      
+      // Reset button after timeout in case of error
+      setTimeout(() => {
+        if (submitButton.disabled) {
+          submitButton.disabled = false;
+          submitButton.value = originalValue;
+        }
+      }, 10000);
+    }
+    
+    trackPricingEvent('subscription_plan_selected', {
+      plan_type: planType,
+      <% if user_signed_in? %>
+      user_id: "<%= current_user.id %>",
+      user_email: "<%= current_user.email %>",
+      <% end %>
+      page_location: 'pricing',
+      conversion_step: isPaidPlan ? 'checkout_initiated' : 'free_plan_activated',
+      stripe_configured: stripeConfigured
+    });
+  });
+});
+
+// Track sign-in link clicks for unauthenticated users
+document.querySelectorAll('a[href*="sign_in"]').forEach(link => {
+  link.addEventListener('click', function() {
+    trackPricingEvent('pricing_signin_clicked', {
+      page_location: 'pricing',
+      conversion_step: 'authentication_required'
+    });
+  });
+});
+
+// Track FAQ interactions
+document.querySelectorAll('.pricing-faq-question').forEach(button => {
+  button.addEventListener('click', function() {
+    const faqTitle = this.querySelector('span').textContent.trim();
+    trackPricingEvent('pricing_faq_opened', {
+      faq_question: faqTitle,
+      page_location: 'pricing'
+    });
+  });
+});
+
+<% if Rails.env.development? %>
+// Track development bypass usage
+const bypassBtn = document.getElementById('applyBypass');
+if (bypassBtn) {
+  bypassBtn.addEventListener('click', function() {
+    trackPricingEvent('dev_bypass_attempted', {
+      page_location: 'pricing',
+      environment: 'development'
+    });
+  });
+}
+<% end %>
+</script>

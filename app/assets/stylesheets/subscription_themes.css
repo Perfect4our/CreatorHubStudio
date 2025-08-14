@@ -1,0 +1,95 @@
+/* Subscription Card Theme Variables for Bootstrap Cards */
+
+/* Light Mode (Default) */
+:root {
+  --subscription-card-bg: #ffffff;
+  --subscription-card-text: #1a1a1a;
+  --subscription-card-title: #1a1a1a;
+  --subscription-card-subtitle: #6c757d;
+  --subscription-card-muted: #6c757d;
+  --subscription-card-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+}
+
+/* Dark Mode */
+[data-theme="dark"] {
+  --subscription-card-bg: #2d3748;
+  --subscription-card-text: #e2e8f0;
+  --subscription-card-title: #f7fafc;
+  --subscription-card-subtitle: #a0aec0;
+  --subscription-card-muted: #a0aec0;
+  --subscription-card-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.3);
+}
+
+/* Modern Bootstrap-based subscription cards */
+.subscription-card {
+  background: var(--subscription-card-bg) !important;
+  color: var(--subscription-card-text) !important;
+  box-shadow: var(--subscription-card-shadow) !important;
+  border: 1px solid transparent !important;
+  transition: all 0.3s ease !important;
+}
+
+/* Dark mode card styling */
+[data-theme="dark"] .subscription-card {
+  background: var(--subscription-card-bg) !important;
+  color: var(--subscription-card-text) !important;
+  border: 1px solid #4a5568 !important;
+}
+
+/* Card hover effects */
+.subscription-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15) !important;
+}
+
+[data-theme="dark"] .subscription-card:hover {
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4) !important;
+}
+
+/* Perfect button centering and sizing */
+.subscription-card .btn {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  white-space: nowrap !important;
+  text-align: center !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1) !important;
+  transition: all 0.2s ease !important;
+}
+
+.subscription-card .btn:hover {
+  transform: translateY(-1px) !important;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15) !important;
+}
+
+/* Dark mode button styling */
+[data-theme="dark"] .subscription-card .btn:not([style*="background-color: #4285f4"]) {
+  background-color: transparent !important;
+  color: #fc8181 !important;
+  border-color: #fc8181 !important;
+}
+
+[data-theme="dark"] .subscription-card .btn:not([style*="background-color: #4285f4"]):hover {
+  background-color: #fc8181 !important;
+  color: #2d3748 !important;
+  border-color: #fc8181 !important;
+}
+
+/* Dark mode hover effects */
+[data-theme="dark"] .subscription-card .btn:hover {
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3) !important;
+}
+
+/* Ensure form elements are properly centered */
+.subscription-card form {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+}
+
+/* Button container centering */
+.subscription-card .card-footer .d-flex {
+  align-items: center !important;
+  justify-content: center !important;
+}

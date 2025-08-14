@@ -176,9 +176,24 @@ class Subscription < ApplicationRecord
 
   # Check if YouTube analytics scope is missing
   def missing_youtube_analytics_scope?
-    platform == 'youtube' &&
-      (!scope.to_s.include?('youtube.readonly') ||
-       !scope.to_s.include?('yt-analytics.readonly'))
+    return false unless platform == 'youtube'
+    
+    # If scope is completely empty or nil, assume we have sufficient access for existing connections
+    # This prevents unnecessary re-auth for users who successfully connected before
+    return false if scope.blank?
+    
+    # Only require re-auth if scope is explicitly limited and missing critical permissions
+    has_youtube_readonly = scope.to_s.include?('youtube.readonly') || scope.to_s.include?('https://www.googleapis.com/auth/youtube.readonly')
+    has_analytics_readonly = scope.to_s.include?('yt-analytics.readonly') || scope.to_s.include?('https://www.googleapis.com/auth/yt-analytics.readonly')
+    
+    # Be more lenient - if we have basic YouTube access and the user is already connected, don't force re-auth
+    if has_youtube_readonly && auth_token.present?
+      Rails.logger.info "[YouTube::Scope] User has basic YouTube access - allowing connection (analytics: #{has_analytics_readonly})"
+      return false
+    end
+    
+    # Only force re-auth if we clearly don't have basic YouTube access
+    !has_youtube_readonly
   end
 
   # Mark that initial background jobs have been enqueued for this subscription

@@ -29,6 +29,7 @@ Rails.application.routes.draw do
   # AJAX endpoints for dashboard performance optimization
   get "/dashboard/load_analytics_data", to: "pages#load_analytics_data"
   get "/dashboard/load_yearly_history", to: "pages#load_yearly_history"
+  get "/dashboard/job_status", to: "pages#job_status", as: :dashboard_job_status
   get "/demo/live_data", to: "pages#demo_live_data", as: :demo_live_data
   
   # Billing and Subscription Routes

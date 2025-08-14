@@ -1,0 +1,117 @@
+/* ===== GLASS HOME STYLES - LIGHT MODE ===== */
+/* Root scope so styles don't leak into app UI */
+/* All styles in this file are organized as light mode */
+
+[data-theme="light"] .glass-home,
+.glass-home {
+  --bg-start: #0b1220;
+  --bg-end: #0a0f1a;
+  --cyan: #38bdf8;
+  --violet: #8b5cf6;
+  --whiteGlass: rgba(255,255,255,0.08);
+  --borderGlass: rgba(255,255,255,0.12);
+  color: #fff;
+  background:
+    radial-gradient(1200px 600px at 10% -10%, rgba(30,144,255,0.13), transparent),
+    radial-gradient(900px 500px at 90% 10%, rgba(138,43,226,0.13), transparent),
+    linear-gradient(135deg, var(--bg-start), var(--bg-end));
+  position: relative;
+  overflow: hidden;
+}
+
+/* Liquid blobs */
+.glass-home .blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(64px);
+  opacity: 0.18;
+  will-change: transform;
+}
+.glass-home .blob.cyan { background: var(--cyan); }
+.glass-home .blob.violet { background: var(--violet); }
+
+@keyframes floatA { 0%,100% { transform: translate(0,0) } 50% { transform: translate(22px, -28px) } }
+@keyframes floatB { 0%,100% { transform: translate(0,0) } 50% { transform: translate(-30px, 20px) } }
+
+.glass-home .blobA { animation: floatA 24s ease-in-out infinite; }
+.glass-home .blobB { animation: floatB 28s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-home .blobA, .glass-home .blobB { animation: none !important; }
+}
+
+/* Frosted glass card */
+.glass-home .glass-card {
+  background: var(--whiteGlass);
+  border: 1px solid var(--borderGlass);
+  border-radius: 24px;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow:
+    0 0 0 1px rgba(255,255,255,0.06),
+    0 20px 60px -10px rgba(16,24,40,0.6);
+}
+
+/* Headline gradient text */
+.glass-home .gradient-text {
+  background: linear-gradient(90deg, #67e8f9, #38bdf8, #8b5cf6);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* CTA buttons */
+.glass-home .cta-primary {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 12px 20px; font-weight: 700; border-radius: 14px;
+  background: linear-gradient(90deg, #67e8f9, #38bdf8, #8b5cf6);
+  color: #0a0f1a; text-decoration: none;
+  box-shadow: 0 10px 40px -10px rgba(56,189,248,0.7);
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.glass-home .cta-primary:hover { transform: scale(1.02); }
+.glass-home .cta-primary:active { transform: scale(0.99); }
+
+.glass-home .cta-ghost {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 12px 20px; font-weight: 600; border-radius: 14px;
+  border: 1px solid var(--borderGlass);
+  background: rgba(255,255,255,0.05); color: #fff; text-decoration: none;
+  backdrop-filter: blur(12px);
+}
+.glass-home .pill {
+  display: inline-flex; gap: 8px; align-items: center;
+  font-size: 12px; padding: 6px 10px; border-radius: 999px;
+  border: 1px solid var(--borderGlass);
+  background: rgba(255,255,255,0.05);
+  color: rgba(255,255,255,0.85);
+}
+
+/* Small metric tiles */
+.glass-home .mini-tile {
+  border: 1px solid var(--borderGlass);
+  background: rgba(255,255,255,0.06);
+  border-radius: 16px; padding: 14px;
+  backdrop-filter: blur(12px);
+}
+.glass-home .meter {
+  height: 6px; border-radius: 999px; background: rgba(255,255,255,0.12);
+}
+.glass-home .meter > span {
+  display: block; height: 100%;
+  background: linear-gradient(90deg, #67e8f9, #38bdf8, #8b5cf6);
+  box-shadow: 0 0 16px 2px rgba(99,102,241,0.45);
+  border-radius: 999px;
+}
+
+/* Section spacing */
+.glass-home .container { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+.glass-home .hero { padding: 88px 0 64px; position: relative; }
+.glass-home .grid { display: grid; gap: 16px; }
+@media (min-width: 768px) {
+  .glass-home .grid-4 { grid-template-columns: repeat(4, minmax(0,1fr)); }
+}
+
+/* ===== LIGHT MODE ORGANIZATION ===== */
+/* All styles above are organized as light mode */
+/* Dark mode variations will be added when requested */

@@ -7,6 +7,16 @@ import chatSystemController from "controllers/chat_system_controller";
 import TimePeriodController from "controllers/time_period_controller";
 import subscriberCountdownController from "controllers/subscriber_countdown_controller";
 import dashboardToolbarController from "controllers/dashboard_toolbar_controller";
+
+// Glass homepage animation controllers
+import revealController from "controllers/reveal_controller";
+import countupController from "controllers/countup_controller";
+import tiltController from "controllers/tilt_controller";
+import magneticButtonController from "controllers/magnetic_button_controller";
+import stickyNavController from "controllers/sticky_nav_controller";
+import constellationController from "controllers/constellation_controller";
+import themeController from "controllers/theme_controller";
+
 application.register("views-chart", viewsChartController);
 application.register("export-report", exportReportController);
 application.register("kpi-summary", kpiSummaryController);
@@ -15,7 +25,16 @@ application.register("time-period", TimePeriodController);
 application.register("subscriber-countdown", subscriberCountdownController);
 application.register("dashboard-toolbar", dashboardToolbarController);
 
-console.log("🚀 Stimulus application loaded")
+// Register glass homepage controllers
+application.register("reveal", revealController);
+application.register("countup", countupController);
+application.register("tilt", tiltController);
+application.register("magnetic-button", magneticButtonController);
+application.register("sticky-nav", stickyNavController);
+application.register("constellation", constellationController);
+application.register("theme", themeController);
+
+
 
 // Make notification controller globally available for sidebar
 window.notificationController = {

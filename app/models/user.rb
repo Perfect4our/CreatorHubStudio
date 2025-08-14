@@ -8,7 +8,6 @@ class User < ApplicationRecord
   has_many :daily_view_trackings, through: :subscriptions
   has_many :tik_tok_videos, through: :subscriptions
   has_many :youtube_daily_metrics, dependent: :destroy
-  has_many :youtube_channel_stats, dependent: :destroy
   has_many :youtube_summaries, dependent: :destroy
   
   # AI Memory and Strategy Profile associations
@@ -313,7 +312,7 @@ class User < ApplicationRecord
   
   # Check if a Sidekiq job is a YouTube job for our subscriptions
   def youtube_job_for_user?(job, subscription_ids)
-    youtube_job_classes = ['FetchYoutubeDataJob', 'FetchYoutubeVideosJob', 'FetchYoutubeAnalyticsJob']
+    youtube_job_classes = ['FetchYoutubeVideosJob', 'FetchYoutubeAnalyticsJob', 'YoutubeViewSnapshotJob', 'GenerateDailyViewTrackingJob']
     youtube_job_classes.include?(job.klass) && 
       job.args.first.is_a?(Integer) && 
       subscription_ids.include?(job.args.first)
@@ -321,7 +320,7 @@ class User < ApplicationRecord
   
   # Check if a job payload is a YouTube job for our subscriptions
   def youtube_job_for_user_payload?(payload, subscription_ids)
-    youtube_job_classes = ['FetchYoutubeDataJob', 'FetchYoutubeVideosJob', 'FetchYoutubeAnalyticsJob']
+    youtube_job_classes = ['FetchYoutubeVideosJob', 'FetchYoutubeAnalyticsJob', 'YoutubeViewSnapshotJob', 'GenerateDailyViewTrackingJob']
     youtube_job_classes.include?(payload['class']) && 
       payload['args']&.first.is_a?(Integer) && 
       subscription_ids.include?(payload['args'].first)

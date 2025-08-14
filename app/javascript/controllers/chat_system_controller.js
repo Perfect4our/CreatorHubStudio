@@ -51,8 +51,6 @@ export default class extends Controller {
     }
   }
 
-
-
   switchTab(event) {
     const tabName = event.currentTarget.dataset.tab;
     console.log('🔄 Switching to tab:', tabName);
@@ -97,7 +95,7 @@ export default class extends Controller {
   autoResize(event) {
     const textarea = event.target;
     textarea.style.height = 'auto';
-    textarea.style.height = textarea.scrollHeight + 'px';
+    textarea.style.height = Math.max(48, Math.min(textarea.scrollHeight, 100)) + 'px';
   }
   
   sendMessage() {
@@ -107,7 +105,7 @@ export default class extends Controller {
     
     this.addMessage(message, 'user');
     input.value = '';
-    this.autoResize(input);
+    this.autoResize({ target: input });
     this.showTypingIndicator();
     
     fetch('/chat', {
@@ -207,13 +205,6 @@ export default class extends Controller {
       .replace(/\n/g, '<br>');
   }
 
-
-
-  autoResize(textarea) {
-    textarea.style.height = 'auto';
-    textarea.style.height = Math.max(48, Math.min(textarea.scrollHeight, 100)) + 'px';
-  }
-
   // ------------------------------------------------------------
   // Scrolling helpers
   // ------------------------------------------------------------
@@ -238,7 +229,7 @@ export default class extends Controller {
     const debouncedToggle = this.debounce(toggleButtonVisibility, 100);
 
     messages.addEventListener('scroll', debouncedToggle);
-    // Initialise state
+    // Initialize state
     toggleButtonVisibility();
   }
 
@@ -474,120 +465,6 @@ export default class extends Controller {
       
       // Clear existing welcome message if present
       const messagesContainer = document.getElementById('chat-messages');
-      if (messagesContainer) {
-        messagesContainer.innerHTML = '';
-        
-        // Restore messages
-        messages.forEach(msg => {
-          this.addMessageFromStorage(msg.content, msg.type);
-        });
-        
-        this.scrollToBottom();
-      }
-    } catch (error) {
-      console.error('🧠 Error loading conversation:', error);
-      localStorage.removeItem('chat_conversation'); // Clear corrupted data
-    }
-  }
-
-  // Add message from storage (without saving back to storage)
-  addMessageFromStorage(message, sender) {
-    const chatMessages = document.getElementById('chat-messages');
-    if (!chatMessages) return;
-    
-    const messageDiv = document.createElement('div');
-    messageDiv.className = `message ${sender}`;
-    
-    const avatar = document.createElement('div');
-    avatar.className = 'message-avatar';
-    avatar.textContent = sender === 'user' ? '👤' : '🧠';
-    
-    const content = document.createElement('div');
-    content.className = 'message-content';
-    content.innerHTML = message; // Use innerHTML since we saved it that way
-    
-    if (sender === 'user') {
-      messageDiv.appendChild(content);
-      messageDiv.appendChild(avatar);
-    } else {
-      messageDiv.appendChild(avatar);
-      messageDiv.appendChild(content);
-    }
-    
-    chatMessages.appendChild(messageDiv);
-  }
-
-  // Close chat helper
-  closeChat() {
-    this.isOpen = false;
-    this.chatWindowTarget.classList.remove('open');
-    this.chatWindowTarget.classList.add('hidden');
-    this.saveConversation(); // Save when closing
-    console.log('🧠 Chat closed and conversation saved');
-  }
-
-  // Clear conversation (only on logout/refresh)
-  clearConversation() {
-    localStorage.removeItem('chat_conversation');
-    console.log('🧠 Conversation cleared from storage');
-  }
-  
-  // Close chat helper
-  closeChat() {
-    console.log('🧠 Closing chat - removing open, adding hidden');
-    this.isOpen = false;
-    this.chatWindowTarget.classList.remove('open');
-    this.chatWindowTarget.classList.add('hidden');
-    this.saveConversation(); // Save when closing
-    console.log('🧠 Chat closed and conversation saved');
-  }
-
-  // Set up click outside to close functionality
-  setupClickOutside() {
-    document.addEventListener('click', (event) => {
-      // Only close if chat is open
-      if (!this.isOpen) return;
-      
-      // Don't close if clicking inside the chat window or toggle button
-      const chatWindow = this.chatWindowTarget;
-      const toggleButton = this.toggleButtonTarget;
-      
-      if (chatWindow.contains(event.target) || toggleButton.contains(event.target)) {
-        return;
-      }
-      
-      // Close the chat
-      console.log('🧠 Clicking outside chat - closing');
-      this.closeChat();
-    });
-  }
-
-  // Save conversation to localStorage
-  saveConversation() {
-    const messagesContainer = document.getElementById('chat-messages');
-    if (!messagesContainer) return;
-    
-    const messages = Array.from(messagesContainer.querySelectorAll('.message')).map(msg => {
-      const isUser = msg.classList.contains('user');
-      const content = msg.querySelector('.message-content')?.innerHTML || '';
-      return { type: isUser ? 'user' : 'ai', content: content };
-    });
-    
-    localStorage.setItem('chat_conversation', JSON.stringify(messages));
-    console.log('🧠 Conversation saved to localStorage', messages.length, 'messages');
-  }
-
-  // Load existing conversation from localStorage
-  loadExistingConversation() {
-    const savedConversation = localStorage.getItem('chat_conversation');
-    if (!savedConversation) return;
-    
-    try {
-      const messages = JSON.parse(savedConversation);
-      console.log('🧠 Loading saved conversation:', messages.length, 'messages');
-      
-      // Clear existing welcome message if present
-      const messagesContainer = document.getElementById('chat-messages');
       if (messagesContainer && messages.length > 0) {
         messagesContainer.innerHTML = '';
         
@@ -620,15 +497,26 @@ export default class extends Controller {
     content.className = 'message-content';
     content.innerHTML = message; // Use innerHTML since we saved it that way
     
-    if (sender === 'user') {
-      messageDiv.appendChild(content);
-      messageDiv.appendChild(avatar);
-    } else {
-      messageDiv.appendChild(avatar);
-      messageDiv.appendChild(content);
-    }
+    messageDiv.appendChild(avatar);
+    messageDiv.appendChild(content);
     
     chatMessages.appendChild(messageDiv);
+  }
+
+  // Close chat helper
+  closeChat() {
+    console.log('🧠 Closing chat - removing open, adding hidden');
+    this.isOpen = false;
+    this.chatWindowTarget.classList.remove('open');
+    this.chatWindowTarget.classList.add('hidden');
+    this.saveConversation(); // Save when closing
+    console.log('🧠 Chat closed and conversation saved');
+  }
+
+  // Clear conversation (only on logout/refresh)
+  clearConversation() {
+    localStorage.removeItem('chat_conversation');
+    console.log('🧠 Conversation cleared from storage');
   }
 
   toggleQuickActions() {
@@ -647,24 +535,8 @@ export default class extends Controller {
     }
   }
 
-  scrollToBottom() {
-    if (this.hasMessagesTarget) {
-      this.messagesTarget.scrollTop = this.messagesTarget.scrollHeight;
-    }
-  }
-
   // Helper to get CSRF token
   getCsrfToken() {
     return document.querySelector('meta[name="csrf-token"]').content;
   }
-
-  // ------------------------------------------------------------
-  // Keyboard handling
-  // ------------------------------------------------------------
-  handleKeydown(event) {
-    if (event.key === 'Enter' && !event.shiftKey) {
-      event.preventDefault();
-      this.sendMessage();
-    }
-  }
-} 
+}

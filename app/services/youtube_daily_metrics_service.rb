@@ -120,13 +120,24 @@ class YoutubeDailyMetricsService
         # Data exists but marked as estimated/missing
         result << { date: date, views: metric.views, estimated: true }
       else
-        # Estimate using snapshot diff
+        # Estimate using snapshot diff with spike protection
         prev = snapshots[date - 1]
         curr = snapshots[date]
         if prev && curr && curr.total_views && prev.total_views
           est_views = curr.total_views - prev.total_views
           est_views = 0 if est_views < 0 # handle resets
-          result << { date: date, views: est_views, estimated: true }
+          
+          # 🛡️ SPIKE PROTECTION: Validate that the difference is realistic
+          # Reject any daily view estimate over 10,000 views/day as likely corrupted data
+          max_realistic_daily_views = 10_000
+          
+          if est_views > max_realistic_daily_views
+            Rails.logger.warn "[YT::SpikeProtection] 🚨 Rejecting unrealistic snapshot difference for #{date}: #{est_views} views (prev: #{prev.total_views}, curr: #{curr.total_views})"
+            Rails.logger.warn "[YT::SpikeProtection] 🛡️ Using nil instead to prevent chart spikes"
+            result << { date: date, views: nil, estimated: true }
+          else
+            result << { date: date, views: est_views, estimated: true }
+          end
         else
           result << { date: date, views: nil, estimated: true }
         end
@@ -743,6 +754,16 @@ class YoutubeDailyMetricsService
 
     total_estimated_views = curr_snapshot.total_views - prev_snapshot.total_views
     return 0 if total_estimated_views <= 0
+    
+    # 🛡️ SPIKE PROTECTION: Validate that the snapshot difference is realistic for the entire user
+    # If the total difference is unrealistic, don't estimate for any channel
+    max_realistic_total_daily_views = 50_000  # Conservative limit for total across all channels
+    
+    if total_estimated_views > max_realistic_total_daily_views
+      Rails.logger.warn "[YT::ChannelEstimation] 🚨 Rejecting unrealistic total snapshot difference for #{date}: #{total_estimated_views} views (prev: #{prev_snapshot.total_views}, curr: #{curr_snapshot.total_views})"
+      Rails.logger.warn "[YT::ChannelEstimation] 🛡️ Returning nil to prevent channel-specific spikes"
+      return nil
+    end
 
     # Calculate this channel's historical performance ratio
     # Look at the last 7 days of official data to determine this channel's share

@@ -180,6 +180,49 @@ export default class extends Controller {
       }
     }
   }
+
+  // Toggle mobile sidebar
+  toggleSidebar() {
+    console.log('🍔 Mobile sidebar toggle clicked');
+    const sidebar = document.getElementById('sidebar');
+    let backdrop = document.getElementById('mobileBackdrop');
+    
+    // Create backdrop if it doesn't exist
+    if (!backdrop) {
+      console.log('🍔 Creating missing backdrop');
+      backdrop = document.createElement('div');
+      backdrop.id = 'mobileBackdrop';
+      backdrop.className = 'mobile-backdrop';
+      document.body.appendChild(backdrop);
+      
+      // Add click handler to new backdrop
+      backdrop.addEventListener('click', function() {
+        console.log('🍔 Backdrop clicked');
+        sidebar.classList.remove('mobile-open');
+        backdrop.classList.remove('show');
+        document.body.style.overflow = '';
+      });
+    }
+    
+    if (sidebar) {
+      const isOpen = sidebar.classList.contains('mobile-open');
+      console.log('🍔 Current state - isOpen:', isOpen);
+      
+      if (isOpen) {
+        sidebar.classList.remove('mobile-open');
+        backdrop.classList.remove('show');
+        document.body.style.overflow = '';
+        console.log('🍔 Menu closed');
+      } else {
+        sidebar.classList.add('mobile-open');
+        backdrop.classList.add('show');
+        document.body.style.overflow = 'hidden';
+        console.log('🍔 Menu opened');
+      }
+    } else {
+      console.error('🍔 Sidebar not found!');
+    }
+  }
 }
 
 // Initialize mobile classes immediately

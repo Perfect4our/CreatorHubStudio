@@ -6,9 +6,9 @@ class BackfillMissingViewDataJob
   def perform
     Subscription.active.where(platform: 'youtube').find_each(batch_size: 100) do |sub|
       user = sub.user
-      next unless YoutubeAuth.ensure_fresh_token(user) # skip if token cannot be refreshed
+      next unless YoutubeAuth.ensure_fresh_token_for(sub) # skip if token cannot be refreshed
 
-      service = YoutubeDailyMetricsService.new(user)
+      service = YoutubeDailyMetricsService.new(user, sub)
       begin
         # Look back 90 days for gaps
         end_date = Date.yesterday

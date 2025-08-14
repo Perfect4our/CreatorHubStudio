@@ -1,4 +1,4 @@
-<%# Modern AI Chat System - Clean & Professional %>
+<%# Modern AI Chat System - Theme-Integrated %>
 <div id="chat-system-container" data-controller="chat-system" data-turbo-permanent>
   <!-- Toggle Button -->
   <button
@@ -86,40 +86,28 @@
               <strong>🚀 Quick Actions</strong><br><br>
               Click any button below to get started with AI-powered insights:
               
-              <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px;">
+              <div class="quick-actions-grid">
                 <button 
-                  class="quick-action-btn" 
-                  data-action="click->chat-system#predictVideo"
-                  style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 500; transition: all 0.2s ease;"
-                  onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 4px 15px rgba(102, 126, 234, 0.3)'"
-                  onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='none'">
+                  class="quick-action-btn predict-btn" 
+                  data-action="click->chat-system#predictVideo">
                   🧪 Predict Video
                 </button>
                 
                 <button 
-                  class="quick-action-btn" 
-                  data-action="click->chat-system#compareVideos"
-                  style="background: linear-gradient(135deg, #764ba2 0%, #667eea 100%); color: white; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 500; transition: all 0.2s ease;"
-                  onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 4px 15px rgba(118, 75, 162, 0.3)'"
-                  onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='none'">
+                  class="quick-action-btn compare-btn" 
+                  data-action="click->chat-system#compareVideos">
                   🔄 Compare Videos
                 </button>
                 
                 <button 
-                  class="quick-action-btn" 
-                  data-action="click->chat-system#getAnalytics"
-                  style="background: linear-gradient(135deg, #28a745 0%, #20c997 100%); color: white; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 500; transition: all 0.2s ease;"
-                  onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 4px 15px rgba(40, 167, 69, 0.3)'"
-                  onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='none'">
+                  class="quick-action-btn analytics-btn" 
+                  data-action="click->chat-system#getAnalytics">
                   📊 Analytics
                 </button>
                 
                 <button 
-                  class="quick-action-btn" 
-                  data-action="click->chat-system#getTrending"
-                  style="background: linear-gradient(135deg, #fd7e14 0%, #ffc107 100%); color: white; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 500; transition: all 0.2s ease;"
-                  onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 4px 15px rgba(253, 126, 20, 0.3)'"
-                  onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='none'">
+                  class="quick-action-btn trending-btn" 
+                  data-action="click->chat-system#getTrending">
                   🔥 Trending
                 </button>
               </div>
@@ -137,6 +125,16 @@
           </div>
         </div>
 
+        <!-- Scroll to Bottom Button -->
+        <button 
+          class="scroll-to-bottom-btn" 
+          id="scroll-to-bottom"
+          data-chat-system-target="scrollButton"
+          data-action="click->chat-system#scrollToBottomSmooth"
+          style="display: none;">
+          ↓
+        </button>
+
         <!-- Input Area -->
         <div class="chat-input-area">
           <div class="chat-input-container">
@@ -153,7 +151,9 @@
               id="send-btn"
               data-action="click->chat-system#sendMessage"
               aria-label="Send message">
-              <i class="fas fa-paper-plane"></i>
+              <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                <path d="m15.854.146a.5.5 0 0 1 .11.54l-5.819 14.547a.75.75 0 0 1-1.329.124l-3.178-4.995L.643 7.184a.75.75 0 0 1 .124-1.33L15.314.037a.5.5 0 0 1 .54.11ZM6.636 10.07l2.761 4.338L14.13 2.576 6.636 10.07Zm6.787-8.201L1.591 6.602l4.339 2.76 7.494-7.493Z"/>
+              </svg>
             </button>
           </div>
         </div>
@@ -170,42 +170,38 @@
             </div>
             
             <!-- Coaching Actions -->
-            <div class="coaching-actions" style="margin-top: 24px; display: flex; flex-direction: column; gap: 12px;">
+            <div class="coaching-actions">
               <button 
                 id="get-coaching-btn"
-                style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; padding: 14px 20px; border-radius: 12px; cursor: pointer; font-size: 14px; font-weight: 600; transition: all 0.2s ease;"
-                data-action="click->chat-system#getCoachingInsights"
-                onmouseover="this.style.transform='scale(1.02)'; this.style.boxShadow='0 8px 25px rgba(102, 126, 234, 0.3)'"
-                onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='none'">
+                class="coaching-action-btn primary"
+                data-action="click->chat-system#getCoachingInsights">
                 📊 Get Performance Insights
               </button>
               
               <button 
-                style="background: linear-gradient(135deg, #48bb78 0%, #38a169 100%); color: white; border: none; padding: 14px 20px; border-radius: 12px; cursor: pointer; font-size: 14px; font-weight: 600; transition: all 0.2s ease;"
+                class="coaching-action-btn secondary"
                 data-action="click->chat-system#switchTab"
-                data-tab="chat"
-                onmouseover="this.style.transform='scale(1.02)'; this.style.boxShadow='0 8px 25px rgba(72, 187, 120, 0.3)'"
-                onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='none'">
+                data-tab="chat">
                 💬 Back to Chat
               </button>
             </div>
             
             <!-- Preview Cards -->
-            <div class="coaching-preview" style="margin-top: 32px; display: grid; gap: 16px;">
-              <div style="background: white; border: 1px solid rgba(102, 126, 234, 0.1); border-radius: 12px; padding: 16px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);">
-                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
-                  <div style="width: 24px; height: 24px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 6px; display: flex; align-items: center; justify-content: center; color: white; font-size: 12px;">📈</div>
-                  <strong style="font-size: 14px; color: #2d3748;">Growth Analysis</strong>
+            <div class="coaching-preview">
+              <div class="coaching-preview-card">
+                <div class="coaching-preview-header">
+                  <div class="coaching-preview-icon growth-icon">📈</div>
+                  <strong>Growth Analysis</strong>
                 </div>
-                <p style="margin: 0; font-size: 13px; color: #4a5568; line-height: 1.4;">Get AI-powered insights on your subscriber growth, view patterns, and engagement trends.</p>
+                <p>Get AI-powered insights on your subscriber growth, view patterns, and engagement trends.</p>
               </div>
               
-              <div style="background: white; border: 1px solid rgba(72, 187, 120, 0.1); border-radius: 12px; padding: 16px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);">
-                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
-                  <div style="width: 24px; height: 24px; background: linear-gradient(135deg, #48bb78 0%, #38a169 100%); border-radius: 6px; display: flex; align-items: center; justify-content: center; color: white; font-size: 12px;">🎯</div>
-                  <strong style="font-size: 14px; color: #2d3748;">Content Strategy</strong>
+              <div class="coaching-preview-card">
+                <div class="coaching-preview-header">
+                  <div class="coaching-preview-icon strategy-icon">🎯</div>
+                  <strong>Content Strategy</strong>
                 </div>
-                <p style="margin: 0; font-size: 13px; color: #4a5568; line-height: 1.4;">Receive personalized recommendations for improving your content strategy and engagement.</p>
+                <p>Receive personalized recommendations for improving your content strategy and engagement.</p>
               </div>
             </div>
           </div>

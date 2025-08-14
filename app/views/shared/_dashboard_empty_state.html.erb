@@ -1,0 +1,138 @@
+<!-- Dashboard Empty State - No Accounts Connected -->
+<div class="dashboard-empty-state" data-controller="theme">
+  <div class="container-fluid h-100">
+    <div class="row h-100 align-items-center justify-content-center">
+      <div class="col-lg-8 col-xl-6">
+        <div class="empty-state-content text-center">
+          
+          <!-- Animated Icon -->
+          <div class="empty-state-icon mb-4" data-theme-target="icon">
+            <div class="icon-container">
+              <svg width="120" height="120" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" class="main-icon">
+                <!-- Outer circle with gradient -->
+                <circle cx="60" cy="60" r="55" stroke="url(#gradient1)" stroke-width="2" fill="none" opacity="0.2" class="outer-circle"/>
+                
+                <!-- Chart bars -->
+                <rect x="25" y="65" width="8" height="20" rx="4" fill="var(--empty-state-primary, #4285f4)" class="bar bar-1"/>
+                <rect x="40" y="55" width="8" height="30" rx="4" fill="var(--empty-state-primary, #4285f4)" class="bar bar-2"/>
+                <rect x="55" y="45" width="8" height="40" rx="4" fill="var(--empty-state-accent, #ff4081)" class="bar bar-3"/>
+                <rect x="70" y="50" width="8" height="35" rx="4" fill="var(--empty-state-primary, #4285f4)" class="bar bar-4"/>
+                <rect x="85" y="60" width="8" height="25" rx="4" fill="var(--empty-state-primary, #4285f4)" class="bar bar-5"/>
+                
+                <!-- Play button overlay -->
+                <circle cx="60" cy="35" r="12" fill="var(--empty-state-accent, #ff4081)" class="play-circle"/>
+                <path d="M56 31 L56 39 L64 35 Z" fill="white" class="play-arrow"/>
+                
+                <!-- Connection lines -->
+                <path d="M30 90 Q45 85 60 90 T90 90" stroke="var(--empty-state-secondary, #6c757d)" stroke-width="2" fill="none" opacity="0.3" class="connection-line"/>
+                
+                <!-- Gradient definitions -->
+                <defs>
+                  <linearGradient id="gradient1" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" style="stop-color:var(--empty-state-primary, #4285f4);stop-opacity:0.6" />
+                    <stop offset="100%" style="stop-color:var(--empty-state-accent, #ff4081);stop-opacity:0.6" />
+                  </linearGradient>
+                </defs>
+              </svg>
+              
+
+            </div>
+          </div>
+
+          <!-- Heading -->
+          <h1 class="empty-state-title mb-3" data-theme-target="title">
+            Welcome to CreatorHub Studio
+          </h1>
+          
+          <!-- Subtitle -->
+          <p class="empty-state-subtitle mb-4" data-theme-target="subtitle">
+            Connect your social media accounts to unlock powerful analytics and start tracking your content performance across all platforms.
+          </p>
+
+          <!-- Features Grid -->
+          <div class="row g-3 mb-5">
+            <div class="col-md-4">
+              <div class="feature-card" data-theme-target="card">
+                <div class="feature-icon">
+                  <i class="fas fa-chart-area"></i>
+                </div>
+                <h6>Real-time Analytics</h6>
+                <p class="small mb-0">Track views, engagement, and growth in real-time</p>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="feature-card" data-theme-target="card">
+                <div class="feature-icon">
+                  <i class="fas fa-globe"></i>
+                </div>
+                <h6>Multi-Platform</h6>
+                <p class="small mb-0">Connect YouTube, TikTok, Instagram, and more</p>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="feature-card" data-theme-target="card">
+                <div class="feature-icon">
+                  <i class="fas fa-robot"></i>
+                </div>
+                <h6>AI Insights</h6>
+                <p class="small mb-0">Get personalized recommendations to grow</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Primary CTA -->
+          <div class="cta-section">
+            <%= link_to subscriptions_path, 
+                class: "btn btn-primary btn-lg connect-accounts-btn mb-3",
+                data: { 
+                  controller: "magnetic-button",
+                  action: "mouseenter->magnetic-button#enter mouseleave->magnetic-button#leave"
+                } do %>
+              <span class="btn-content">
+                <i class="fas fa-plug me-2"></i>
+                Connect Your First Account
+                <i class="fas fa-arrow-right ms-2"></i>
+              </span>
+            <% end %>
+            
+            <div class="cta-help-text mt-3">
+              <small class="text-muted">
+                <i class="fas fa-shield-alt me-1"></i>
+                Your data is secure and private. We never post on your behalf.
+              </small>
+            </div>
+          </div>
+
+          <!-- Popular Platforms -->
+          <div class="popular-platforms mt-5">
+            <h6 class="platforms-title mb-3" data-theme-target="platformsTitle">Popular Platforms</h6>
+            <div class="platforms-grid">
+              <div class="platform-item" data-theme-target="platform">
+                <i class="fab fa-youtube"></i>
+                <span>YouTube</span>
+              </div>
+              <!-- TikTok temporarily hidden as requested -->
+              <%# <div class="platform-item" data-theme-target="platform"> %>
+                <%# <i class="fab fa-tiktok"></i> %>
+                <%# <span>TikTok</span> %>
+              <%# </div> %>
+              <div class="platform-item" data-theme-target="platform">
+                <i class="fab fa-instagram"></i>
+                <span>Instagram</span>
+              </div>
+              <div class="platform-item" data-theme-target="platform">
+                <i class="fab fa-facebook"></i>
+                <span>Facebook</span>
+              </div>
+              <div class="platform-item platform-more" data-theme-target="platform">
+                <i class="fas fa-plus"></i>
+                <span>More</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

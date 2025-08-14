@@ -37,6 +37,13 @@ Rails.application.configure do
   # Store uploaded files on the local file system (see config/storage.yml for options).
   config.active_storage.service = :local
 
+  # Configure log rotation to prevent bloat
+  config.logger = ActiveSupport::Logger.new(
+    config.paths["log"].first,
+    1,        # Keep 1 old log file
+    50.megabytes  # Rotate when log exceeds 50MB
+  )
+
   # Don't care if the mailer can't send.
   config.action_mailer.raise_delivery_errors = false
 

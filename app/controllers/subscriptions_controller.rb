@@ -3,7 +3,7 @@ class SubscriptionsController < ApplicationController
   before_action :set_subscription, only: [:destroy]
   
   def index
-    @subscriptions = current_user.subscriptions.includes(:user).order(:platform, :account_name)
+    @subscriptions = current_user.subscriptions.active.order(:platform, :account_name)
   rescue => e
     Rails.logger.error "Error in subscriptions#index: #{e.message}"
     Rails.logger.error e.backtrace.join("\n")
@@ -12,7 +12,7 @@ class SubscriptionsController < ApplicationController
   end
 
   def simple_index
-    @subscriptions = current_user.subscriptions.all
+    @subscriptions = current_user.subscriptions.active
     render :simple_index
   end
 
@@ -37,7 +37,7 @@ class SubscriptionsController < ApplicationController
         when 'tiktok'
           FetchTikTokDataJob.perform_async(@subscription.id)
         when 'youtube'
-          FetchYoutubeDataJob.perform_async(@subscription.id)
+          FetchYoutubeAnalyticsJob.perform_async(@subscription.id)
         end
         
         redirect_to dashboard_path, notice: "#{@subscription.platform.capitalize} account successfully connected."
@@ -114,6 +114,10 @@ class SubscriptionsController < ApplicationController
         has_analytics_scope = token_data['scope']&.include?('yt-analytics.readonly') || false
         Rails.logger.info "[YouTube::OAuth::Callback] Analytics scope granted: #{has_analytics_scope}"
         
+        # Get Google account ID to separate multiple Google accounts
+        google_account_id = youtube_service.get_google_account_id(token_data['access_token'])
+        Rails.logger.info "[YouTube::OAuth::Callback] Google account ID: #{google_account_id}"
+        
         # Discover channels immediately - this is fast and necessary for proper data structure
         Rails.logger.info "[YouTube::OAuth::Callback] Discovering channels for immediate setup..."
         
@@ -134,12 +138,18 @@ class SubscriptionsController < ApplicationController
           Rails.logger.info "[YouTube::OAuth::Callback] Processing channel: #{channel_info[:title]} (#{channel_info[:channel_id]})"
           
           # Find or create subscription for this specific channel
-          subscription = current_user.subscriptions.find_or_initialize_by(
-            platform: 'youtube',
-            channel_id: channel_info[:channel_id]
-          )
+          subscription = current_user.subscriptions.where(platform: 'youtube', channel_id: channel_info[:channel_id]).first_or_initialize
           
           is_new_subscription = subscription.new_record?
+          
+          # Check if scope changed to include analytics (need re-fetch)
+          old_scope = subscription.scope.to_s
+          new_scope = token_data['scope'].to_s
+          scope_upgraded = !old_scope.include?('yt-analytics.readonly') && new_scope.include?('yt-analytics.readonly')
+          
+          # Always reset initial_jobs_enqueued for OAuth connections to ensure fresh data fetch
+          # This ensures loading states work correctly and data is always refreshed
+          should_reset_jobs = true
           
           subscription.assign_attributes(
             auth_token: token_data['access_token'],
@@ -151,9 +161,11 @@ class SubscriptionsController < ApplicationController
             active: true,
             token_refresh_failures: 0,
             enable_realtime: true,
-            initial_jobs_enqueued: false, # Always reset to false - jobs will be enqueued by dashboard
-            tiktok_uid: channel_info[:channel_id] # Store channel ID here
+            initial_jobs_enqueued: should_reset_jobs ? false : subscription.initial_jobs_enqueued,
+            google_account_id: google_account_id
           )
+          
+          Rails.logger.info "[YouTube::OAuth::Callback] Subscription ##{subscription.id}: new=#{is_new_subscription}, scope_upgraded=#{scope_upgraded}, should_reset_jobs=#{should_reset_jobs}"
           
           subscription.save!
           
@@ -270,7 +282,7 @@ class SubscriptionsController < ApplicationController
             Rails.logger.info "TikTok OAuth Callback - User info: #{user_info.inspect}"
             
             # Check if we already have this TikTok account
-            existing = current_user.subscriptions.find_by(platform: 'tiktok', channel_id: user_info[:open_id])
+            existing = current_user.subscriptions.active.find_by(platform: 'tiktok', channel_id: user_info[:open_id])
             
             if existing
               # Update the existing subscription
@@ -283,13 +295,7 @@ class SubscriptionsController < ApplicationController
                 active: true
               )
 
-              YoutubeAnalyticsData.find_or_initialize_by(subscription_id: existing.id, date: Date.current).update!(
-                channel_id: user_info[:open_id],
-                access_token: token_data['access_token'],
-                refresh_token: token_data['refresh_token'],
-                expires_at: Time.current + token_data['expires_in'].seconds,
-                fetched_at: Time.current
-              )
+              # TikTok analytics data will be fetched by FetchTikTokDataJob
               
               # Refresh TikTok data immediately
               begin
@@ -389,48 +395,35 @@ class SubscriptionsController < ApplicationController
 
   def destroy
     platform_name = @subscription.platform
-    
     begin
-      # Perform destruction in a transaction to ensure consistency
-      ActiveRecord::Base.transaction do
-        # Log the disconnection attempt
-        Rails.logger.info "🔌 Disconnecting #{platform_name} account for user #{current_user.id} (subscription #{@subscription.id})"
-        
-        # Destroy the subscription (dependent records will be destroyed automatically)
-        @subscription.destroy!
-        
-        Rails.logger.info "✅ Successfully disconnected #{platform_name} account"
-      end
-      
+      Rails.logger.info "🔌 Starting immediate disconnect for #{platform_name} account (subscription #{@subscription.id})"
+
+      # Immediately mark inactive and clear credentials so the UI reflects disconnect
+      @subscription.update_columns(
+        active: false,
+        auth_token: nil,
+        refresh_token: nil,
+        expires_at: nil,
+        scope: nil,
+        initial_jobs_enqueued: false,
+        updated_at: Time.current
+      )
+
+      Rails.logger.info "🔌 Subscription #{@subscription.id} marked inactive and credentials cleared"
+
+      # Enqueue background job to safely disconnect and cleanup
+      DisconnectSubscriptionJob.perform_async(@subscription.id, true)
+
+      # Immediate user feedback; UI will reflect inactive status soon
       respond_to do |format|
-        format.html { redirect_to subscriptions_path, notice: "#{platform_name.capitalize} account disconnected successfully." }
-        format.json { head :no_content }
+        format.html { redirect_to subscriptions_path, notice: "#{platform_name.capitalize} account disconnected." }
+        format.json { render json: { status: 'queued' }, status: :accepted }
       end
-      
-    rescue ActiveRecord::RecordNotDestroyed => e
-      Rails.logger.error "❌ Failed to disconnect #{platform_name} account: #{e.message}"
-      Rails.logger.error "Validation errors: #{@subscription.errors.full_messages.join(', ')}" if @subscription.errors.any?
-      
+    rescue => e
+      Rails.logger.error "❌ Failed to enqueue disconnect for #{platform_name}: #{e.message}"
       respond_to do |format|
-        format.html { redirect_to subscriptions_path, alert: "Failed to disconnect #{platform_name} account. Please try again or contact support." }
-        format.json { render json: { error: "Failed to disconnect account" }, status: :unprocessable_entity }
-      end
-      
-    rescue ActiveRecord::InvalidForeignKey => e
-      Rails.logger.error "❌ Foreign key constraint error disconnecting #{platform_name}: #{e.message}"
-      
-      respond_to do |format|
-        format.html { redirect_to subscriptions_path, alert: "Cannot disconnect account due to existing data. Please contact support." }
-        format.json { render json: { error: "Foreign key constraint error" }, status: :unprocessable_entity }
-      end
-      
-    rescue StandardError => e
-      Rails.logger.error "❌ Unexpected error disconnecting #{platform_name}: #{e.message}"
-      Rails.logger.error "Backtrace: #{e.backtrace.first(5).join('\n')}"
-      
-      respond_to do |format|
-        format.html { redirect_to subscriptions_path, alert: "An unexpected error occurred. Please try again or contact support." }
-        format.json { render json: { error: "Unexpected error" }, status: :internal_server_error }
+        format.html { redirect_to subscriptions_path, alert: "Failed to disconnect #{platform_name} account. Please try again." }
+        format.json { render json: { error: 'enqueue_failed' }, status: :internal_server_error }
       end
     end
   end
@@ -438,7 +431,7 @@ class SubscriptionsController < ApplicationController
   private
   
   def set_subscription
-    @subscription = current_user.subscriptions.find(params[:id])
+    @subscription = current_user.subscriptions.active.find(params[:id])
   end
   
   def clear_stale_youtube_jobs_for_user(user)
@@ -485,8 +478,9 @@ class SubscriptionsController < ApplicationController
   
   def youtube_job_with_subscription_id?(job)
     youtube_jobs = [
-      'FetchYoutubeDataJob',
-      'FetchYoutubeVideosJob', 
+      'FetchYoutubeAnalyticsJob',
+      'FetchYoutubeVideosJob',
+      'YoutubeViewSnapshotJob',
       'GenerateDailyViewTrackingJob'
     ]
     youtube_jobs.include?(job.klass) && job.args.any?

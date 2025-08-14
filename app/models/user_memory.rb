@@ -43,4 +43,4 @@ class UserMemory < ApplicationRecord
   def parsed_content
     JSON.parse(content) rescue {}
   end
-end 
+end

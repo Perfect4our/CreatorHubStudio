@@ -29,6 +29,10 @@ export default class extends Controller {
     this.handleUpdateEvent = this.handleUpdateEvent.bind(this);
     this.element.addEventListener('views-chart:updateData', this.handleUpdateEvent);
     
+    // Add theme change listener
+    this.handleThemeChange = this.handleThemeChange.bind(this);
+    document.addEventListener('theme:changed', this.handleThemeChange);
+    
     // Check if we have ANY demo data (more lenient check)
     const hasValidDemoData = this.demoMetricsValue && 
                             Array.isArray(this.demoMetricsValue) && 
@@ -192,6 +196,9 @@ export default class extends Controller {
         return;
       }
       
+      // Store data for theme changes
+      this.lastRenderedData = data;
+      
       // Ensure React root exists
       this.initReactRoot();
       
@@ -200,8 +207,8 @@ export default class extends Controller {
         return;
       }
       
-      // Get current theme
-      const theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+      // Get current theme from data-theme attribute
+      const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
       
       // Ensure data has safe defaults to prevent chart errors
       const safeData = {
@@ -213,7 +220,9 @@ export default class extends Controller {
       };
       
       console.log('📊 Rendering chart with safe data:', safeData);
-      console.log('📊 Theme:', theme);
+      console.log('📊 Theme detected:', theme);
+      console.log('📊 data-theme attribute:', document.documentElement.getAttribute('data-theme'));
+      console.log('📊 documentElement classes:', document.documentElement.className);
       
       // Render the chart component
       container._reactRoot.render(React.createElement(ViewsChart, {
@@ -294,9 +303,12 @@ export default class extends Controller {
 
   disconnect() {
     try {
-      // Remove event listener
+      // Remove event listeners
       if (this.handleUpdateEvent) {
         this.element.removeEventListener('views-chart:updateData', this.handleUpdateEvent);
+      }
+      if (this.handleThemeChange) {
+        document.removeEventListener('theme:changed', this.handleThemeChange);
       }
       
       if (this.element._reactRoot) {
@@ -313,6 +325,13 @@ export default class extends Controller {
     console.log('📈 Received views-chart:updateData event', event.detail);
     const { chartData, period } = event.detail;
     this.updateChartData(chartData, period);
+  }
+
+  handleThemeChange(event) {
+    console.log('🎨 Theme changed, re-rendering chart');
+    // Re-render chart with current data but new theme
+    const currentData = this.lastRenderedData || { metrics: [], summary: {} };
+    this.renderChart(currentData);
   }
 
   // Method to update chart data from time period controller

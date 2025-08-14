@@ -20,11 +20,7 @@ fetch_youtube_analytics:
   cron: "0 3 * * *"       # 3:00 AM daily (runs alongside real stats)
   args: []
 
-finalize_youtube_daily_metrics:
-  class: FinalizeYoutubeDailyMetricsJob
-  queue: default
-  cron: "0 5 * * *"       # 5:00 AM daily – after data has been fetched
-  args: []
+# Removed: finalize_youtube_daily_metrics (redundant with FetchYoutubeAnalyticsJob)
 
 cleanup_posthog_recordings:
   class: ManagePosthogRecordingsJob
@@ -45,20 +41,12 @@ refresh_youtube_tokens:
 refresh_views_batch:
   class: RefreshViewsBatchJob
   queue: default
-  cron: "0 */2 * * *"     # Every 2 hours - batch fetch analytics (reduced frequency)
+  cron: "0 */4 * * *"     # Every 4 hours - batch refresh for all users
   args: []
 
-sync_youtube_analytics:
-  class: SyncYoutubeAnalyticsJob
-  queue: default
-  cron: "0 */4 * * *"     # Every 4 hours - sync all user analytics data (reduced frequency)
-  args: []
-
-youtube_analytics_hourly:
-  class: YoutubeAnalyticsHourlyJob
-  queue: default
-  cron: "0 */6 * * *"     # Every 6 hours - trending stats & finalization (reduced frequency)
-  args: []
+# Removed duplicate jobs:
+# - sync_youtube_analytics (duplicate of FetchYoutubeAnalyticsJob)
+# - youtube_analytics_hourly (spike detection already in FetchYoutubeAnalyticsJob)
 
 youtube_view_snapshots:
   class: YoutubeViewSnapshotJob
@@ -74,11 +62,7 @@ backfill_missing_view_data:
   cron: "0 3 * * 0"       # 3:00 AM every Sunday
   args: []
 
-daily_youtube_sync:
-  class: DailyYoutubeSyncJob
-  queue: default
-  cron: "30 2 * * *"      # 2:30 AM daily
-  args: []
+# Removed: daily_youtube_sync (duplicate of FetchYoutubeAnalyticsJob)
 
 create_daily_analytics_snapshots:
   class: CreateDailyAnalyticsSnapshotsJob

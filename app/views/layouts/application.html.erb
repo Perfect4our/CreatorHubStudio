@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html class="h-100">
+<html class="h-100"<% if dashboard_page? %> data-theme="dark"<% end %>>
   <head>
     <title><%= content_for(:title) || "CreatorHub Studio" %></title>
     <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -33,6 +33,16 @@
     </script>
 
     <%= yield :head %>
+    
+    <!-- Dashboard Theme System -->
+    <%= render 'shared/dashboard_light_theme' %>
+    <%= render 'shared/dashboard_dark_theme' %>
+    
+    <!-- AI Chat Theme System -->
+    <%= render 'shared/ai_chat_light_theme' %>
+    <%= render 'shared/ai_chat_dark_theme' %>
+    
+
 
     <%# Enable PWA manifest for installable apps (make sure to enable in config/routes.rb too!) %>
     <%#= tag.link rel: "manifest", href: pwa_manifest_path(format: :json) %>
@@ -46,6 +56,26 @@
     
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.3.0/dist/chart.umd.min.js"></script>
+    
+    <!-- Global Chart Registry for theme updates -->
+    <script>
+      // Global chart registry for tracking chart instances across theme updates
+      window.chartRegistry = window.chartRegistry || {};
+      
+      // Helper function to register charts
+      window.registerChart = function(id, chart) {
+        if (chart && typeof chart === 'object') {
+          window.chartRegistry[id] = chart;
+        }
+      };
+      
+      // Helper function to unregister charts
+      window.unregisterChart = function(id) {
+        if (window.chartRegistry[id]) {
+          delete window.chartRegistry[id];
+        }
+      };
+    </script>
     
     <!-- D3.js for advanced visualizations -->
     <script src="https://d3js.org/d3.v7.min.js"></script>
@@ -300,7 +330,11 @@
       <%= stylesheet_link_tag "multi_platform", "data-turbo-track": "reload" %>
     <% end %>
     <% if request.path == '/' %>
-      <%= stylesheet_link_tag "homepage_enhanced", "data-turbo-track": "reload" %>
+      <%= stylesheet_link_tag "glass_home", "data-turbo-track": "reload" %>
+      <%= stylesheet_link_tag "home_glass", "data-turbo-track": "reload" %>
+    <% end %>
+    <% if request.path.include?('/users/sign') || request.path.include?('/users/password') %>
+      <%= stylesheet_link_tag "auth_modern", "data-turbo-track": "reload" %>
     <% end %>
     
     <!-- Performance optimizations -->
@@ -339,12 +373,13 @@
     </script>
   </head>
 
-  <body <% unless request.path.include?('/subscriptions') %>data-controller="loading analytics request-manager theme mobile"<% else %>data-controller="theme mobile"<% end %> 
+  <body <% if dashboard_page? %>data-controller="loading analytics request-manager theme mobile"<% elsif request.path.include?('/subscriptions') %>data-controller="mobile"<% else %>data-controller="loading analytics request-manager mobile"<% end %> 
         <% if user_signed_in? %>
         data-analytics-user-id-value="<%= current_user.id %>"
         data-analytics-user-role-value="<%= admin_user? ? 'admin' : 'user' %>"
         data-analytics-user-email-value="<%= current_user.email %>"
-        <% end %>>
+        <% end %>
+        <% if request.path == '/' || request.path.include?('/users/sign') || request.path.include?('/users/password') %>style="background: #0a0f1a; color: white;"<% end %>>
     <div data-controller="notification">
       <div class="notification-container" data-notification-target="container">
         <% if notice %>
@@ -362,14 +397,14 @@
         <% end %>
       </div>
       
-      <main class="flex flex-col min-h-screen">
+      <main class="flex flex-col min-h-screen page-content">
         <%= yield %>
       </main>
     </div>
 
     <%# Modern AI Chat System for logged-in users %>
     <% if user_signed_in? && !restricted_page_for_chat? %>
-      <%= render 'shared/modern_chat_system' %>
+      <%= render 'shared/ai_chat_system' %>
     <% end %>
     
     <script>
@@ -531,3 +566,17 @@
       </div>
     </div>
 
+    <%# Ambient background glows: removed per user request %>
+    <%# 
+    <div id="ambient-orbs" class="ambient-orbs" aria-hidden="true">
+      <span class="orb orb--cyan"></span>
+      <span class="orb orb--violet"></span>
+    </div>
+    %>
+
+    <script>
+      // Ambient orbs removed per user request
+    </script>
+
+  </body>
+</html>

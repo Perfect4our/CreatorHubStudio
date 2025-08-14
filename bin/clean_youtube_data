@@ -1,0 +1,169 @@
+#!/usr/bin/env ruby
+
+# Clean YouTube Data Script
+# This script removes ALL YouTube-related data from the database
+# Use this for testing the account hookup flow from a clean slate
+
+require_relative '../config/environment'
+
+puts "🧹 YOUTUBE DATA CLEANUP SCRIPT"
+puts "=" * 50
+puts "This script will remove ALL YouTube-related data from the database."
+puts "Use this for testing the account connection flow."
+puts
+
+# Safety check - require confirmation in production
+if Rails.env.production?
+  print "⚠️  You are in PRODUCTION environment! Type 'YES I UNDERSTAND' to continue: "
+  confirmation = STDIN.gets.chomp
+  unless confirmation == 'YES I UNDERSTAND'
+    puts "❌ Cancelled for safety."
+    exit 1
+  end
+end
+
+# Find the current user (adjust if you have multiple users)
+user = User.last
+unless user
+  puts "❌ No users found in database"
+  exit 1
+end
+
+puts "🎯 Target User: #{user.email} (ID: #{user.id})"
+puts
+
+# Start the cleanup process
+puts "🚀 Starting YouTube data cleanup..."
+
+begin
+  ActiveRecord::Base.transaction do
+    
+    # 1. Find all YouTube subscriptions
+    youtube_subscriptions = user.subscriptions.where(platform: 'youtube')
+    subscription_ids = youtube_subscriptions.pluck(:id)
+    
+    puts "📊 Found #{youtube_subscriptions.count} YouTube subscription(s): #{subscription_ids.inspect}"
+    
+    if youtube_subscriptions.any?
+      youtube_subscriptions.each do |sub|
+        puts "   • #{sub.account_name} (ID: #{sub.id}) - Active: #{sub.active?}"
+      end
+    end
+    puts
+    
+    # 2. Clean up YouTube Videos
+    video_count = YoutubeVideo.where(subscription_id: subscription_ids).count
+    if video_count > 0
+      YoutubeVideo.where(subscription_id: subscription_ids).delete_all
+      puts "✅ Deleted #{video_count} YouTube videos"
+    else
+      puts "ℹ️  No YouTube videos to delete"
+    end
+    
+    # 3. Clean up YouTube Daily Metrics
+    daily_metrics_count = YoutubeDailyMetric.where(subscription_id: subscription_ids).count
+    if daily_metrics_count > 0
+      YoutubeDailyMetric.where(subscription_id: subscription_ids).delete_all
+      puts "✅ Deleted #{daily_metrics_count} YouTube daily metrics"
+    else
+      puts "ℹ️  No YouTube daily metrics to delete"
+    end
+    
+    # 4. Clean up YouTube Analytics Data
+    analytics_count = YoutubeAnalyticsData.where(subscription_id: subscription_ids).count
+    if analytics_count > 0
+      YoutubeAnalyticsData.where(subscription_id: subscription_ids).delete_all
+      puts "✅ Deleted #{analytics_count} YouTube analytics data records"
+    else
+      puts "ℹ️  No YouTube analytics data to delete"
+    end
+    
+    # 5. Clean up YouTube View Snapshots (user-level data)
+    snapshot_count = YoutubeViewSnapshot.where(user_id: user.id).count
+    if snapshot_count > 0
+      YoutubeViewSnapshot.where(user_id: user.id).delete_all
+      puts "✅ Deleted #{snapshot_count} YouTube view snapshots"
+    else
+      puts "ℹ️  No YouTube view snapshots to delete"
+    end
+    
+    # 6. Clean up YouTube user-level daily metrics
+    user_metrics_count = YoutubeDailyMetric.where(user_id: user.id).count
+    if user_metrics_count > 0
+      YoutubeDailyMetric.where(user_id: user.id).delete_all
+      puts "✅ Deleted #{user_metrics_count} user-level YouTube daily metrics"
+    else
+      puts "ℹ️  No user-level YouTube daily metrics to delete"
+    end
+    
+    # 7. Clean up Daily Stats for YouTube subscriptions
+    daily_stats_count = DailyStat.where(subscription_id: subscription_ids).count
+    if daily_stats_count > 0
+      DailyStat.where(subscription_id: subscription_ids).delete_all
+      puts "✅ Deleted #{daily_stats_count} daily stats records"
+    else
+      puts "ℹ️  No daily stats to delete"
+    end
+    
+    # 8. Clean up Daily View Trackings for YouTube subscriptions
+    tracking_count = DailyViewTracking.where(subscription_id: subscription_ids).count
+    if tracking_count > 0
+      DailyViewTracking.where(subscription_id: subscription_ids).delete_all
+      puts "✅ Deleted #{tracking_count} daily view tracking records"
+    else
+      puts "ℹ️  No daily view trackings to delete"
+    end
+    
+    # 9. Clean up Analytics Snapshots for YouTube subscriptions
+    snapshot_stats_count = AnalyticsSnapshot.where(subscription_id: subscription_ids).count
+    if snapshot_stats_count > 0
+      AnalyticsSnapshot.where(subscription_id: subscription_ids).delete_all
+      puts "✅ Deleted #{snapshot_stats_count} analytics snapshots"
+    else
+      puts "ℹ️  No analytics snapshots to delete"
+    end
+    
+    # 10. Clean up YouTube Summaries (user-level)
+    summary_count = user.youtube_summaries.count
+    if summary_count > 0
+      user.youtube_summaries.delete_all
+      puts "✅ Deleted #{summary_count} YouTube summaries"
+    else
+      puts "ℹ️  No YouTube summaries to delete"
+    end
+    
+    # 11. Finally, delete the YouTube subscriptions themselves
+    if youtube_subscriptions.any?
+      youtube_subscriptions.delete_all
+      puts "✅ Deleted #{youtube_subscriptions.count} YouTube subscription(s)"
+    else
+      puts "ℹ️  No YouTube subscriptions to delete"
+    end
+    
+    puts
+    puts "🎉 YouTube data cleanup completed successfully!"
+    
+  end # end transaction
+  
+rescue => e
+  puts "❌ Error during cleanup: #{e.message}"
+  puts "   Rolling back all changes..."
+  raise # This will trigger the transaction rollback
+end
+
+puts
+puts "📊 CLEANUP SUMMARY"
+puts "=" * 30
+puts "✅ All YouTube API data has been removed"
+puts "✅ Database is clean for fresh account testing"
+puts "✅ Ready to test YouTube connection flow"
+puts
+puts "🔗 Next Steps:"
+puts "   1. Visit /subscriptions"
+puts "   2. Click 'Connect YouTube'"
+puts "   3. Complete OAuth flow"
+puts "   4. Test data sync from scratch"
+puts
+puts "🔄 To run this script again:"
+puts "   bin/clean_youtube_data"
+puts

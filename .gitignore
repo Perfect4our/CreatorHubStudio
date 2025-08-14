@@ -16,6 +16,12 @@
 !/log/.keep
 !/tmp/.keep
 
+# Ignore development cache and profiling data
+/tmp/cache/**/*
+/tmp/miniprofiler/**/*
+!/tmp/cache/.keep
+!/tmp/miniprofiler/.keep
+
 # Ignore pidfiles, but keep the directory.
 /tmp/pids/*
 !/tmp/pids/

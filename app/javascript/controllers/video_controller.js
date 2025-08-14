@@ -71,6 +71,11 @@ export default class extends Controller {
         }
       }
     })
+    
+    // Register chart for theme updates
+    if (window.registerChart) {
+      window.registerChart('performance-chart', this.performanceChart);
+    }
   }
 
   initEngagementChart() {
@@ -107,6 +112,11 @@ export default class extends Controller {
         }
       }
     })
+    
+    // Register chart for theme updates
+    if (window.registerChart) {
+      window.registerChart('engagement-chart', this.engagementChart);
+    }
   }
 
   initAudienceChart() {
@@ -153,6 +163,11 @@ export default class extends Controller {
         }
       }
     })
+    
+    // Register chart for theme updates
+    if (window.registerChart) {
+      window.registerChart('audience-chart', this.audienceChart);
+    }
   }
 
   // Generate dates for x-axis
@@ -202,5 +217,14 @@ export default class extends Controller {
     }
     
     requestAnimationFrame(updateAnimation)
+  }
+  
+  disconnect() {
+    // Unregister charts when controller disconnects
+    if (window.unregisterChart) {
+      window.unregisterChart('performance-chart');
+      window.unregisterChart('engagement-chart');
+      window.unregisterChart('audience-chart');
+    }
   }
 }

@@ -50,6 +50,21 @@ class FetchYoutubeAnalyticsJob
     end
 
     Rails.logger.info "[YouTubeJob] ✅ FetchYouTubeAnalyticsJob completed"
+    
+    # Broadcast completion to real-time dashboard
+    if id_param.present?
+      user_id = if subscription = Subscription.find_by(id: id_param, platform: 'youtube')
+        subscription.user_id
+      else
+        id_param # Assume it's a user_id if subscription not found
+      end
+      
+      if user_id
+        DataSyncChannel.broadcast_job_completion(user_id, 'youtube_analytics', 'completed')
+        DataSyncChannel.broadcast_data_ready(user_id, 'views', true)
+        Rails.logger.info "[YouTubeJob] 📡 Broadcasted analytics completion to user #{user_id}"
+      end
+    end
   end
 
   private

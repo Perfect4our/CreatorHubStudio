@@ -4,110 +4,106 @@
 <%= render 'shared/sidebar' %>
 
 <!-- Main content -->
-<div class="main-content">
+<div class="main-content" data-controller="theme">
   <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
         <h1 class="h2">Linked Accounts</h1>
         <div class="d-flex flex-wrap align-items-center mb-3 gap-2">
           <%= link_to "/auth/youtube?analytics=true", class: "btn btn-primary" do %>
             <i class="fab fa-youtube me-2"></i>Connect YouTube
           <% end %>
-          <%= link_to "/auth/tiktok", class: "btn btn-outline-primary" do %>
-            <i class="fab fa-tiktok me-2"></i>Connect TikTok
-          <% end %>
+          <%# Temporarily hidden - TikTok connection button %>
+          <%# link_to "/auth/tiktok", class: "btn btn-outline-primary" do %>
+            <%# <i class="fab fa-tiktok me-2"></i>Connect TikTok %>
+          <%# end %>
         </div>
       </div>
       
              <!-- Connected Accounts Display -->
        <% if @subscriptions&.any? %>
-         <div class="alert alert-success mb-4">
-           <div class="d-flex align-items-center">
-             <i class="fas fa-check-circle me-2"></i>
-             <div>
-               <h5 class="alert-heading mb-1">Connected Accounts</h5>
-               <p class="mb-0">You have <%= pluralize(@subscriptions.count, 'account') %> connected to your CreatorHub Studio.</p>
-             </div>
-           </div>
-         </div>
-         
          <div class="row g-4">
            <% @subscriptions.each do |subscription| %>
              <div class="col-md-6 col-lg-4">
-               <div class="card subscription-card h-100 shadow-sm">
-                 <div class="card-body">
-                   <div class="d-flex align-items-center mb-3">
+               <div class="card subscription-card h-100 shadow-sm" 
+                    data-controller="theme" 
+                    style="border-radius: 12px; border: none; background: var(--subscription-card-bg, #ffffff); color: var(--subscription-card-text, #1a1a1a);">
+                 <div class="card-body p-4">
+                   <!-- Header with Icon and Title -->
+                   <div class="d-flex align-items-start mb-3">
                      <div class="flex-shrink-0 me-3">
                        <% case subscription.platform %>
                        <% when 'youtube' %>
-                         <i class="fab fa-youtube fa-2x text-danger"></i>
+                         <div class="d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; background-color: #ff0000; border-radius: 8px;">
+                           <svg width="32" height="22" viewBox="0 0 159 110" fill="none">
+                             <path d="M154.054 17.1875C152.347 10.7344 147.266 5.65313 140.813 3.94688C128.688 0.6875 79.5 0.6875 79.5 0.6875C79.5 0.6875 30.3125 0.6875 18.1875 3.59375C11.7344 5.30625 6.65313 10.3875 4.94688 16.8406C2.1875 29.3125 2.1875 55.3438 2.1875 55.3438C2.1875 55.3438 2.1875 81.7219 4.94688 93.8469C6.65313 100.3 11.3875 105.038 17.8406 106.744C30.3125 109.312 79.1531 109.312 79.1531 109.312C79.1531 109.312 128.341 109.312 140.466 106.397C146.919 104.691 152 99.6094 153.706 93.1563C156.813 81.0313 156.813 55.3438 156.813 55.3438C156.813 55.3438 157.159 29.3125 154.054 17.1875Z" fill="white"/>
+                             <path d="M63.8438 79.1531L105.038 55.3438L63.8438 31.5344V79.1531Z" fill="#FF0000"/>
+                           </svg>
+                         </div>
                        <% when 'tiktok' %>
-                         <i class="fab fa-tiktok fa-2x text-dark"></i>
+                         <div class="d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; background-color: #000000; border-radius: 8px;">
+                           <i class="fab fa-tiktok text-white" style="font-size: 24px;"></i>
+                         </div>
                        <% when 'instagram' %>
-                         <i class="fab fa-instagram fa-2x text-primary"></i>
-                       <% when 'twitter' %>
-                         <i class="fab fa-twitter fa-2x text-info"></i>
-                       <% when 'facebook' %>
-                         <i class="fab fa-facebook fa-2x text-primary"></i>
+                         <div class="d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; background: linear-gradient(45deg, #f09433 0%,#e6683c 25%,#dc2743 50%,#cc2366 75%,#bc1888 100%); border-radius: 8px;">
+                           <i class="fab fa-instagram text-white" style="font-size: 24px;"></i>
+                         </div>
                        <% else %>
-                         <i class="fas fa-video fa-2x text-secondary"></i>
+                         <div class="d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; background-color: #6c757d; border-radius: 8px;">
+                           <i class="fas fa-video text-white" style="font-size: 24px;"></i>
+                         </div>
                        <% end %>
                      </div>
-                     <div class="flex-grow-1">
-                       <h5 class="card-title mb-1"><%= subscription.account_name || subscription.display_name || "#{subscription.platform&.capitalize} Account" %></h5>
-                       <p class="card-text text-muted small mb-0">
-                         <%= subscription.platform&.capitalize || 'Unknown Platform' %>
-                         <% if subscription.account_username.present? %>
-                           • @<%= subscription.account_username %>
-                         <% end %>
+                     <div class="flex-grow-1 min-width-0">
+                       <h5 class="card-title mb-1 fw-bold" style="font-size: 18px; color: var(--subscription-card-title, #1a1a1a);">
+                         <%= subscription.account_name || subscription.display_name || "#{subscription.platform&.capitalize} Account" %>
+                       </h5>
+                       <p class="mb-0" style="font-size: 14px; color: var(--subscription-card-subtitle, #6c757d);">
+                         <%= subscription.platform&.capitalize %> • <%= subscription.account_name || subscription.display_name %>
                        </p>
                      </div>
                    </div>
                    
+                   <!-- Connection Details -->
                    <div class="mb-3">
-                     <div class="d-flex justify-content-between align-items-center">
-                       <span class="small text-muted">Status:</span>
-                       <span class="badge bg-success">
-                         <i class="fas fa-plug me-1"></i>Connected
-                       </span>
-                     </div>
-                     <% if subscription.created_at %>
-                       <div class="d-flex justify-content-between align-items-center mt-1">
-                         <span class="small text-muted">Connected:</span>
-                         <span class="small"><%= subscription.created_at.strftime("%b %d, %Y") %></span>
-                       </div>
-                     <% end %>
+                     <p class="mb-2" style="font-size: 14px; color: var(--subscription-card-muted, #6c757d);">
+                       Connected on: <%= subscription.created_at&.strftime("%B %d, %Y") || "Unknown" %>
+                     </p>
+                     
                      <% if subscription.expires_at && subscription.platform == 'youtube' %>
-                       <div class="d-flex justify-content-between align-items-center mt-1">
-                         <span class="small text-muted">Token expires:</span>
-                         <span class="small text-<%= subscription.token_expired? ? 'danger' : 'success' %>">
-                           <%= time_ago_in_words(subscription.expires_at) %> <%= subscription.token_expired? ? 'ago' : 'from now' %>
-                         </span>
-                       </div>
+                       <p class="mb-2" style="font-size: 14px; color: <%= subscription.token_expired? ? '#dc3545' : '#198754' %>;">
+                         Token expires <%= subscription.token_expired? ? 'in' : 'in about' %> <%= time_ago_in_words(subscription.expires_at) %> <%= subscription.token_expired? ? 'ago' : 'from now' %>
+                       </p>
                      <% end %>
                    </div>
                    
+                   <!-- Analytics Badge -->
                    <% if subscription.platform == 'youtube' && subscription.scope&.include?('yt-analytics.readonly') %>
                      <div class="mb-3">
-                       <span class="badge bg-info">
-                         <i class="fas fa-chart-line me-1"></i>Analytics Enabled
+                       <span class="badge" style="background-color: #198754; color: white; font-size: 12px; padding: 6px 12px; border-radius: 6px;">
+                         <i class="fas fa-chart-line me-1"></i>Analytics API Enabled
                        </span>
                      </div>
                    <% end %>
                  </div>
                  
-                 <div class="card-footer bg-transparent border-top-0">
-                   <div class="d-flex justify-content-between">
-                     <%= link_to dashboard_path(subscription_id: subscription.id), class: "btn btn-outline-primary btn-sm flex-fill me-2" do %>
-                       <i class="fas fa-chart-line me-1"></i>View Analytics
+                 <!-- Action Buttons -->
+                 <div class="card-footer bg-transparent border-0 p-3 pt-0">
+                   <div class="d-flex gap-2 align-items-center justify-content-center">
+                     <%= link_to dashboard_path(subscription_id: subscription.id), 
+                         class: "btn btn-sm d-flex align-items-center justify-content-center",
+                         style: "background-color: #4285f4; color: white; border-radius: 6px; font-weight: 500; padding: 6px 12px; font-size: 13px; border: none; min-width: 120px; height: 34px;" do %>
+                       <i class="fas fa-chart-line me-1" style="font-size: 11px;"></i>View Analytics
                      <% end %>
-                     <%= button_to subscription_path(subscription), method: :delete, 
-                         form: { 
-                           data: { 
-                             turbo_confirm: "Are you sure you want to disconnect your #{subscription.platform&.capitalize} account '#{subscription.account_name || subscription.display_name}'? This will remove all associated analytics data." 
-                           }, 
-                           class: "d-inline flex-fill" 
-                         }, 
-                         class: "btn btn-outline-danger btn-sm w-100" do %>
-                       <i class="fas fa-unlink me-1"></i>Disconnect
+                      <%= button_to subscription_path(subscription), 
+                        method: :delete, 
+                        form: { 
+                          data: { 
+                            turbo_confirm: "Are you sure you want to disconnect your #{subscription.platform&.capitalize} account \"#{j(subscription.account_name || subscription.display_name)}\"?" 
+                          }, 
+                          class: "d-flex align-items-center justify-content-center" 
+                        }, 
+                         class: "btn btn-sm d-flex align-items-center justify-content-center",
+                         style: "background-color: transparent; color: #dc3545; border: 1px solid #dc3545; border-radius: 6px; font-weight: 500; padding: 6px 12px; font-size: 13px; min-width: 120px; height: 34px;" do %>
+                       <i class="fas fa-unlink me-1" style="font-size: 11px;"></i>Disconnect
                      <% end %>
                    </div>
                  </div>
@@ -135,13 +131,14 @@
                      <small class="d-block text-muted mt-1">Analytics & Video Data</small>
                    <% end %>
                  </div>
-                 <div class="col-md-6">
-                   <%= link_to "/auth/tiktok", class: "btn btn-outline-dark btn-lg w-100 shadow-sm" do %>
-                     <i class="fab fa-tiktok fa-2x d-block mb-2"></i>
-                     <strong>Connect TikTok</strong>
-                     <small class="d-block text-muted mt-1">Video Performance</small>
-                   <% end %>
-                 </div>
+                <%# Temporarily hidden - TikTok connection card %>
+                <%# <div class="col-md-6"> %>
+                  <%# link_to "/auth/tiktok", class: "btn btn-outline-dark btn-lg w-100 shadow-sm" do %>
+                    <%# <i class="fab fa-tiktok fa-2x d-block mb-2"></i> %>
+                    <%# <strong>Connect TikTok</strong> %>
+                    <%# <small class="d-block text-muted mt-1">Video Performance</small> %>
+                  <%# end %>
+                <%# </div> %>
                </div>
                <p class="text-muted mt-4 small">
                  <i class="fas fa-shield-alt me-1"></i>

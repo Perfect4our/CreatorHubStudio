@@ -67,7 +67,7 @@ module Api
         else
           @channel_ids = [channel_param.to_i]
           @selected_channel = channel_param.to_i
-          @selected_subscription = current_user.subscriptions.find_by(id: @selected_channel)
+          @selected_subscription = current_user.subscriptions.active.find_by(id: @selected_channel)
         end
         
         @subscriptions = @subscriptions.where(id: @channel_ids)

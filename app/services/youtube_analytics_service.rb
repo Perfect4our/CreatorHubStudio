@@ -17,7 +17,7 @@ class YoutubeAnalyticsService
     
     begin
       # Refresh token if needed
-      YoutubeAuth.ensure_fresh_token(subscription.user)
+      YoutubeAuth.ensure_fresh_token_for(subscription)
       
       # Get current subscriber count from Data API (more reliable for current count)
       current_count = fetch_current_subscriber_count(subscription)

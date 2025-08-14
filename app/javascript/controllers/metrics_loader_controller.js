@@ -7,6 +7,7 @@ export default class extends Controller {
 
   connect() {
     console.log("📊 Metrics Loader connected")
+    console.log("📊 Initial loading state:", this.loadingValue)
     
     // Set default refresh interval if not provided
     if (!this.hasRefreshIntervalValue) {
@@ -17,10 +18,35 @@ export default class extends Controller {
     this.pollingStartTime = null
     this.consecutiveErrors = 0
 
-    // If we're in loading state, start polling for updates
+    // Start polling if loading OR if we should check for completion
     if (this.loadingValue) {
       console.log("⏳ Metrics are loading, starting auto-refresh...")
       this.startPolling()
+    } else {
+      // Even if not in loading state, check once to see if we should be polling
+      console.log("📊 Not in loading state, but checking if polling is needed...")
+      this.checkIfPollingShouldStart()
+    }
+  }
+
+  async checkIfPollingShouldStart() {
+    try {
+      const response = await fetch('/dashboard/job_status')
+      if (response.ok) {
+        const data = await response.json()
+        console.log("📊 Initial job status check:", data)
+        
+        // Start polling if jobs are running or data is incomplete
+        if (!data.jobs_complete || !data.has_data) {
+          console.log("📊 Jobs still running or data incomplete - starting polling")
+          this.startPolling()
+        } else {
+          console.log("📊 Jobs complete and data available - no polling needed")
+        }
+      }
+    } catch (error) {
+      console.warn("📊 Failed to check initial job status:", error)
+      // Don't start polling on error to avoid spam
     }
   }
 
@@ -71,17 +97,14 @@ export default class extends Controller {
 
   async checkForUpdates() {
     try {
-      console.log("🔍 Checking for metric updates...")
+      console.log(`🔍 Checking job status (poll #${this.pollCount})...`)
       
-      // Get current URL parameters to maintain filters
-      const urlParams = new URLSearchParams(window.location.search)
-      const checkUrl = `/api/v1/analytics/kpi_summary?${urlParams.toString()}`
-      
-      const response = await fetch(checkUrl, {
+      const response = await fetch('/dashboard/job_status', {
         method: 'GET',
         headers: {
           'Accept': 'application/json',
-          'X-Requested-With': 'XMLHttpRequest'
+          'X-Requested-With': 'XMLHttpRequest',
+          'Cache-Control': 'no-cache'
         }
       })
 
@@ -90,49 +113,29 @@ export default class extends Controller {
       }
 
       const data = await response.json()
-      
-      console.log("📊 Polling response:", {
-        success: data.success,
-        loading: data.loading,
-        has_kpis: !!data.kpis,
-        period: data.period,
-        platform: data.platform,
-        full_response: data
-      })
-      
-      // Very aggressive completion detection - refresh if ANY of these conditions are met:
-      const shouldRefresh = (
-        (data.success && data.loading === false) ||                    // API says not loading
-        (data.kpis && this.hasDataBeenLoaded(data.kpis)) ||           // We have meaningful data  
-        (data.success && data.kpis && data.kpis.views && data.kpis.views.value > 0) // We have any views
-      )
-      
-      if (shouldRefresh) {
-        console.log("✅ Jobs completed - triggering refresh! Conditions:", {
-          "loading_false": data.success && data.loading === false,
-          "has_data": data.kpis && this.hasDataBeenLoaded(data.kpis),
-          "has_views": data.success && data.kpis && data.kpis.views && data.kpis.views.value > 0
-        })
-        this.consecutiveErrors = 0
-        this.stopPolling()
-        
-        // Force page refresh to show completed data
-        console.log("🔄 Force refreshing page to show completed data...")
-        this.refreshPage()
-        
-      } else if (data.loading === true) {
-        console.log("⏳ Jobs still running (loading: true)...")
-        this.consecutiveErrors = 0
-      } else if (!data.success) {
-        console.log("❌ API response not successful:", data)
-        this.consecutiveErrors++
+      console.log("📊 Job status response:", data)
+
+      // Reset error counter on successful response
+      this.consecutiveErrors = 0
+
+      // Update loading message with progress if available
+      if (data.progress_percentage !== undefined && this.hasLoadingStateTarget) {
+        this.updateLoadingProgress(data.progress_percentage)
+      }
+
+      if (data.jobs_complete && data.has_data) {
+        console.log("✅ Jobs complete and data available!")
+        this.completeLoading()
+      } else if (data.needs_auth) {
+        console.log("🔐 Authentication required")
+        this.handleAuthRequired()
       } else {
-        console.log("⏳ Still waiting for data completion... Current state:", {
-          success: data.success,
-          loading: data.loading,
-          has_kpis: !!data.kpis
-        })
-        this.consecutiveErrors = 0
+        console.log(`⏳ Still processing... (${data.subscriptions_needing_jobs || 0} jobs remaining)`)
+        
+        // Adjust polling interval based on progress
+        if (this.pollCount > 10) {
+          this.adjustPollingInterval()
+        }
       }
       
     } catch (error) {
@@ -142,6 +145,62 @@ export default class extends Controller {
       // Show error state if we've been trying for a while
       this.handlePollingError(error)
     }
+  }
+
+  adjustPollingInterval() {
+    // Slow down polling after initial burst
+    const currentInterval = this.refreshIntervalValue
+    const newInterval = Math.min(currentInterval + 1000, 10000) // Max 10 seconds
+    
+    if (newInterval !== currentInterval) {
+      console.log(`🔄 Adjusting polling interval from ${currentInterval}ms to ${newInterval}ms`)
+      this.refreshIntervalValue = newInterval
+      
+      // Restart interval with new timing
+      this.stopPolling()
+      this.startPolling()
+    }
+  }
+
+  updateLoadingProgress(percentage) {
+    const loadingContent = this.loadingStateTarget?.querySelector('.dashboard-loading-content')
+    if (loadingContent) {
+      const progressText = loadingContent.querySelector('.progress-text')
+      if (progressText) {
+        progressText.textContent = `Processing your data... ${percentage}% complete`
+      } else {
+        // Add progress text if it doesn't exist
+        const messageP = loadingContent.querySelector('p')
+        if (messageP) {
+          messageP.innerHTML = `Your YouTube data is being processed in the background. <br><span class="progress-text">Processing... ${percentage}% complete</span>`
+        }
+      }
+    }
+  }
+
+  completeLoading() {
+    console.log("📊 Loading complete - refreshing dashboard")
+    this.stopPolling()
+    
+    // Smooth fade out of loading overlay
+    if (this.hasLoadingStateTarget) {
+      this.loadingStateTarget.style.transition = 'opacity 0.5s ease-out'
+      this.loadingStateTarget.style.opacity = '0'
+      
+      setTimeout(() => {
+        // Refresh the page to show new data
+        window.location.reload()
+      }, 500)
+    } else {
+      // Immediate refresh if no loading target
+      window.location.reload()
+    }
+  }
+
+  handleAuthRequired() {
+    console.log("🔐 Authentication required - redirecting")
+    this.stopPolling()
+    window.location.href = '/auth/youtube?analytics=true'
   }
 
   hasDataBeenLoaded(kpis) {
