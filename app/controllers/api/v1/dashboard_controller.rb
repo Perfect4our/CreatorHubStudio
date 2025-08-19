@@ -3,6 +3,38 @@ module Api
     class DashboardController < ApplicationController
       before_action :authenticate_user!
       
+      # GET /api/v1/dashboard/kpi_summary
+      def kpi_summary
+        Rails.logger.info "[Dashboard::API] 📊 KPI summary request for user #{current_user.id}"
+        
+        begin
+          # Use 28-day period for KPI summary
+          period = params[:period] || '28'
+          channel = params[:channel] || 'all'
+          
+          setup_dashboard_filtering(period, channel)
+          
+          # Calculate KPIs
+          kpis = calculate_kpis_for_period(@days_count)
+          
+          render json: {
+            success: true,
+            kpi: kpis,
+            period: period,
+            timestamp: Time.current.iso8601
+          }
+          
+        rescue => e
+          Rails.logger.error "[Dashboard::API] ❌ Error fetching KPI summary: #{e.class} - #{e.message}"
+          Rails.logger.error e.backtrace.join("\n")
+          
+          render json: { 
+            success: false, 
+            error: "Failed to fetch KPI summary: #{e.message}"
+          }, status: 500
+        end
+      end
+
       # POST /api/v1/dashboard/update_period
       def update_period
         period = params[:period] || '28'

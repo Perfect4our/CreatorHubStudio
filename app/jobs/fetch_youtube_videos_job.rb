@@ -9,10 +9,16 @@ class FetchYoutubeVideosJob
     start_time = Time.current
     Rails.logger.info "[YouTube::VideosJob] 🎬 Starting video fetch for subscription #{subscription_id}"
     
-    # Find and validate subscription
-    subscription = Subscription.find_by(id: subscription_id)
+    # PRODUCTION FIX: Find and validate subscription with comprehensive checks
+    subscription = Subscription.find_by(id: subscription_id, active: true, platform: 'youtube')
     unless subscription
-      Rails.logger.info "[YouTube::VideosJob] ⏭️ Subscription #{subscription_id} not found (likely deleted/reconnected) - skipping job"
+      Rails.logger.info "[YouTube::VideosJob] ⏭️ Subscription #{subscription_id} not found or inactive - skipping job"
+      return
+    end
+    
+    # Validate user still exists
+    unless subscription.user&.present?
+      Rails.logger.error "[YouTube::VideosJob] ❌ Subscription #{subscription_id} has no valid user - skipping job"
       return
     end
     
@@ -25,6 +31,9 @@ class FetchYoutubeVideosJob
       Rails.logger.info "[YouTube::VideosJob] ⏸️ Subscription #{subscription_id} is inactive - skipping"
       return
     end
+    
+    # Broadcast job started
+    DataSyncChannel.broadcast_job_started(subscription.user_id, 'fetch_youtube_videos')
     
     Rails.logger.info "[YouTube::VideosJob] 📋 Found subscription: #{subscription.account_name} (Channel: #{subscription.channel_id})"
     Rails.logger.info "[YouTube::VideosJob] 🔑 Auth token present: #{subscription.auth_token.present?}"
@@ -114,10 +123,15 @@ class FetchYoutubeVideosJob
     
     # Broadcast completion to real-time dashboard
     if subscription
-      DataSyncChannel.broadcast_job_completion(subscription.user_id, 'youtube_videos', 'completed', {
+      DataSyncChannel.broadcast_video_fetch_completed(subscription.user_id, 'success', {
         videos_processed: upsert_count,
         errors: error_count,
-        duration: duration.round(2)
+        duration: duration.round(2),
+        videos_count: YoutubeVideo.where(subscription_id: subscription_id).count
+      })
+      DataSyncChannel.broadcast_job_completed(subscription.user_id, 'fetch_youtube_videos', 'success', {
+        videos_processed: upsert_count,
+        errors: error_count
       })
       DataSyncChannel.broadcast_data_ready(subscription.user_id, 'videos', true, {
         videos_count: YoutubeVideo.where(subscription_id: subscription_id).count
@@ -129,6 +143,16 @@ class FetchYoutubeVideosJob
     duration = Time.current - start_time
     Rails.logger.error "[YouTube::VideosJob] ❌ Fatal error after #{duration.round(2)}s for subscription #{subscription_id}: #{e.class.name} - #{e.message}"
     Rails.logger.error "[YouTube::VideosJob] Backtrace: #{e.backtrace.first(5).join('\n')}"
+    
+    # Broadcast failure
+    if subscription
+      DataSyncChannel.broadcast_video_fetch_completed(subscription.user_id, 'failed', {
+        error: e.message,
+        duration: duration.round(2)
+      })
+      DataSyncChannel.broadcast_job_failed(subscription.user_id, 'fetch_youtube_videos', e.message)
+      Rails.logger.info "[YouTube::VideosJob] 📡 Broadcasted videos failure to user #{subscription.user_id}"
+    end
     
     # Handle specific error types
     case e

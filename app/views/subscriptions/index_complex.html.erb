@@ -30,10 +30,10 @@
           </div>
         <% else %>
           <div class="flex flex-row gap-4 flex-wrap items-center justify-start mb-6">
-            <%= link_to auth_youtube_path(analytics: true), class: "btn btn-primary" do %>
+            <%= link_to auth_youtube_path(analytics: true), class: "btn btn-primary", data: { turbo: false } do %>
               <i class="fab fa-youtube me-2"></i>Connect YouTube
             <% end %>
-            <%= link_to auth_tiktok_path, class: "btn btn-outline-primary" do %>
+            <%= link_to auth_tiktok_path, class: "btn btn-outline-primary", data: { turbo: false } do %>
               <i class="fab fa-tiktok me-2"></i>Connect TikTok
             <% end %>
           </div>
@@ -228,13 +228,13 @@
               <div class="col-md-8">
                 <div class="row g-3">
                   <div class="col-md-6">
-                    <%= link_to auth_youtube_path(analytics: true), class: "btn btn-outline-danger btn-lg w-100" do %>
+                    <%= link_to auth_youtube_path(analytics: true), class: "btn btn-outline-danger btn-lg w-100", data: { turbo: false } do %>
                       <i class="fab fa-youtube fa-2x d-block mb-2"></i>
                       Connect YouTube
                     <% end %>
                   </div>
                   <div class="col-md-6">
-                    <%= link_to auth_tiktok_path, class: "btn btn-outline-dark btn-lg w-100" do %>
+                    <%= link_to auth_tiktok_path, class: "btn btn-outline-dark btn-lg w-100", data: { turbo: false } do %>
                       <i class="fab fa-tiktok fa-2x d-block mb-2"></i>
                       Connect TikTok
                     <% end %>

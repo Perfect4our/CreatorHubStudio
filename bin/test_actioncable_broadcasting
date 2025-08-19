@@ -1,0 +1,87 @@
+#!/usr/bin/env ruby
+# Script to test ActionCable broadcasting
+
+require_relative '../config/environment'
+
+puts "=== ActionCable Broadcasting Test ==="
+puts
+
+# Find user
+user_email = 'perfect4ouryt@gmail.com'
+user = User.find_by(email: user_email)
+
+if user.nil?
+  puts "❌ User not found with email: #{user_email}"
+  exit 1
+end
+
+puts "🔍 Found user: #{user.email} (ID: #{user.id})"
+puts
+
+# Test 1: Manually broadcast the same message the job sends
+puts "📡 Test 1: Manually broadcasting analytics completion..."
+
+begin
+  # Simulate what the job does
+  DataSyncChannel.broadcast_job_completion(user.id, 'youtube_analytics', 'completed')
+  DataSyncChannel.broadcast_data_ready(user.id, 'views', true)
+  
+  puts "✅ Successfully broadcasted messages:"
+  puts "   - Job completion: 'youtube_analytics' completed"
+  puts "   - Data ready: 'views' ready = true"
+  puts
+rescue => e
+  puts "❌ Broadcasting failed: #{e.message}"
+  puts
+end
+
+# Test 2: Check ActionCable server status
+puts "🔌 Test 2: ActionCable server status..."
+
+begin
+  server = ActionCable.server
+  puts "✅ ActionCable server available: #{server.class.name}"
+  puts "   - Connections count: #{server.connections.size rescue 'unknown'}"
+  puts
+rescue => e
+  puts "❌ ActionCable server issue: #{e.message}"
+  puts
+end
+
+# Test 3: Check if DataSyncChannel is loaded
+puts "📺 Test 3: DataSyncChannel class status..."
+
+begin
+  puts "✅ DataSyncChannel loaded: #{DataSyncChannel.class.name}"
+  puts "   - Available methods: #{DataSyncChannel.singleton_methods.select { |m| m.to_s.include?('broadcast') }}"
+  puts
+rescue => e
+  puts "❌ DataSyncChannel issue: #{e.message}"
+  puts
+end
+
+# Test 4: Try a direct broadcast
+puts "📢 Test 4: Direct ActionCable broadcast..."
+
+begin
+  ActionCable.server.broadcast("data_sync_#{user.id}", {
+    type: 'test_message',
+    message: 'Hello from debug script!',
+    timestamp: Time.current.iso8601
+  })
+  
+  puts "✅ Direct broadcast sent to channel: data_sync_#{user.id}"
+  puts "   - Message type: 'test_message'"
+  puts "   - If you have the dashboard open with dev tools, you should see this message"
+  puts
+rescue => e
+  puts "❌ Direct broadcast failed: #{e.message}"
+  puts
+end
+
+puts "🎯 Next steps:"
+puts "1. 📱 Open your dashboard with browser dev tools (F12)"
+puts "2. 🔍 Look in console for ActionCable connection messages"
+puts "3. 📡 You should see a 'test_message' in the console if ActionCable is working"
+puts "4. 🔄 If no messages appear, ActionCable connection is broken"
+puts

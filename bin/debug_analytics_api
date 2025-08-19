@@ -1,0 +1,150 @@
+#!/usr/bin/env ruby
+require_relative "../config/environment"
+
+puts "🔍 DEBUG: Analytics Data Sources"
+puts "=" * 50
+
+user = User.find(1)
+puts "📤 User: #{user.email} (ID: #{user.id})"
+
+puts "\n🔍 DataSyncChannel Logic (what ActionCable reports):"
+# This is the exact logic from DataSyncChannel
+youtube_subs = user.subscriptions.where(platform: 'youtube', active: true)
+puts "YouTube subscriptions found: #{youtube_subs.count}"
+
+if youtube_subs.any?
+  subscription_ids = youtube_subs.pluck(:id)
+  puts "Subscription IDs: #{subscription_ids}"
+  
+  date_range = 28.days.ago.to_date..1.day.ago.to_date
+  puts "Date range: #{date_range.first} to #{date_range.last}"
+  
+  metrics_count = YoutubeDailyMetric.where(
+    subscription_id: subscription_ids,
+    analytics_date: date_range
+  ).count
+  
+  puts "YoutubeDailyMetric count: #{metrics_count}"
+  puts "Ready status: #{metrics_count > 0}"
+  
+  # Sample metrics
+  sample_metrics = YoutubeDailyMetric.where(
+    subscription_id: subscription_ids,
+    analytics_date: date_range
+  ).limit(3)
+  
+  puts "\n📊 Sample YoutubeDailyMetric records:"
+  sample_metrics.each do |metric|
+    puts "  Date: #{metric.analytics_date}, Views: #{metric.views}, Sub ID: #{metric.subscription_id}"
+  end
+else
+  puts "❌ No YouTube subscriptions found"
+end
+
+puts "\n🔍 Analytics API Logic (what the controller actually checks):"
+# This simulates what the analytics controller does
+subscription = user.subscriptions.where(platform: 'youtube', active: true).first
+
+if subscription
+  puts "Subscription found: ID #{subscription.id}"
+  
+  start_date = 28.days.ago.to_date
+  end_date = 1.day.ago.to_date
+  puts "Date range: #{start_date} to #{end_date}"
+  
+  # Check daily_view_trackings (what analytics controller uses FIRST)
+  trackings = subscription.daily_view_trackings
+                         .where(tracked_date: start_date..end_date)
+                         .order(:tracked_date)
+  
+  puts "\n📊 DailyViewTracking records (what analytics API uses):"
+  puts "  Count: #{trackings.count}"
+  
+  if trackings.any?
+    puts "  ✅ Found trackings - this is what analytics API will use"
+    sample_trackings = trackings.limit(3)
+    sample_trackings.each do |tracking|
+      puts "    Date: #{tracking.tracked_date}, Views: #{tracking.daily_view_gain}"
+    end
+  else
+    puts "  ❌ No DailyViewTracking found - API will use fallback logic"
+    
+    # Check daily_stats fallback
+    daily_stats = DailyStat.where(
+      subscription_id: subscription.id,
+      date: start_date..end_date
+    ).order(:date)
+    
+    puts "\n📊 DailyStat records (analytics API fallback):"
+    puts "  Count: #{daily_stats.count}"
+    
+    if daily_stats.any?
+      puts "  ✅ Found daily_stats"
+      sample_stats = daily_stats.limit(3)
+      sample_stats.each do |stat|
+        puts "    Date: #{stat.date}, Views: #{stat.views}"
+      end
+    else
+      puts "  ❌ No DailyStat found either"
+    end
+  end
+end
+
+puts "\n🔍 Analytics Controller Step-by-Step Logic:"
+# Simulate the exact analytics controller logic
+
+# Set up variables like analytics controller
+period = 'last_28'
+days_count = period == 'last_28' ? 28 : (period == 'last_7' ? 7 : 0)
+
+puts "Period: #{period}, Days: #{days_count}"
+
+start_date = days_count.days.ago.to_date
+end_date = Date.current
+
+puts "Controller date range: #{start_date} to #{end_date}"
+
+# Initialize arrays like controller does
+dates = (start_date..end_date).map { |date| date.strftime('%Y-%m-%d') }
+views_data = Array.new(dates.length, 0)
+
+puts "Generated #{dates.length} dates: #{dates[0..2]}...#{dates[-3..-1]}"
+puts "Initialized views_data array with #{views_data.length} zeros"
+
+# Process subscription like controller does
+subscription = user.subscriptions.where(platform: 'youtube', active: true).first
+
+if subscription
+  puts "\nProcessing subscription ID: #{subscription.id}"
+  
+  trackings = subscription.daily_view_trackings
+                         .where(tracked_date: start_date..end_date)
+                         .order(:tracked_date)
+  
+  puts "Found #{trackings.count} trackings for date range"
+  
+  if trackings.any?
+    puts "\nMapping tracking data to views_data array:"
+    trackings.each_with_index do |tracking, idx|
+      date_str = tracking.tracked_date.strftime('%Y-%m-%d')
+      date_index = dates.index(date_str)
+      view_gain = tracking.daily_view_gain || 0
+      
+      if date_index
+        views_data[date_index] += view_gain
+        puts "  #{idx+1}. #{date_str} -> index #{date_index}, views: #{view_gain}" if idx < 5
+      else
+        puts "  #{idx+1}. #{date_str} -> NOT FOUND in dates array!" if idx < 5
+      end
+    end
+    
+    puts "..." if trackings.count > 5
+    puts "\n✅ Final views_data (first 10): #{views_data[0..9]}"
+    puts "Total views in array: #{views_data.sum}"
+    puts "Non-zero entries: #{views_data.count { |v| v > 0 }}"
+  end
+end
+
+puts "\n🔍 Expected vs Actual:"
+puts "Expected: Real view data from 27 DailyViewTracking records"
+puts "Got: #{views_data.any? ? 'Data processed successfully!' : 'Empty array - something went wrong'}"

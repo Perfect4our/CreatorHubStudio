@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2025_08_13_214640) do
+ActiveRecord::Schema[8.0].define(version: 2025_08_18_185440) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -123,13 +123,16 @@ ActiveRecord::Schema[8.0].define(version: 2025_08_13_214640) do
     t.float "hourly_subscriber_velocity"
     t.datetime "last_velocity_check"
     t.string "google_account_id"
+    t.boolean "initial_sync_needed", default: true, null: false
     t.index ["last_analytics_sync"], name: "index_subscriptions_on_last_analytics_sync"
     t.index ["token_refresh_failures"], name: "index_subscriptions_on_token_refresh_failures"
     t.index ["user_id", "active"], name: "index_subscriptions_on_user_and_active"
     t.index ["user_id", "google_account_id", "platform"], name: "idx_subscriptions_user_google_platform"
     t.index ["user_id", "platform", "active"], name: "index_subscriptions_on_user_platform_active"
     t.index ["user_id", "platform", "channel_id"], name: "index_subscriptions_on_user_platform_channel", unique: true
+    t.index ["user_id", "platform", "channel_id"], name: "index_subscriptions_unique_active_per_user_platform_channel", unique: true, where: "(active = true)"
     t.index ["user_id", "platform"], name: "index_subscriptions_on_user_platform"
+    t.index ["user_id", "platform"], name: "index_subscriptions_unique_active_youtube_per_user", unique: true, where: "((active = true) AND ((platform)::text = 'youtube'::text))"
     t.index ["user_id"], name: "index_subscriptions_on_user_id"
   end
 

@@ -7,6 +7,7 @@ import chatSystemController from "controllers/chat_system_controller";
 import TimePeriodController from "controllers/time_period_controller";
 import subscriberCountdownController from "controllers/subscriber_countdown_controller";
 import dashboardToolbarController from "controllers/dashboard_toolbar_controller";
+import realtimeDashboardController from "controllers/realtime_dashboard_controller";
 
 // Glass homepage animation controllers
 import revealController from "controllers/reveal_controller";
@@ -24,6 +25,7 @@ application.register("chat-system", chatSystemController);
 application.register("time-period", TimePeriodController);
 application.register("subscriber-countdown", subscriberCountdownController);
 application.register("dashboard-toolbar", dashboardToolbarController);
+application.register("realtime-dashboard", realtimeDashboardController);
 
 // Register glass homepage controllers
 application.register("reveal", revealController);

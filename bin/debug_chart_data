@@ -1,0 +1,105 @@
+#!/usr/bin/env ruby
+# Debug script for chart data flow
+
+require_relative '../config/environment'
+
+puts "=== Chart Data Debug ==="
+puts
+
+# Find user and subscription
+user = User.find_by(email: 'perfect4ouryt@gmail.com')
+exit 1 unless user
+
+subscription = user.subscriptions.active.find_by(platform: 'youtube')
+exit 1 unless subscription
+
+puts "User: #{user.email}"
+puts "Subscription: #{subscription.account_name} (##{subscription.id})"
+puts
+
+# Check the date range the service uses
+end_date = Date.yesterday
+start_date = end_date - 27.days
+puts "Service Date Range: #{start_date} to #{end_date}"
+puts
+
+# 1. Check raw database records
+puts "=== RAW DATABASE RECORDS ==="
+metrics = YoutubeDailyMetric.where(subscription_id: subscription.id, analytics_date: start_date..end_date)
+                           .order(:analytics_date)
+
+puts "Found #{metrics.count} database records:"
+metrics.each do |metric|
+  puts "  #{metric.analytics_date}: views=#{metric.views}, api_status=#{metric.api_status}, subs=#{metric.subscribers}, revenue=#{metric.revenue}"
+end
+puts
+
+# 2. Clear cache and check service output
+puts "=== CLEARING CACHE ==="
+cache_key = "yt_estimates_#{subscription.id}_28_#{end_date.strftime('%Y%m%d')}"
+Rails.cache.delete(cache_key)
+puts "Cleared cache key: #{cache_key}"
+puts
+
+# 3. Check what the service returns
+puts "=== SERVICE OUTPUT ==="
+begin
+  chart_data = YoutubeDailyMetricsService.get_last_28_days_with_estimates_for_subscription(subscription)
+  puts "Service returned #{chart_data.length} data points:"
+  
+  if chart_data.any?
+    chart_data.each do |point|
+      puts "  #{point[:date]}: views=#{point[:views]}, estimated=#{point[:estimated]}"
+    end
+    
+    total_views = chart_data.sum { |p| p[:views] || 0 }
+    puts "\nTotal views from service: #{total_views}"
+  else
+    puts "  NO DATA RETURNED!"
+  end
+rescue => e
+  puts "Service ERROR: #{e.message}"
+  puts e.backtrace.first(3)
+end
+puts
+
+# 4. Check what dashboard controller would get
+puts "=== DASHBOARD CONTROLLER OUTPUT ==="
+begin
+  youtube_subscriptions = user.subscriptions.active.where(platform: 'youtube')
+  
+  if youtube_subscriptions.any?
+    subscription = youtube_subscriptions.first
+    chart_data_with_estimates = YoutubeDailyMetricsService.get_last_28_days_with_estimates_for_subscription(subscription)
+    
+    # Convert to dashboard format
+    points = chart_data_with_estimates.map do |point|
+      {
+        "date" => point[:date].strftime("%Y-%m-%d"),
+        "views" => point[:views].to_i,
+        "estimated" => point[:estimated] || false
+      }
+    end
+    
+    puts "Dashboard would get #{points.length} chart points:"
+    points.each do |point|
+      puts "  #{point['date']}: #{point['views']} views (estimated: #{point['estimated']})"
+    end
+    
+    total_views = points.sum { |p| p['views'] }
+    puts "\nTotal views for dashboard: #{total_views}"
+  end
+rescue => e
+  puts "Dashboard ERROR: #{e.message}"
+  puts e.backtrace.first(3)
+end
+puts
+
+# 5. Check if any cache is interfering
+puts "=== CACHE CHECK ==="
+puts "Clearing all related caches..."
+Rails.cache.clear
+puts "All caches cleared"
+puts
+
+puts "=== Debug Complete ==="

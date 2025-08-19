@@ -127,8 +127,9 @@ Rails.application.routes.draw do
       # Platform insights endpoints
       get 'platform_insights', to: 'platform_insights#index'
       
-      # Dashboard time period updates
+      # Dashboard endpoints
       post 'dashboard/update_period', to: 'dashboard#update_period'
+      get 'dashboard/kpi_summary', to: 'dashboard#kpi_summary'
       
       # Share links for dashboard
       resources :share_links, only: [:show, :create, :destroy] do

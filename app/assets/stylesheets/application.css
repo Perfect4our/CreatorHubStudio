@@ -12,6 +12,7 @@
  *= require dashboard_empty_state
  *= require chart_animations
  *= require skeleton_loaders
+ *= require realtime_loading
  */
 
 /* ===== GLOBAL APPLICATION STYLES ===== */

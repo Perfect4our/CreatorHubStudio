@@ -1,0 +1,92 @@
+#!/usr/bin/env ruby
+# Compare date ranges between debug script and dashboard controller
+
+require_relative '../config/environment'
+
+puts "=== Date Range Comparison ==="
+puts
+
+user = User.find_by(email: 'perfect4ouryt@gmail.com')
+exit 1 unless user
+
+subscription = user.subscriptions.active.find_by(platform: 'youtube')
+exit 1 unless subscription
+
+puts "User: #{user.email}"
+puts "Subscription: #{subscription.account_name} (##{subscription.id})"
+puts
+
+# 1. Debug script approach (YoutubeDailyMetricsService)
+puts "=== DEBUG SCRIPT APPROACH ==="
+service_end_date = Date.yesterday
+service_start_date = service_end_date - 27.days
+puts "Service date range: #{service_start_date} to #{service_end_date}"
+
+service_data = YoutubeDailyMetricsService.get_last_28_days_with_estimates_for_subscription(subscription)
+service_total = service_data.sum { |point| point[:views] || 0 }
+puts "Service data points: #{service_data.length}"
+puts "Service total views: #{service_total}"
+puts
+
+# 2. Controller approach (DATE_RANGES)
+puts "=== CONTROLLER APPROACH ==="
+date_range = 28.days.ago.to_date..1.day.ago.to_date
+controller_start_date = date_range.first
+controller_end_date = date_range.last
+puts "Controller date range: #{controller_start_date} to #{controller_end_date}"
+
+# Simulate what the controller does
+youtube_subscriptions = user.subscriptions.active.where(platform: 'youtube')
+if youtube_subscriptions.any?
+  subscription = youtube_subscriptions.first
+  chart_data_with_estimates = YoutubeDailyMetricsService.get_last_28_days_with_estimates_for_subscription(subscription)
+  
+  # Convert to dashboard format (same as controller)
+  points = chart_data_with_estimates.map do |point|
+    {
+      "date" => point[:date].strftime("%Y-%m-%d"),
+      "views" => point[:views].to_i,
+      "estimated" => point[:estimated] || false
+    }
+  end
+  
+  controller_total = points.sum { |p| p['views'] }
+  puts "Controller chart points: #{points.length}"
+  puts "Controller total views: #{controller_total}"
+end
+puts
+
+# 3. Check if date ranges are the same
+puts "=== COMPARISON ==="
+puts "Service dates: #{service_start_date} to #{service_end_date}"
+puts "Controller dates: #{controller_start_date} to #{controller_end_date}"
+puts "Date ranges match: #{service_start_date == controller_start_date && service_end_date == controller_end_date}"
+puts "Service total: #{service_total}"
+puts "Controller total: #{controller_total rescue 'N/A'}"
+puts
+
+# 4. Check raw database for different date ranges
+puts "=== RAW DATABASE COMPARISON ==="
+
+# Service date range
+service_metrics = YoutubeDailyMetric.where(
+  subscription_id: subscription.id,
+  analytics_date: service_start_date..service_end_date
+).order(:analytics_date)
+
+puts "Service range (#{service_start_date} to #{service_end_date}):"
+puts "  Records: #{service_metrics.count}"
+puts "  Total views: #{service_metrics.sum(:views)}"
+
+# Controller date range  
+controller_metrics = YoutubeDailyMetric.where(
+  subscription_id: subscription.id,
+  analytics_date: controller_start_date..controller_end_date
+).order(:analytics_date)
+
+puts "Controller range (#{controller_start_date} to #{controller_end_date}):"
+puts "  Records: #{controller_metrics.count}"
+puts "  Total views: #{controller_metrics.sum(:views)}"
+
+puts
+puts "=== Debug Complete ==="

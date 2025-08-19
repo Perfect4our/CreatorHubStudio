@@ -1,0 +1,94 @@
+#!/usr/bin/env ruby
+# Script to safely clear YouTube data for testing loading animations
+
+require_relative '../config/environment'
+
+puts "=== YouTube Data Clearing for Testing ==="
+puts
+
+# Find user
+user_email = 'perfect4ouryt@gmail.com'
+user = User.find_by(email: user_email)
+
+if user.nil?
+  puts "❌ User not found with email: #{user_email}"
+  exit 1
+end
+
+puts "🔍 Found user: #{user.email} (ID: #{user.id})"
+puts
+
+# Find YouTube subscriptions
+youtube_subscriptions = user.subscriptions.where(platform: 'youtube')
+
+if youtube_subscriptions.empty?
+  puts "❌ No YouTube subscriptions found for this user"
+  exit 1
+end
+
+youtube_subscriptions.each do |subscription|
+  puts "📺 Processing subscription: #{subscription.account_name} (ID: #{subscription.id})"
+  puts "   Channel ID: #{subscription.channel_id}"
+  puts
+  
+  # Count data before deletion
+  analytics_count = AnalyticsSnapshot.where(subscription: subscription).count
+  daily_metrics_count = YoutubeDailyMetric.where(subscription_id: subscription.id).count
+  videos_count = YoutubeVideo.where(subscription: subscription).count
+  analytics_data_count = YoutubeAnalyticsData.where(subscription_id: subscription.id).count
+  
+  puts "📊 Current data counts:"
+  puts "   Analytics snapshots: #{analytics_count}"
+  puts "   Daily metrics: #{daily_metrics_count}"
+  puts "   Videos: #{videos_count}"
+  puts "   Raw analytics data: #{analytics_data_count}"
+  puts
+  
+  # Clear the data (but keep the subscription and auth tokens)
+  puts "🧹 Clearing data..."
+  
+  # Clear analytics snapshots
+  AnalyticsSnapshot.where(subscription: subscription).delete_all
+  puts "   ✅ Cleared analytics snapshots"
+  
+  # Clear daily metrics
+  YoutubeDailyMetric.where(subscription_id: subscription.id).delete_all
+  puts "   ✅ Cleared daily metrics"
+  
+  # Clear videos
+  YoutubeVideo.where(subscription: subscription).delete_all
+  puts "   ✅ Cleared videos"
+  
+  # Clear raw analytics data
+  YoutubeAnalyticsData.where(subscription_id: subscription.id).delete_all
+  puts "   ✅ Cleared raw analytics data"
+  
+  # Reset job flags to trigger initial jobs again
+  subscription.update!(
+    initial_jobs_enqueued: false,
+    last_synced_at: nil
+  )
+  puts "   ✅ Reset job flags (initial_jobs_enqueued: false)"
+  puts
+end
+
+# Clear relevant cache entries
+puts "🗑️  Clearing cache..."
+Rails.cache.delete_matched("yt_estimates_*")
+Rails.cache.delete_matched("youtube_*")
+puts "   ✅ Cleared YouTube cache entries"
+puts
+
+puts "🎉 YouTube data cleared successfully!"
+puts
+puts "Next steps to test loading animations:"
+puts "1. 📱 Go to your dashboard - you should see 'Connect YouTube' state"
+puts "2. 🔗 Click 'Connect YouTube Account' and complete OAuth"
+puts "3. 📊 Watch the dashboard as jobs run and data loads:"
+puts "   - Initial: Loading states and empty charts"
+puts "   - 0-30s: Analytics data appears (KPIs populate)"
+puts "   - 30-60s: Chart data appears"
+puts "   - 60s+: Video list populates"
+puts "4. 🎬 You'll see loading animations throughout this process"
+puts
+puts "💡 Tip: Keep browser dev tools open to see job progress logs!"

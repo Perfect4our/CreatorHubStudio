@@ -4,9 +4,28 @@ import consumer from "channels/consumer"
 class DataSyncManager {
   constructor() {
     this.subscription = null
+    this.checkInterval = null
     this.callbacks = {
+      // Data status events
       views_data_status: [],
       videos_data_status: [],
+      kpi_data_updated: [],
+      live_subscriber_update: [],
+      
+      // Job events
+      job_started: [],
+      job_completed: [],
+      job_failed: [],
+      analytics_job_completed: [],
+      video_fetch_completed: [],
+      
+      // Platform events
+      platform_connected: [],
+      platform_disconnected: [],
+      platform_error: [],
+      token_expired: [],
+      
+      // Legacy support
       job_completion: []
     }
   }
@@ -25,8 +44,11 @@ class DataSyncManager {
       {
         connected: () => {
           console.log('[DataSync] Connected to data sync channel')
-          // Request initial status
-          this.requestStatus()
+          // Request initial status with short delay to let connection settle
+          setTimeout(() => {
+            this.requestStatus()
+            console.log('[DataSync] Initial status requested')
+          }, 500)
         },
 
         disconnected: () => {
@@ -110,8 +132,22 @@ class DataSyncManager {
     }
   }
 
-  // Start periodic status checks
-  startPeriodicChecks(intervalMs = 5000) {
+  checkKpiData() {
+    if (this.subscription) {
+      this.subscription.send({ action: 'check_kpi_data' })
+      console.log('[DataSync] Checking KPI data status')
+    }
+  }
+
+  checkSubscriberData() {
+    if (this.subscription) {
+      this.subscription.send({ action: 'check_subscriber_data' })
+      console.log('[DataSync] Checking subscriber data status')
+    }
+  }
+
+  // Start periodic status checks (optimized for faster response)
+  startPeriodicChecks(intervalMs = 2500) {
     if (this.checkInterval) {
       clearInterval(this.checkInterval)
     }
@@ -137,8 +173,26 @@ class DataSyncManager {
     this.stopPeriodicChecks()
     this.unsubscribe()
     this.callbacks = {
+      // Data status events
       views_data_status: [],
       videos_data_status: [],
+      kpi_data_updated: [],
+      live_subscriber_update: [],
+      
+      // Job events
+      job_started: [],
+      job_completed: [],
+      job_failed: [],
+      analytics_job_completed: [],
+      video_fetch_completed: [],
+      
+      // Platform events
+      platform_connected: [],
+      platform_disconnected: [],
+      platform_error: [],
+      token_expired: [],
+      
+      // Legacy support
       job_completion: []
     }
   }

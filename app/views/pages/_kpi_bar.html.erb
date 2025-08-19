@@ -1,38 +1,58 @@
-<div class="row mb-3">
-  <!-- KPI Cards - Always shown, full-screen loading overlay will handle loading state -->
+<!-- Real-time KPI Cards with unified loading system -->
+<div class="row mb-3" 
+     data-controller="realtime-kpi" 
+     data-realtime-kpi-user-id-value="<%= current_user.id %>"
+     data-realtime-kpi-theme-value="<%= dashboard_page? ? (cookies[:theme] == 'dark' ? 'dark' : 'light') : 'light' %>">
+  
+  <!-- Views Card -->
   <div class="col-md-3">
-    <div class="card bg-light-subtle text-dark p-3 border border-success border-2 shadow-sm" data-kpi="views">
-      <div class="fw-semibold text-uppercase small mb-1">Views</div>
-      <div class="h5 mb-1 kpi-value"><%= number_with_delimiter(@kpi[:views]) %></div>
-      <div class="small kpi-change text-muted mt-1"><i class="fas fa-minus me-1"></i>0%</div>
-      <div class="small text-success mt-1"><i class="fas fa-circle me-1"></i>Live</div>
+    <div class="card bg-light-subtle text-dark p-3 border border-success border-2 shadow-sm kpi-card realtime-loading-container" 
+         data-realtime-kpi-target="views">
+      <div class="realtime-content">
+        <div class="fw-semibold text-uppercase small mb-1">Views</div>
+        <div class="h5 mb-1 kpi-value"><%= number_with_delimiter(@kpi[:views]) %></div>
+        <div class="small kpi-change text-muted mt-1"><i class="fas fa-minus me-1"></i>0%</div>
+        <div class="small text-success mt-1"><i class="fas fa-circle me-1"></i>Live</div>
+      </div>
     </div>
   </div>
 
+  <!-- Watch Time Card -->
   <div class="col-md-3">
-    <div class="card bg-light-subtle text-dark p-3 shadow-sm" data-kpi="watch_time">
-      <div class="fw-semibold text-uppercase small mb-1">Watch Time</div>
-      <div class="h5 mb-1 kpi-value"><%= number_with_precision(@kpi[:watch_hours], precision: 1) %>h</div>
-      <div class="small kpi-change text-muted mt-1"><i class="fas fa-minus me-1"></i>0%</div>
-      <div class="small text-success mt-1"><i class="fas fa-circle me-1"></i>Live</div>
+    <div class="card bg-light-subtle text-dark p-3 shadow-sm kpi-card realtime-loading-container" 
+         data-realtime-kpi-target="watchTime">
+      <div class="realtime-content">
+        <div class="fw-semibold text-uppercase small mb-1">Watch Time</div>
+        <div class="h5 mb-1 kpi-value"><%= number_with_precision(@kpi[:watch_hours], precision: 1) %>h</div>
+        <div class="small kpi-change text-muted mt-1"><i class="fas fa-minus me-1"></i>0%</div>
+        <div class="small text-success mt-1"><i class="fas fa-circle me-1"></i>Live</div>
+      </div>
     </div>
   </div>
 
+  <!-- Subscribers Card -->
   <div class="col-md-3">
-    <div class="card bg-light-subtle text-dark p-3 shadow-sm" data-kpi="subscribers">
-      <div class="fw-semibold text-uppercase small mb-1">Subscribers</div>
-      <div class="h5 mb-1 kpi-value">+<%= number_with_delimiter(@kpi[:subs]) %></div>
-      <div class="small kpi-change text-muted mt-1"><i class="fas fa-minus me-1"></i>0%</div>
-      <div class="small text-success mt-1"><i class="fas fa-circle me-1"></i>Live</div>
+    <div class="card bg-light-subtle text-dark p-3 shadow-sm kpi-card realtime-loading-container" 
+         data-realtime-kpi-target="subscribers">
+      <div class="realtime-content">
+        <div class="fw-semibold text-uppercase small mb-1">Subscribers</div>
+        <div class="h5 mb-1 kpi-value">+<%= number_with_delimiter(@kpi[:subs]) %></div>
+        <div class="small kpi-change text-muted mt-1"><i class="fas fa-minus me-1"></i>0%</div>
+        <div class="small text-success mt-1"><i class="fas fa-circle me-1"></i>Live</div>
+      </div>
     </div>
   </div>
 
+  <!-- Revenue Card -->
   <div class="col-md-3">
-    <div class="card bg-light-subtle text-dark p-3 shadow-sm" data-kpi="revenue">
-      <div class="fw-semibold text-uppercase small mb-1">Est. Revenue</div>
-      <div class="h5 mb-1 kpi-value">$<%= number_with_precision(@kpi[:revenue], precision: 2) %></div>
-      <div class="small kpi-change text-muted mt-1"><i class="fas fa-minus me-1"></i>0%</div>
-      <div class="small text-success mt-1"><i class="fas fa-circle me-1"></i>Live</div>
+    <div class="card bg-light-subtle text-dark p-3 shadow-sm kpi-card realtime-loading-container" 
+         data-realtime-kpi-target="revenue">
+      <div class="realtime-content">
+        <div class="fw-semibold text-uppercase small mb-1">Est. Revenue</div>
+        <div class="h5 mb-1 kpi-value">$<%= number_with_precision(@kpi[:revenue], precision: 2) %></div>
+        <div class="small kpi-change text-muted mt-1"><i class="fas fa-minus me-1"></i>0%</div>
+        <div class="small text-success mt-1"><i class="fas fa-circle me-1"></i>Live</div>
+      </div>
     </div>
   </div>
 </div> 

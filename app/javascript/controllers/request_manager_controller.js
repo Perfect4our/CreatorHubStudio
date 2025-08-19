@@ -190,6 +190,12 @@ export default class extends Controller {
       return
     }
 
+    // Skip OAuth/auth links - let them navigate naturally
+    if (button.href && (button.href.includes('/auth/') || button.href.includes('oauth') || button.href.includes('accounts.google.com'))) {
+      console.log("🔐 Skipping OAuth link - letting browser navigate:", button.href)
+      return
+    }
+
     const buttonId = this.getElementId(button)
     
     // Prevent rapid clicking

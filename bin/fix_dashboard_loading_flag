@@ -1,0 +1,29 @@
+#!/usr/bin/env ruby
+
+require_relative '../config/environment'
+
+puts "🔧 FIXING DASHBOARD LOADING FLAG IN PAGES CONTROLLER"
+puts "=================================================="
+
+# Read the current file
+file_path = 'app/controllers/pages_controller.rb'
+content = File.read(file_path)
+
+# Find the line where any_subscription_needs_jobs is set
+search_text = "      end\n      \n      # Enqueue initial jobs for subscriptions"
+replacement_text = "      end\n      \n      # Set dashboard loading state based on job requirements\n      @dashboard_should_force_loading = any_subscription_needs_jobs\n      Rails.logger.info \"[Dashboard] Force loading state: \#{@dashboard_should_force_loading} (\#{any_subscription_needs_jobs ? 'jobs needed' : 'no jobs needed'})\"\n      \n      # Enqueue initial jobs for subscriptions"
+
+if content.include?(search_text)
+  content.gsub!(search_text, replacement_text)
+  File.write(file_path, content)
+  puts "✅ Added @dashboard_should_force_loading variable to PagesController"
+  puts "📍 Dashboard will now correctly detect when initial loading is needed"
+else
+  puts "⚠️  Code pattern not found or already updated"
+end
+
+puts ""
+puts "🎯 This fix ensures the React component gets the correct forceInitialLoading flag"
+puts "   when jobs are enqueued during reconnection scenarios"
+puts ""
+puts "🚀 Next steps: Restart your servers and test disconnect/reconnect flow"

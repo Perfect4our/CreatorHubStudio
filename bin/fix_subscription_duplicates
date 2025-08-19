@@ -1,0 +1,80 @@
+#!/usr/bin/env ruby
+
+require_relative '../config/environment'
+
+puts "🔧 PRODUCTION SUBSCRIPTION DUPLICATE FIX"
+puts "========================================"
+puts "This script fixes multiple active YouTube subscriptions per user"
+puts "and ensures data consistency for production deployment."
+puts ""
+
+fixed_users = 0
+total_duplicates_removed = 0
+
+User.find_each do |user|
+  youtube_subs = user.subscriptions.where(platform: 'youtube', active: true)
+  
+  next if youtube_subs.count <= 1
+  
+  puts "🚨 User #{user.id} (#{user.email}) has #{youtube_subs.count} active YouTube subscriptions:"
+  
+  # Show all subscriptions with data counts
+  youtube_subs.each do |sub|
+    metrics_count = YoutubeDailyMetric.where(subscription_id: sub.id).count
+    videos_count = YoutubeVideo.where(subscription_id: sub.id).count
+    trackings_count = DailyViewTracking.where(subscription_id: sub.id).count
+    puts "  📊 ID: #{sub.id}, Name: #{sub.display_name}, Channel: #{sub.channel_id}"
+    puts "      Data: #{metrics_count} metrics, #{videos_count} videos, #{trackings_count} trackings"
+    puts "      Created: #{sub.created_at}, Synced: #{sub.last_synced_at}"
+  end
+  
+  # Find the subscription with the most recent data
+  best_subscription = youtube_subs.joins(:youtube_daily_metrics)
+                                 .group('subscriptions.id')
+                                 .order('MAX(youtube_daily_metrics.analytics_date) DESC')
+                                 .first
+  
+  if best_subscription.nil?
+    # Fallback: most recently created if no metrics
+    best_subscription = youtube_subs.order(:created_at).last
+    puts "  🔄 No metrics found, using most recent subscription: #{best_subscription.id}"
+  else
+    puts "  ✅ Best subscription (most recent data): #{best_subscription.id}"
+  end
+  
+  # Mark others as inactive
+  duplicates_to_remove = youtube_subs.where.not(id: best_subscription.id)
+  puts "  🗑️  Marking #{duplicates_to_remove.count} duplicates as inactive:"
+  
+  duplicates_to_remove.each do |duplicate|
+    puts "    ❌ Deactivating subscription #{duplicate.id} (#{duplicate.display_name})"
+    duplicate.update!(
+      active: false, 
+      inactive_at: Time.current,
+      inactive_reason: 'duplicate_removed_production_fix'
+    )
+    total_duplicates_removed += 1
+  end
+  
+  # Ensure the best subscription is properly configured
+  best_subscription.update!(
+    initial_sync_needed: false,
+    last_synced_at: Time.current
+  )
+  
+  puts "  ✅ User #{user.id} fixed - kept subscription #{best_subscription.id}"
+  puts ""
+  
+  fixed_users += 1
+end
+
+puts "🎉 PRODUCTION FIX COMPLETED"
+puts "=========================="
+puts "✅ Fixed #{fixed_users} users"
+puts "✅ Removed #{total_duplicates_removed} duplicate subscriptions"
+puts "✅ System now has unique active YouTube subscriptions per user"
+puts ""
+puts "🔄 Next Steps:"
+puts "1. Run database migration to add unique constraint"
+puts "2. Update subscription creation logic"
+puts "3. Deploy to production"

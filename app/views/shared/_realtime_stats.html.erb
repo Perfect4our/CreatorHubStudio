@@ -22,50 +22,61 @@
 <% end %>
 
 <div class="realtime-stats">
-  <!-- Live Subscriber Count -->
-  <div class="card mb-3">
+  <!-- Real-time Live Subscriber Counter -->
+  <div class="card mb-3" 
+       data-controller="realtime-subscribers" 
+       data-realtime-subscribers-user-id-value="<%= current_user.id %>"
+       data-realtime-subscribers-theme-value="<%= dashboard_page? ? (cookies[:theme] == 'dark' ? 'dark' : 'light') : 'light' %>"
+       data-realtime-subscribers-initial-count-value="<%= @kpi[:live_subscribers] || 0 %>">
     <div class="card-header">
       <div class="d-flex justify-content-between align-items-center">
         <h6 class="mb-0 d-flex align-items-center">
           <span class="live-indicator me-2"></span>
           Live Subscribers
         </h6>
-        <small class="text-muted" data-controller="subscriber-countdown" 
-               data-subscriber-countdown-last-update-value="<%= @kpi[:last_update]&.iso8601 || '' %>">
+        <small class="text-muted" data-realtime-subscribers-target="lastUpdate">
           <i class="fas fa-clock me-1"></i>
-          <span data-subscriber-countdown-target="timer">--:--</span>
+          <% if @kpi[:last_update] %>
+            <%= time_ago_in_words(@kpi[:last_update]) %> ago
+          <% else %>
+            --:--
+          <% end %>
         </small>
       </div>
     </div>
-    <div class="card-body text-center">
-      <h3 class="mb-0 counter-pulse" id="liveSubscriberCount">
-        <% if demo_mode? %>
-          <%= number_with_delimiter(@live_subscribers || 0) %>
-        <% else %>
-          <%= number_with_delimiter(@kpi[:live_subscribers] || 0) %>
-        <% end %>
-      </h3>
-      <div class="d-flex justify-content-center align-items-center mt-2">
-        <% if @kpi[:hourly_velocity] && @kpi[:hourly_velocity] != 0 %>
-          <% velocity = @kpi[:hourly_velocity] %>
-          <% if velocity > 0 %>
-            <span class="text-muted me-2">
-              <i class="fas fa-trend-up me-1"></i><%= sprintf("%.1f", velocity) %>/hr
-            </span>
-          <% elsif velocity < 0 %>
-            <span class="text-muted me-2">
-              <i class="fas fa-trend-down me-1"></i><%= sprintf("%.1f", velocity.abs) %>/hr
-            </span>
+    <div class="card-body text-center subscriber-counter realtime-loading-container">
+      <div class="realtime-content">
+        <h3 class="mb-0 counter-pulse" data-realtime-subscribers-target="count">
+          <% if demo_mode? %>
+            <%= number_with_delimiter(@live_subscribers || 0) %>
+          <% else %>
+            <%= number_with_delimiter(@kpi[:live_subscribers] || 0) %>
           <% end %>
-        <% end %>
-        
-        <% if @kpi[:daily_subscriber_gain] && @kpi[:daily_subscriber_gain] > 0 %>
-          <span class="text-muted"><i class="fas fa-arrow-up me-1"></i>+<%= @kpi[:daily_subscriber_gain] %> today</span>
-        <% elsif @kpi[:daily_subscriber_loss] && @kpi[:daily_subscriber_loss] > 0 %>
-          <span class="text-muted"><i class="fas fa-arrow-down me-1"></i>-<%= @kpi[:daily_subscriber_loss] %> today</span>
-        <% else %>
-          <small class="text-muted">Total across all platforms</small>
-        <% end %>
+        </h3>
+        <div class="d-flex justify-content-center align-items-center mt-2">
+          <span class="text-muted me-2" data-realtime-subscribers-target="velocity">
+            <% if @kpi[:hourly_velocity] && @kpi[:hourly_velocity] != 0 %>
+              <% velocity = @kpi[:hourly_velocity] %>
+              <% if velocity > 0 %>
+                <i class="fas fa-trend-up me-1"></i><%= sprintf("%.1f", velocity) %>/hr
+              <% elsif velocity < 0 %>
+                <i class="fas fa-trend-down me-1"></i><%= sprintf("%.1f", velocity.abs) %>/hr
+              <% end %>
+            <% else %>
+              <i class="fas fa-minus me-1"></i>0/hr
+            <% end %>
+          </span>
+          
+          <span class="text-muted" data-realtime-subscribers-target="change">
+            <% if @kpi[:daily_subscriber_gain] && @kpi[:daily_subscriber_gain] > 0 %>
+              <i class="fas fa-arrow-up me-1"></i>+<%= @kpi[:daily_subscriber_gain] %> today
+            <% elsif @kpi[:daily_subscriber_loss] && @kpi[:daily_subscriber_loss] > 0 %>
+              <i class="fas fa-arrow-down me-1"></i>-<%= @kpi[:daily_subscriber_loss] %> today
+            <% else %>
+              <i class="fas fa-minus me-1"></i>0 today
+            <% end %>
+          </span>
+        </div>
       </div>
     </div>
   </div>

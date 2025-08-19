@@ -28,6 +28,7 @@ class RefreshYoutubeTokensJob
     tokens_refreshed = 0
     tokens_failed = 0
     tokens_skipped = 0
+    user_ids_to_notify = []
     
     # Find YouTube subscriptions that need token refresh (expiring within 10 minutes)
     # Also include those that have failed recently but might be recoverable
@@ -69,6 +70,12 @@ class RefreshYoutubeTokensJob
           Rails.logger.info "[YouTube::TokenRefresh] 🔄 Retrying subscription ##{subscription.id} after #{required_delay.to_i}s delay (attempt #{current_failures + 1}/#{MAX_RETRY_ATTEMPTS})"
         end
         
+        # Add user to notification list
+        user_ids_to_notify << user.id unless user_ids_to_notify.include?(user.id)
+        
+        # Broadcast job started for this user
+        DataSyncChannel.broadcast_job_started(user.id, 'refresh_tokens')
+        
         # Use the centralized token refresher service
         result = YoutubeTokenRefresherService.refresh!(user)
         
@@ -82,12 +89,24 @@ class RefreshYoutubeTokensJob
             last_error: nil,
             updated_at: Time.current
           )
+          
+          # Broadcast success
+          DataSyncChannel.broadcast_job_completed(user.id, 'refresh_tokens', 'success')
+          
         else
           tokens_failed += 1
           error_type = result[:error]
           is_recoverable = result[:recoverable] != false
           
           Rails.logger.warn "[YouTube::TokenRefresh] ❌ Failed to refresh token for user ##{user.id} (subscription ##{subscription.id}): #{result[:message]}"
+          
+          # Broadcast failure based on error type
+          if !is_recoverable
+            DataSyncChannel.broadcast_token_expired(user.id, 'youtube', { message: result[:message] })
+            DataSyncChannel.broadcast_job_failed(user.id, 'refresh_tokens', result[:message])
+          else
+            DataSyncChannel.broadcast_platform_error(user.id, 'youtube', result[:message])
+          end
           
           # Handle errors with exponential backoff
           if !is_recoverable

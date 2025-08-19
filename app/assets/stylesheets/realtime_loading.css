@@ -1,0 +1,265 @@
+/* ==========================================================================
+   UNIFIED REAL-TIME LOADING SYSTEM
+   Consistent loading animations for all dashboard components
+   ========================================================================== */
+
+/* Base Loading Overlay */
+.realtime-loading-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+  border-radius: inherit;
+  transition: opacity 0.3s ease, visibility 0.3s ease;
+}
+
+/* Hidden state */
+.realtime-loading-overlay.hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Light Mode Loading */
+.realtime-loading-overlay.light {
+  background-color: rgba(248, 250, 252, 0.95);
+  backdrop-filter: blur(2px);
+}
+
+/* Dark Mode Loading */
+.realtime-loading-overlay.dark {
+  background-color: rgba(17, 24, 39, 0.95);
+  backdrop-filter: blur(2px);
+}
+
+/* ==========================================================================
+   SPINNING CIRCLE ANIMATION
+   ========================================================================== */
+
+.realtime-spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid transparent;
+  border-radius: 50%;
+  animation: realtime-spin 1s linear infinite;
+  position: relative;
+}
+
+/* Light Mode Spinner */
+.realtime-spinner.light {
+  border-top-color: #3b82f6;
+  border-right-color: #3b82f6;
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.2);
+}
+
+/* Dark Mode Spinner */
+.realtime-spinner.dark {
+  border-top-color: #60a5fa;
+  border-right-color: #60a5fa;
+  box-shadow: 0 2px 8px rgba(96, 165, 250, 0.3);
+}
+
+/* Spinner Animation */
+@keyframes realtime-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ==========================================================================
+   COMPONENT-SPECIFIC LOADING STYLES
+   ========================================================================== */
+
+/* KPI Card Loading */
+.kpi-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.kpi-card .realtime-loading-overlay {
+  border-radius: 8px;
+}
+
+.kpi-card .realtime-spinner {
+  width: 24px;
+  height: 24px;
+  border-width: 2px;
+}
+
+/* Chart Container Loading */
+.chart-container {
+  position: relative;
+  overflow: hidden;
+}
+
+.chart-container .realtime-loading-overlay {
+  border-radius: 6px;
+}
+
+/* Video Grid Loading */
+.video-grid-container {
+  position: relative;
+  overflow: hidden;
+}
+
+.video-grid-container .realtime-loading-overlay {
+  border-radius: 8px;
+}
+
+/* Platform Stats Loading */
+.platform-stats-container {
+  position: relative;
+  overflow: hidden;
+}
+
+.platform-stats-container .realtime-loading-overlay {
+  border-radius: 6px;
+}
+
+/* Subscriber Counter Loading */
+.subscriber-counter {
+  position: relative;
+  overflow: hidden;
+}
+
+.subscriber-counter .realtime-loading-overlay {
+  border-radius: 4px;
+}
+
+.subscriber-counter .realtime-spinner {
+  width: 20px;
+  height: 20px;
+  border-width: 2px;
+}
+
+/* Connection Banner Loading */
+.connection-banner {
+  position: relative;
+  overflow: hidden;
+}
+
+.connection-banner .realtime-loading-overlay {
+  border-radius: 6px;
+}
+
+.connection-banner .realtime-spinner {
+  width: 20px;
+  height: 20px;
+  border-width: 2px;
+}
+
+/* ==========================================================================
+   LOADING TEXT STYLES
+   ========================================================================== */
+
+.realtime-loading-text {
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: center;
+}
+
+/* Light Mode Text */
+.realtime-loading-text.light {
+  color: #6b7280;
+}
+
+/* Dark Mode Text */
+.realtime-loading-text.dark {
+  color: #9ca3af;
+}
+
+/* ==========================================================================
+   CONTENT FADE TRANSITIONS
+   ========================================================================== */
+
+.realtime-content {
+  transition: opacity 0.3s ease;
+}
+
+.realtime-content.loading {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   PULSE EFFECT FOR UPDATE INDICATORS
+   ========================================================================== */
+
+.realtime-updated {
+  animation: realtime-pulse 0.6s ease-out;
+}
+
+@keyframes realtime-pulse {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7);
+  }
+  50% {
+    transform: scale(1.02);
+    box-shadow: 0 0 0 8px rgba(59, 130, 246, 0);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0);
+  }
+}
+
+/* Dark mode pulse */
+.dark .realtime-updated {
+  animation: realtime-pulse-dark 0.6s ease-out;
+}
+
+@keyframes realtime-pulse-dark {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(96, 165, 250, 0.7);
+  }
+  50% {
+    transform: scale(1.02);
+    box-shadow: 0 0 0 8px rgba(96, 165, 250, 0);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(96, 165, 250, 0);
+  }
+}
+
+/* ==========================================================================
+   UTILITY CLASSES
+   ========================================================================== */
+
+.realtime-hidden {
+  display: none !important;
+}
+
+.realtime-visible {
+  display: block !important;
+}
+
+.realtime-loading-container {
+  position: relative;
+  min-height: 60px; /* Prevents layout shift during loading */
+}
+
+/* Small loading variant */
+.realtime-spinner.small {
+  width: 16px;
+  height: 16px;
+  border-width: 2px;
+}
+
+/* Large loading variant */
+.realtime-spinner.large {
+  width: 48px;
+  height: 48px;
+  border-width: 4px;
+}

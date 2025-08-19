@@ -15,10 +15,18 @@ class Subscription < ApplicationRecord
   validates :platform, presence: true
   validates :channel_id, presence: true, uniqueness: { scope: [:user_id, :platform] }
   
+  # Production-grade validation: prevent multiple active subscriptions per user/platform
+  validates :user_id, uniqueness: { 
+    scope: [:platform], 
+    conditions: -> { where(active: true, platform: 'youtube') },
+    message: "can only have one active YouTube subscription"
+  }, if: -> { active? && platform == 'youtube' }
+  
   scope :active, -> { where(active: true) }
   scope :by_platform, ->(platform) { where(platform: platform) }
   
   before_validation :set_channel_id_if_missing
+  before_create :ensure_initial_sync_needed
   
   def display_name
     account_name.presence || account_username.presence || "#{platform.capitalize} Account"
@@ -206,7 +214,39 @@ class Subscription < ApplicationRecord
     !initial_jobs_enqueued?
   end
 
+  # Initial sync status management
+  def needs_initial_sync?
+    initial_sync_needed?
+  end
+
+  def mark_initial_sync_completed!
+    Rails.logger.info "[InitialSync] ✅ Marking initial sync completed for subscription #{id} (#{display_name})"
+    update!(
+      initial_sync_needed: false,
+      last_synced_at: Time.current
+    )
+  end
+
+  def force_initial_sync!
+    Rails.logger.info "[InitialSync] 🔄 Forcing initial sync for subscription #{id} (#{display_name})"
+    update!(
+      initial_sync_needed: true,
+      last_synced_at: nil
+    )
+  end
+
+  # Check if subscription is in a state where dashboard should show loading
+  def dashboard_should_show_loading?
+    initial_sync_needed? && active?
+  end
+
   private
+  
+  # PRODUCTION FIX: Ensure new subscriptions always need initial sync
+  def ensure_initial_sync_needed
+    self.initial_sync_needed = true if initial_sync_needed.nil?
+    Rails.logger.info "[Subscription] 🆕 New subscription will require initial sync: #{display_name}"
+  end
   
   def calculate_estimated_revenue(views)
     # Mock implementation - this is a simplified calculation

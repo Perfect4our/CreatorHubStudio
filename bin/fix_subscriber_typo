@@ -1,0 +1,32 @@
+#!/usr/bin/env ruby
+
+require_relative '../config/environment'
+
+puts "🔧 FIXING SUBSCRIBER TYPO IN FETCHLIVESUBSCRIBERSJOB"
+puts "=================================================="
+
+# Read the current file
+file_path = 'app/jobs/fetch_live_subscribers_job.rb'
+content = File.read(file_path)
+
+# Make the fix
+old_line = "            total_subscribers: latest_metrics.subscriber_count || 0,"
+new_line = "            total_subscribers: latest_metrics.subscribers || 0,"
+
+if content.include?(old_line)
+  content.gsub!(old_line, new_line)
+  File.write(file_path, content)
+  puts "✅ Fixed subscriber_count -> subscribers in #{file_path}"
+  puts "📍 Line 100: Changed subscriber_count to subscribers"
+else
+  puts "⚠️  Typo not found or already fixed"
+end
+
+puts ""
+puts "🎯 This fix resolves the ActionCable error:"
+puts "   undefined method 'subscriber_count' for YoutubeDailyMetric"
+puts ""
+puts "🚀 Next steps:"
+puts "   1. Restart your servers (Ctrl+C, then foreman start -f Procfile.dev)"
+puts "   2. Test disconnect/reconnect flow"
+puts "   3. Verify loading animation works correctly"

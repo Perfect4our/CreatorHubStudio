@@ -8,6 +8,7 @@ class FetchLiveSubscribersJob
     start_time = Time.current
     processed_count = 0
     error_count = 0
+    user_ids_to_notify = []
     
     begin
       # Find all active YouTube subscriptions
@@ -16,6 +17,12 @@ class FetchLiveSubscribersJob
                                          .where.not(channel_id: [nil, ''])
       
       Rails.logger.info "[LiveSubscribers] 📊 Found #{youtube_subscriptions.count} YouTube subscriptions to process"
+      
+      # Broadcast job started to all users
+      youtube_subscriptions.distinct.pluck(:user_id).each do |user_id|
+        user_ids_to_notify << user_id
+        DataSyncChannel.broadcast_job_started(user_id, 'fetch_live_subscribers')
+      end
       
       youtube_subscriptions.find_each do |subscription|
         begin
@@ -41,6 +48,13 @@ class FetchLiveSubscribersJob
     rescue => e
       Rails.logger.error "[LiveSubscribers] ❌ Fatal error in job: #{e.message}"
       Rails.logger.error "[LiveSubscribers] 🔍 Backtrace: #{e.backtrace.first(5).join('\n')}"
+      
+      # Broadcast failure to all users
+      user_ids_to_notify.uniq.each do |user_id|
+        DataSyncChannel.broadcast_job_failed(user_id, 'fetch_live_subscribers', e.message)
+      end
+      
+      raise e
     end
     
     duration = Time.current - start_time
@@ -48,7 +62,16 @@ class FetchLiveSubscribersJob
     Rails.logger.info "[LiveSubscribers] ✅ Job completed in #{duration.round(2)}s"
     Rails.logger.info "[LiveSubscribers] 📊 Processed: #{processed_count}, Errors: #{error_count}"
     
-    # Broadcast update to connected clients (optional - for real-time updates)
+    # Broadcast completion to all users
+    user_ids_to_notify.uniq.each do |user_id|
+      DataSyncChannel.broadcast_job_completed(user_id, 'fetch_live_subscribers', 'success', {
+        processed_count: processed_count,
+        error_count: error_count,
+        duration: duration.round(2)
+      })
+    end
+    
+    # Broadcast subscriber updates if we processed any data
     broadcast_subscriber_updates if processed_count > 0
   end
 
@@ -56,21 +79,35 @@ class FetchLiveSubscribersJob
 
   def broadcast_subscriber_updates
     begin
-      # Broadcast to ActionCable for real-time updates
+      # Broadcast subscriber updates to all users with YouTube subscriptions
       Rails.logger.info "[LiveSubscribers] 📡 Broadcasting subscriber updates"
-      ActionCable.server.broadcast('dashboard_updates', {
-        type: 'subscriber_update',
-        timestamp: Time.current.iso8601,
-        next_run: (Time.current + 15.minutes).iso8601,
-        message: 'Live subscribers updated'
-      })
       
-      # Also broadcast specifically for countdown timer reset
-      ActionCable.server.broadcast('subscriber_countdown', {
-        type: 'job_completed',
-        timestamp: Time.current.iso8601,
-        next_run: (Time.current + 15.minutes).iso8601
-      })
+      # Find all users with active YouTube subscriptions
+      user_ids = Subscription.where(platform: 'youtube', active: true)
+                           .distinct
+                           .pluck(:user_id)
+      
+      user_ids.each do |user_id|
+        # Get latest subscriber data for this user
+        latest_metrics = YoutubeDailyMetric.joins(:subscription)
+                                          .where(subscriptions: { user_id: user_id, platform: 'youtube', active: true })
+                                          .where('analytics_date >= ?', 3.days.ago)
+                                          .order(analytics_date: :desc)
+                                          .first
+        
+        if latest_metrics
+          subscriber_data = {
+            total_subscribers: latest_metrics.subscribers || 0,
+            daily_gain: 0, # Note: YoutubeDailyMetric doesn't track gain/loss separately
+            daily_loss: 0, # Note: YoutubeDailyMetric doesn't track gain/loss separately
+            last_update: latest_metrics.analytics_date
+          }
+          
+          DataSyncChannel.broadcast_subscriber_update(user_id, subscriber_data)
+          Rails.logger.info "[LiveSubscribers] 📡 Broadcasted subscriber update to user #{user_id}"
+        end
+      end
+      
     rescue => e
       Rails.logger.warn "[LiveSubscribers] ⚠️ Failed to broadcast updates: #{e.message}"
     end

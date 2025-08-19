@@ -2,27 +2,42 @@ import { Controller } from "@hotwired/stimulus"
 import React from "react"
 import { createRoot } from "react-dom/client"
 import ViewsChartWithRealtime from "components/ViewsChartWithRealtime"
-import VideoListWithRealtime from "components/VideoListWithRealtime"
-import dataSyncManager from "../channels/data_sync_channel"
+// VideoListWithRealtime component removed
+import dataSyncManager from "channels/data_sync_channel"
 
 // Connects to data-controller="realtime-dashboard"
 export default class extends Controller {
-  static targets = ["viewsChart", "videoList"]
+  static targets = ["viewsChart"]
   static values = { 
     userId: Number,
     initialMetrics: Array,
-    initialVideos: Array,
-    theme: String
+    theme: String,
+    forceInitialLoading: Boolean
   }
 
   connect() {
     console.log('[RealtimeDashboard] Controller connected for user:', this.userIdValue)
     
-    this.viewsChartRoot = null
-    this.videoListRoot = null
+    // Debug Stimulus values in development
+    if (window.DEBUG_VIEWS || new URLSearchParams(window.location.search).get('debug') === 'true') {
+      console.log('[RealtimeDashboard] Debug - Raw data attributes:');
+      console.log('  userId:', this.data.get('userId'));
+      console.log('  initialMetrics:', this.data.get('initialMetrics'));
+      // initialVideos removed
+      console.log('  theme:', this.data.get('theme'));
+    }
     
-    // Initialize components
-    this.initializeComponents()
+    this.viewsChartRoot = null
+    // Video list component removed
+    
+    // Initialize components with error handling
+    try {
+      this.initializeComponents()
+    } catch (error) {
+      console.error('[RealtimeDashboard] Error during initialization:', error);
+      // Continue anyway - individual components have their own error handling
+      setTimeout(() => this.initializeComponents(), 100);
+    }
   }
 
   disconnect() {
@@ -34,10 +49,7 @@ export default class extends Controller {
       this.viewsChartRoot = null
     }
     
-    if (this.videoListRoot) {
-      this.videoListRoot.unmount()
-      this.videoListRoot = null
-    }
+    // Video list component removed
     
     // Cleanup data sync manager
     dataSyncManager.cleanup()
@@ -49,49 +61,68 @@ export default class extends Controller {
       this.initializeViewsChart()
     }
     
-    // Initialize Video List
-    if (this.hasVideoListTarget) {
-      this.initializeVideoList()
-    }
+    // Video list component removed
   }
 
   initializeViewsChart() {
     console.log('[RealtimeDashboard] Initializing Views Chart')
     
-    // Clear existing content
-    this.viewsChartTarget.innerHTML = ''
-    
-    // Create React root
-    this.viewsChartRoot = createRoot(this.viewsChartTarget)
-    
-    // Render component
-    this.viewsChartRoot.render(
-      React.createElement(ViewsChartWithRealtime, {
-        initialMetrics: this.initialMetricsValue || [],
-        theme: this.themeValue || 'light',
-        userId: this.userIdValue
-      })
-    )
+    try {
+      // Clear existing content
+      this.viewsChartTarget.innerHTML = ''
+      
+      // Safely get metrics with validation
+      let safeMetrics = [];
+      try {
+        safeMetrics = this.initialMetricsValue || [];
+        console.log('[RealtimeDashboard] Metrics from Stimulus:', safeMetrics);
+        
+        // Validate metrics data structure
+        if (Array.isArray(safeMetrics)) {
+          safeMetrics = safeMetrics.filter(item => 
+            item && 
+            typeof item === 'object' && 
+            item.date && 
+            typeof item.views === 'number'
+          );
+          console.log('[RealtimeDashboard] Filtered valid metrics:', safeMetrics.length);
+        } else {
+          console.warn('[RealtimeDashboard] Initial metrics is not an array, resetting to empty');
+          safeMetrics = [];
+        }
+      } catch (e) {
+        console.error('[RealtimeDashboard] Error accessing initialMetricsValue:', e);
+        safeMetrics = [];
+      }
+      
+      // Create React root
+      this.viewsChartRoot = createRoot(this.viewsChartTarget)
+      
+      // Render component with safe data
+      this.viewsChartRoot.render(
+        React.createElement(ViewsChartWithRealtime, {
+          initialMetrics: safeMetrics,
+          theme: this.themeValue || 'light',
+          userId: this.userIdValue,
+          forceInitialLoading: this.forceInitialLoadingValue || false
+        })
+      )
+    } catch (error) {
+      console.error('[RealtimeDashboard] Error initializing views chart:', error);
+      // Render error state
+      this.viewsChartTarget.innerHTML = `
+        <div class="text-center py-5">
+          <div class="text-muted">
+            <i class="fas fa-exclamation-triangle mb-2"></i>
+            <p>Chart temporarily unavailable</p>
+            <small>Check console for details</small>
+          </div>
+        </div>
+      `;
+    }
   }
 
-  initializeVideoList() {
-    console.log('[RealtimeDashboard] Initializing Video List')
-    
-    // Clear existing content
-    this.videoListTarget.innerHTML = ''
-    
-    // Create React root
-    this.videoListRoot = createRoot(this.videoListTarget)
-    
-    // Render component
-    this.videoListRoot.render(
-      React.createElement(VideoListWithRealtime, {
-        initialVideos: this.initialVideosValue || [],
-        theme: this.themeValue || 'light',
-        userId: this.userIdValue
-      })
-    )
-  }
+  // initializeVideoList method removed - component no longer used
 
   // Called when theme changes
   themeValueChanged() {
@@ -109,12 +140,7 @@ export default class extends Controller {
     }
   }
 
-  initialVideosValueChanged() {
-    if (this.hasVideoListTarget && this.videoListRoot) {
-      console.log('[RealtimeDashboard] Initial videos updated, re-rendering video list')
-      this.initializeVideoList()
-    }
-  }
+  // initialVideosValueChanged method removed - component no longer used
 
   // Method to manually trigger data refresh
   refreshData() {

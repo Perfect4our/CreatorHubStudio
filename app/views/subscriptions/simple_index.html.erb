@@ -130,11 +130,11 @@
             <div class="row justify-content-center">
               <div class="col-md-6">
                 <div class="d-flex gap-3 justify-content-center">
-                  <%= link_to "/auth/youtube", class: "btn btn-outline-danger btn-lg" do %>
+                  <%= link_to "/auth/youtube", class: "btn btn-outline-danger btn-lg", data: { turbo: false } do %>
                     <i class="fab fa-youtube fa-2x d-block mb-2"></i>
                     Connect YouTube
                   <% end %>
-                  <%= link_to auth_tiktok_path, class: "btn btn-outline-dark btn-lg" do %>
+                  <%= link_to auth_tiktok_path, class: "btn btn-outline-dark btn-lg", data: { turbo: false } do %>
                     <i class="fab fa-tiktok fa-2x d-block mb-2"></i>
                     Connect TikTok
                   <% end %>

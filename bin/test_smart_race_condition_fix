@@ -1,0 +1,76 @@
+#!/usr/bin/env ruby
+
+require_relative '../config/environment'
+
+puts "🧪 TESTING SMART RACE CONDITION FIX"
+puts "=================================="
+puts ""
+
+# Check if user has data
+user = User.first
+if user.nil?
+  puts "❌ No user found"
+  exit 1
+end
+
+puts "👤 Testing with user: #{user.email}"
+
+# Check subscription state
+youtube_subs = user.subscriptions.where(platform: 'youtube', active: true)
+puts "🔗 Active YouTube subscriptions: #{youtube_subs.count}"
+
+if youtube_subs.count == 0
+  puts "⚠️  No active YouTube subscriptions - connect one first"
+  exit 0
+end
+
+subscription = youtube_subs.first
+puts "📺 Testing subscription: #{subscription.account_name} (ID: #{subscription.id})"
+
+# Check data availability
+metrics_count = subscription.youtube_daily_metrics.count
+puts "📊 YouTube daily metrics: #{metrics_count}"
+
+if metrics_count > 0
+  # Check for real data
+  total_views = subscription.youtube_daily_metrics.sum(:views)
+  puts "📈 Total views in metrics: #{total_views}"
+  
+  sample_metrics = subscription.youtube_daily_metrics.limit(3).pluck(:analytics_date, :views)
+  puts "📅 Sample data:"
+  sample_metrics.each do |date, views|
+    puts "   #{date}: #{views} views"
+  end
+  
+  if total_views > 0
+    puts ""
+    puts "✅ RACE CONDITION FIX READY TO TEST"
+    puts "================================================"
+    puts ""
+    puts "🧪 TEST SCENARIO: Disconnect → Reconnect"
+    puts ""
+    puts "EXPECTED BEHAVIOR:"
+    puts "1. Dashboard should show real data immediately if available"
+    puts "2. Smart logic should detect views > 0 and skip loading state"
+    puts "3. No stuck loading animations"
+    puts ""
+    puts "CONSOLE LOGS TO WATCH FOR:"
+    puts "✅ '[ViewsChart] 🎉 RACE CONDITION DETECTED! Real data already exists'"
+    puts "✅ '[ViewsChart] 📊 Fresh data analysis: {hasRealViews: true, totalViews: #{total_views}}'"
+    puts ""
+    puts "🚀 READY TO TEST!"
+  else
+    puts ""
+    puts "⚠️  All metrics have 0 views - this will test the 'wait for real data' logic"
+    puts "The dashboard should keep loading until real data arrives"
+  end
+else
+  puts "⚠️  No metrics data found - connect account first to generate test data"
+end
+
+puts ""
+puts "🎯 ENHANCED FEATURES ADDED:"
+puts "1. Smart data quality detection (real views vs zeros)"
+puts "2. Enhanced race condition detection"
+puts "3. Reconnect scenario handling"
+puts "4. Better logging for debugging"

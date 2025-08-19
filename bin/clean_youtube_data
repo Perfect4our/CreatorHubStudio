@@ -23,7 +23,7 @@ if Rails.env.production?
 end
 
 # Find the current user (adjust if you have multiple users)
-user = User.last
+user = User.first
 unless user
   puts "❌ No users found in database"
   exit 1
@@ -138,6 +138,31 @@ begin
       puts "✅ Deleted #{youtube_subscriptions.count} YouTube subscription(s)"
     else
       puts "ℹ️  No YouTube subscriptions to delete"
+    end
+    
+    # 12. PRODUCTION FIX: Clear stale background jobs
+    puts "🧹 Clearing stale background jobs..."
+    begin
+      require 'sidekiq/api'
+      
+      # Clear all Sidekiq queues to prevent stale jobs
+      Sidekiq::Queue.new.clear
+      Sidekiq::RetrySet.new.clear
+      Sidekiq::ScheduledSet.new.clear
+      Sidekiq::DeadSet.new.clear
+      
+      puts "✅ Cleared all background job queues"
+    rescue => e
+      puts "⚠️  Could not clear job queues: #{e.message}"
+    end
+    
+    # 13. PRODUCTION FIX: Clear application cache
+    puts "🧹 Clearing application cache..."
+    begin
+      Rails.cache.clear
+      puts "✅ Cleared application cache"
+    rescue => e
+      puts "⚠️  Could not clear cache: #{e.message}"
     end
     
     puts

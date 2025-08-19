@@ -8,7 +8,7 @@
   <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
         <h1 class="h2">Linked Accounts</h1>
         <div class="d-flex flex-wrap align-items-center mb-3 gap-2">
-          <%= link_to "/auth/youtube?analytics=true", class: "btn btn-primary" do %>
+          <%= link_to "/auth/youtube?analytics=true", class: "btn btn-primary", data: { turbo: false } do %>
             <i class="fab fa-youtube me-2"></i>Connect YouTube
           <% end %>
           <%# Temporarily hidden - TikTok connection button %>
@@ -125,7 +125,7 @@
              <div class="col-md-8">
                <div class="row g-3">
                  <div class="col-md-6">
-                   <%= link_to "/auth/youtube?analytics=true", class: "btn btn-outline-danger btn-lg w-100 shadow-sm" do %>
+                   <%= link_to "/auth/youtube?analytics=true", class: "btn btn-outline-danger btn-lg w-100 shadow-sm", data: { turbo: false } do %>
                      <i class="fab fa-youtube fa-2x d-block mb-2"></i>
                      <strong>Connect YouTube</strong>
                      <small class="d-block text-muted mt-1">Analytics & Video Data</small>

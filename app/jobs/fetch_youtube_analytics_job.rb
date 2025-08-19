@@ -11,19 +11,50 @@ class FetchYoutubeAnalyticsJob
   def perform(id_param = nil, job_status_id = nil)
     Rails.logger.info "[YouTubeJob] 🔄 FetchYouTubeAnalyticsJob started with param: #{id_param}"
 
-    # Determine if the parameter is a user_id or subscription_id
-    if id_param.present?
-      subscription = Subscription.find_by(id: id_param, platform: 'youtube')
-      
-      if subscription
-        # Called with subscription_id - process specific subscription
-        Rails.logger.info "[YouTubeJob] 🎯 Processing specific subscription #{id_param}"
-        process_subscription(subscription, job_status_id)
+    # Broadcast job started for specific users
+    user_ids_to_notify = []
+    
+    begin
+      # PRODUCTION FIX: Determine if the parameter is a user_id or subscription_id with validation
+      if id_param.present?
+        subscription = Subscription.find_by(id: id_param, platform: 'youtube', active: true)
+        
+        if subscription
+          # PRODUCTION VALIDATION: Ensure subscription is still valid
+          unless subscription.user&.present?
+            Rails.logger.error "[YouTubeJob] ❌ Subscription #{id_param} has no valid user, skipping"
+            return
+          end
+          
+          # Called with subscription_id - process specific subscription
+          Rails.logger.info "[YouTubeJob] 🎯 Processing specific subscription #{id_param}"
+          user_ids_to_notify << subscription.user_id
+          DataSyncChannel.broadcast_job_started(subscription.user_id, 'fetch_youtube_analytics')
+          process_subscription(subscription, job_status_id)
+        else
+          # Called with user_id - process all user's YouTube subscriptions
+          user = User.find_by(id: id_param)
+          if user
+            Rails.logger.info "[YouTubeJob] 👤 Processing all YouTube subscriptions for user #{id_param}"
+            user_ids_to_notify << user.id
+            DataSyncChannel.broadcast_job_started(user.id, 'fetch_youtube_analytics')
+            process_user(user, job_status_id)
+            # Detect spikes after metrics ensured
+            begin
+              YoutubeSpikeDetectorService.new(user).detect_spikes!
+            rescue => e
+              Rails.logger.error "[YouTubeJob] Spike detection failed for user ##{user.id}: #{e.message}"
+            end
+          else
+            Rails.logger.error "[YouTubeJob] ❌ No user or subscription found with ID #{id_param}"
+          end
+        end
       else
-        # Called with user_id - process all user's YouTube subscriptions
-        user = User.find_by(id: id_param)
-        if user
-          Rails.logger.info "[YouTubeJob] 👤 Processing all YouTube subscriptions for user #{id_param}"
+        # Called without parameter - process all users with YouTube
+        Rails.logger.info "[YouTubeJob] 🌍 Processing all users with YouTube subscriptions"
+        users_with_youtube.find_each(batch_size: 100) do |user|
+          user_ids_to_notify << user.id
+          DataSyncChannel.broadcast_job_started(user.id, 'fetch_youtube_analytics')
           process_user(user, job_status_id)
           # Detect spikes after metrics ensured
           begin
@@ -31,39 +62,50 @@ class FetchYoutubeAnalyticsJob
           rescue => e
             Rails.logger.error "[YouTubeJob] Spike detection failed for user ##{user.id}: #{e.message}"
           end
-        else
-          Rails.logger.error "[YouTubeJob] ❌ No user or subscription found with ID #{id_param}"
         end
       end
-    else
-      # Called without parameter - process all users with YouTube
-      Rails.logger.info "[YouTubeJob] 🌍 Processing all users with YouTube subscriptions"
-      users_with_youtube.find_each(batch_size: 100) do |user|
-        process_user(user, job_status_id)
-        # Detect spikes after metrics ensured
-        begin
-          YoutubeSpikeDetectorService.new(user).detect_spikes!
-        rescue => e
-          Rails.logger.error "[YouTubeJob] Spike detection failed for user ##{user.id}: #{e.message}"
-        end
-      end
-    end
 
-    Rails.logger.info "[YouTubeJob] ✅ FetchYouTubeAnalyticsJob completed"
-    
-    # Broadcast completion to real-time dashboard
-    if id_param.present?
-      user_id = if subscription = Subscription.find_by(id: id_param, platform: 'youtube')
-        subscription.user_id
-      else
-        id_param # Assume it's a user_id if subscription not found
-      end
+      Rails.logger.info "[YouTubeJob] ✅ FetchYouTubeAnalyticsJob completed"
       
-      if user_id
-        DataSyncChannel.broadcast_job_completion(user_id, 'youtube_analytics', 'completed')
+      # Broadcast completion to all users who were processed
+      user_ids_to_notify.uniq.each do |user_id|
+        DataSyncChannel.broadcast_analytics_job_completed(user_id, 'success')
+        DataSyncChannel.broadcast_job_completed(user_id, 'fetch_youtube_analytics', 'success')
         DataSyncChannel.broadcast_data_ready(user_id, 'views', true)
+        
+        # PRODUCTION FIX: Mark initial sync as completed for any subscriptions that needed it
+        user = User.find_by(id: user_id)
+        if user
+          user.subscriptions.active.where(platform: 'youtube', initial_sync_needed: true).find_each do |subscription|
+            begin
+              subscription.mark_initial_sync_completed!
+              Rails.logger.info "[InitialSync] ✅ Marked subscription #{subscription.id} (#{subscription.display_name}) as initial sync completed"
+              
+              # Clear any stale cache for this user to ensure fresh data
+              Rails.cache.delete_matched("dashboard_kpis_#{user_id}*")
+              Rails.cache.delete_matched("youtube_metrics_#{user_id}*")
+              
+            rescue => sync_error
+              Rails.logger.error "[InitialSync] ❌ Failed to mark sync complete for subscription #{subscription.id}: #{sync_error.message}"
+              # Don't let this stop the overall job success
+            end
+          end
+        end
+        
         Rails.logger.info "[YouTubeJob] 📡 Broadcasted analytics completion to user #{user_id}"
       end
+      
+    rescue => e
+      Rails.logger.error "[YouTubeJob] ❌ Fatal error in FetchYouTubeAnalyticsJob: #{e.message}"
+      Rails.logger.error "[YouTubeJob] 🔍 Backtrace: #{e.backtrace.first(5).join('\n')}"
+      
+      # Broadcast failure to all users who were being processed
+      user_ids_to_notify.uniq.each do |user_id|
+        DataSyncChannel.broadcast_job_failed(user_id, 'fetch_youtube_analytics', e.message)
+        Rails.logger.info "[YouTubeJob] 📡 Broadcasted analytics failure to user #{user_id}"
+      end
+      
+      raise e # Re-raise for Sidekiq retry handling
     end
   end
 
@@ -282,4 +324,4 @@ class FetchYoutubeAnalyticsJob
       Rails.logger.info "[YouTubeJob] Successfully saved metric via fallback method"
     end
   end
-end 
+end

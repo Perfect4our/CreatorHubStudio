@@ -15,6 +15,10 @@ module Api
           days = 7
           start_date = 7.days.ago.to_date
           end_date = 1.day.ago.to_date
+        when 'last_28'
+          days = 28
+          start_date = 28.days.ago.to_date
+          end_date = 1.day.ago.to_date
         when 'last_90'
           days = 90
           start_date = 90.days.ago.to_date
@@ -23,8 +27,8 @@ module Api
           days = 365
           start_date = 365.days.ago.to_date
           end_date = 1.day.ago.to_date
-        when /\d+/
-          # Handle numeric periods (legacy support)
+        when /^\d+$/
+          # Handle pure numeric periods (legacy support)
           days = period.to_i
           start_date = days.days.ago.to_date
           end_date = 1.day.ago.to_date
@@ -68,10 +72,32 @@ module Api
         # Calculate current stats
         current_stats = calculate_current_stats(subscriptions)
         
+        # Convert chart_data to frontend format if it's not already
+        frontend_chart_data = []
+        
+        if chart_data.is_a?(Array)
+          # New format - already has estimated flags
+          frontend_chart_data = chart_data
+        elsif chart_data && chart_data[:dates] && chart_data[:metrics]
+          # Old format - convert to new format
+          chart_data[:dates].each_with_index do |date, index|
+            views_value = chart_data[:metrics][:views][index] || 0
+            views_value = views_value.is_a?(Numeric) ? views_value.to_i : 0
+            
+            frontend_chart_data << {
+              "date" => date,
+              "views" => views_value,
+              "estimated" => false  # Old format doesn't have estimates
+            }
+          end
+        end
+
+        # Ensure consistent response format
         render json: {
           success: true,
           current_stats: current_stats,
-          chart_data: chart_data,
+          chart_data: frontend_chart_data,
+          metrics: frontend_chart_data,  # Also provide as 'metrics' for compatibility
           missing_dates: []
         }
       end
@@ -334,62 +360,96 @@ module Api
       private
       
       def generate_real_chart_data(subscriptions, start_date, end_date)
-        dates = (start_date..end_date).map { |d| d.strftime('%Y-%m-%d') }
-        views_data = Array.new(dates.length, 0)
-        followers_data = Array.new(dates.length, 0)
-        revenue_data = Array.new(dates.length, 0)
+        Rails.logger.info "[Analytics API] 🔍 Generating chart data for #{subscriptions.count} subscriptions from #{start_date} to #{end_date}"
         
-        # Aggregate data from all subscriptions
+        # ENHANCED: Use the same service as dashboard to include estimated views
+        all_chart_points = []
+        
         subscriptions.find_each do |subscription|
-          # Try daily_view_trackings first (more accurate)
-          trackings = subscription.daily_view_trackings
-                                 .where(tracked_date: start_date..end_date)
-                                 .order(:tracked_date)
+          Rails.logger.info "[Analytics API] 📊 Processing subscription #{subscription.id} (#{subscription.display_name})"
           
-          if trackings.any?
-            trackings.each do |tracking|
-              date_index = dates.index(tracking.tracked_date.strftime('%Y-%m-%d'))
-              if date_index
-                views_data[date_index] += tracking.daily_view_gain || 0
-                followers_data[date_index] += tracking.daily_subscriber_gain || 0
-                revenue_data[date_index] += tracking.estimated_revenue&.to_f || 0
+          if subscription.platform == 'youtube'
+            begin
+              # Use the SAME method as the dashboard to get data WITH estimates
+              chart_data_with_estimates = YoutubeDailyMetricsService.get_last_28_days_with_estimates_for_subscription(subscription)
+              
+              Rails.logger.info "[Analytics API] ✅ Got #{chart_data_with_estimates.length} data points (with estimates)"
+              
+              # Convert to the format expected by the frontend (same as PagesController)
+              subscription_points = chart_data_with_estimates.map do |point|
+                {
+                  date: point[:date].strftime("%Y-%m-%d"),
+                  views: point[:views].to_i,
+                  estimated: point[:estimated] || false,
+                  subscription_id: subscription.id
+                }
               end
-            end
-          else
-            # Fallback to daily_stats
-            stats = subscription.daily_stats
-                               .where(date: start_date..end_date)
-                               .order(:date)
-            
-            # Calculate daily changes from cumulative stats
-            previous_views = 0
-            previous_followers = 0
-            
-            stats.each do |stat|
-              date_index = dates.index(stat.date.strftime('%Y-%m-%d'))
-              if date_index
-                daily_views = (stat.views || 0) - previous_views
-                daily_followers = (stat.followers || 0) - previous_followers
+              
+              all_chart_points.concat(subscription_points)
+              
+            rescue => e
+              Rails.logger.error "[Analytics API] ❌ Error getting estimates for subscription #{subscription.id}: #{e.message}"
+              
+              # Fallback to basic youtube_daily_metrics without estimates
+              youtube_metrics = subscription.youtube_daily_metrics
+                                          .where(analytics_date: start_date..end_date)
+                                          .order(:analytics_date)
+              
+              if youtube_metrics.any?
+                Rails.logger.info "[Analytics API] 📊 Fallback: Using basic youtube_daily_metrics: #{youtube_metrics.count} records"
                 
-                views_data[date_index] += [daily_views, 0].max
-                followers_data[date_index] += [daily_followers, 0].max
-                revenue_data[date_index] += stat.revenue&.to_f || 0
+                fallback_points = youtube_metrics.map do |metric|
+                  {
+                    date: metric.analytics_date.strftime('%Y-%m-%d'),
+                    views: metric.views || 0,
+                    estimated: false,
+                    subscription_id: subscription.id
+                  }
+                end
                 
-                previous_views = stat.views || 0
-                previous_followers = stat.followers || 0
+                all_chart_points.concat(fallback_points)
               end
             end
           end
         end
         
-        {
-          dates: dates,
-          metrics: {
-            views: views_data,
-            followers: followers_data,
-            revenue: revenue_data
+        # Aggregate by date (combine multiple subscriptions)
+        dates = (start_date..end_date).map { |d| d.strftime('%Y-%m-%d') }
+        aggregated_data = {}
+        
+        dates.each do |date|
+          points_for_date = all_chart_points.select { |p| p[:date] == date }
+          
+          total_views = points_for_date.sum { |p| p[:views] }
+          has_estimates = points_for_date.any? { |p| p[:estimated] }
+          
+          aggregated_data[date] = {
+            views: total_views,
+            estimated: has_estimates
           }
-        }
+        end
+        
+        # Build final response format
+        views_data = dates.map { |date| aggregated_data[date][:views] }
+        estimated_flags = dates.map { |date| aggregated_data[date][:estimated] }
+        
+        total_views = views_data.sum
+        estimated_count = estimated_flags.count(true)
+        
+        Rails.logger.info "[Analytics API] 📊 Chart data generated: #{total_views} total views across #{dates.length} days"
+        Rails.logger.info "[Analytics API] 📊 Estimated data points: #{estimated_count}/#{dates.length}"
+        Rails.logger.info "[Analytics API] 📊 Sample data: #{views_data.first(5)}"
+        
+        # Return the chart points in the format expected by the frontend
+        chart_data = dates.map.with_index do |date, index|
+          {
+            "date" => date,
+            "views" => views_data[index],
+            "estimated" => estimated_flags[index]
+          }
+        end
+        
+        chart_data
       end
       
       def calculate_current_stats(subscriptions)

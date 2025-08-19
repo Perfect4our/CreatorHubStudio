@@ -137,8 +137,24 @@ class SubscriptionsController < ApplicationController
         all_channels.each do |channel_info|
           Rails.logger.info "[YouTube::OAuth::Callback] Processing channel: #{channel_info[:title]} (#{channel_info[:channel_id]})"
           
-          # Find or create subscription for this specific channel
-          subscription = current_user.subscriptions.where(platform: 'youtube', channel_id: channel_info[:channel_id]).first_or_initialize
+          # PRODUCTION FIX: Find or reuse existing YouTube subscription to prevent duplicates
+          existing_youtube_sub = current_user.subscriptions.where(platform: 'youtube', active: true).first
+          
+          if existing_youtube_sub
+            # Reuse existing subscription, update channel_id if needed
+            subscription = existing_youtube_sub
+            Rails.logger.info "[YouTube::OAuth::Callback] 🔄 Reusing existing YouTube subscription #{subscription.id}"
+            
+            # Update to new channel if different
+            if subscription.channel_id != channel_info[:channel_id]
+              Rails.logger.info "[YouTube::OAuth::Callback] 📝 Updating channel ID: #{subscription.channel_id} → #{channel_info[:channel_id]}"
+              subscription.channel_id = channel_info[:channel_id]
+            end
+          else
+            # Create new subscription only if none exists
+            subscription = current_user.subscriptions.where(platform: 'youtube', channel_id: channel_info[:channel_id]).first_or_initialize
+            Rails.logger.info "[YouTube::OAuth::Callback] 🆕 Creating new YouTube subscription"
+          end
           
           is_new_subscription = subscription.new_record?
           
@@ -396,31 +412,74 @@ class SubscriptionsController < ApplicationController
   def destroy
     platform_name = @subscription.platform
     begin
-      Rails.logger.info "🔌 Starting immediate disconnect for #{platform_name} account (subscription #{@subscription.id})"
+      Rails.logger.info "🔌 Starting enhanced disconnect for #{platform_name} account (subscription #{@subscription.id})"
 
-      # Immediately mark inactive and clear credentials so the UI reflects disconnect
-      @subscription.update_columns(
-        active: false,
-        auth_token: nil,
-        refresh_token: nil,
-        expires_at: nil,
-        scope: nil,
-        initial_jobs_enqueued: false,
-        updated_at: Time.current
-      )
+      # Enhanced disconnection: Find ALL related subscriptions for the same account
+      related_subscriptions = find_all_related_subscriptions(@subscription)
+      
+      Rails.logger.info "🔍 Found #{related_subscriptions.count} related subscriptions: #{related_subscriptions.pluck(:id)}"
+      
+      # Immediately mark ALL related subscriptions inactive
+      related_subscriptions.each do |subscription|
+        Rails.logger.info "🔌 Marking subscription #{subscription.id} (#{subscription.account_name}) as inactive"
+        subscription.update_columns(
+          active: false,
+          auth_token: nil,
+          refresh_token: nil,
+          expires_at: nil,
+          scope: nil,
+          initial_jobs_enqueued: false,
+          updated_at: Time.current
+        )
+      end
 
-      Rails.logger.info "🔌 Subscription #{@subscription.id} marked inactive and credentials cleared"
+      # PRODUCTION FIX: Clear stale jobs and cache immediately
+      begin
+        require 'sidekiq/api'
+        
+        # Remove jobs for these specific subscription IDs
+        related_subscription_ids = related_subscriptions.pluck(:id)
+        jobs_cleared = 0
+        
+        [Sidekiq::Queue.new, Sidekiq::RetrySet.new, Sidekiq::ScheduledSet.new].each do |queue|
+          queue.each do |job|
+            if job.args.any? { |arg| related_subscription_ids.include?(arg) }
+              Rails.logger.info "🧹 Removing stale job: #{job.jid} for subscription #{job.args}"
+              job.delete
+              jobs_cleared += 1
+            end
+          end
+        end
+        
+        # Clear cache keys related to this user's data
+        cache_keys_cleared = 0
+        ["dashboard_kpis_#{current_user.id}", "youtube_metrics_#{current_user.id}", "platform_stats_#{current_user.id}"].each do |key_pattern|
+          if Rails.cache.delete_matched("#{key_pattern}*")
+            cache_keys_cleared += 1
+          end
+        end
+        
+        Rails.logger.info "✅ Cleared #{jobs_cleared} stale jobs and #{cache_keys_cleared} cache patterns"
+      rescue => e
+        Rails.logger.warn "⚠️  Could not clear jobs/cache during disconnect: #{e.message}"
+      end
 
-      # Enqueue background job to safely disconnect and cleanup
-      DisconnectSubscriptionJob.perform_async(@subscription.id, true)
+      # Enqueue enhanced cleanup job for ALL related subscriptions
+      EnhancedDisconnectJob.perform_async(current_user.id, related_subscriptions.pluck(:id), true)
 
-      # Immediate user feedback; UI will reflect inactive status soon
+      # Report how many accounts were cleaned up
+      message = if related_subscriptions.count > 1
+        "#{platform_name.capitalize} account disconnected (cleaned up #{related_subscriptions.count} duplicate connections)."
+      else
+        "#{platform_name.capitalize} account disconnected."
+      end
+
       respond_to do |format|
-        format.html { redirect_to subscriptions_path, notice: "#{platform_name.capitalize} account disconnected." }
-        format.json { render json: { status: 'queued' }, status: :accepted }
+        format.html { redirect_to subscriptions_path, notice: message }
+        format.json { render json: { status: 'queued', cleaned_count: related_subscriptions.count }, status: :accepted }
       end
     rescue => e
-      Rails.logger.error "❌ Failed to enqueue disconnect for #{platform_name}: #{e.message}"
+      Rails.logger.error "❌ Failed to enqueue enhanced disconnect for #{platform_name}: #{e.message}"
       respond_to do |format|
         format.html { redirect_to subscriptions_path, alert: "Failed to disconnect #{platform_name} account. Please try again." }
         format.json { render json: { error: 'enqueue_failed' }, status: :internal_server_error }
@@ -432,6 +491,39 @@ class SubscriptionsController < ApplicationController
   
   def set_subscription
     @subscription = current_user.subscriptions.active.find(params[:id])
+  end
+  
+  # Find ALL subscriptions related to the same account (including inactive ones)
+  def find_all_related_subscriptions(subscription)
+    case subscription.platform
+    when 'youtube'
+      # Find by channel_id OR google_account_id to catch all variations
+      related = current_user.subscriptions.where(platform: 'youtube')
+      
+      if subscription.channel_id.present?
+        related = related.where(channel_id: subscription.channel_id)
+      elsif subscription.google_account_id.present?
+        related = related.where(google_account_id: subscription.google_account_id)
+      elsif subscription.account_name.present?
+        # Fallback to account name matching
+        related = related.where(account_name: subscription.account_name)
+      end
+      
+      Rails.logger.info "🔍 YouTube detection - Channel ID: #{subscription.channel_id}, Google Account: #{subscription.google_account_id}, Account: #{subscription.account_name}"
+      related.to_a
+    when 'tiktok'
+      # Find by account_name or external_id
+      related = current_user.subscriptions.where(platform: 'tiktok')
+      
+      if subscription.account_name.present?
+        related = related.where(account_name: subscription.account_name)
+      end
+      
+      related.to_a
+    else
+      # For other platforms, just return the single subscription
+      [subscription]
+    end
   end
   
   def clear_stale_youtube_jobs_for_user(user)

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import dataSyncManager from "../channels/data_sync_channel";
+import dataSyncManager from "channels/data_sync_channel";
 
 // Real-time Video List Component with ActionCable integration
 export default function VideoListWithRealtime({ 
@@ -9,7 +9,22 @@ export default function VideoListWithRealtime({
 }) {
   const [isLoading, setIsLoading] = useState(true);
   const [hasData, setHasData] = useState(false);
-  const [videos, setVideos] = useState(initialVideos || []);
+  
+  // Safe initialization of videos with error handling
+  const [videos, setVideos] = useState(() => {
+    try {
+      // Handle case where initialVideos might be a string or malformed
+      if (typeof initialVideos === 'string') {
+        console.warn('[VideoList] initialVideos is string, parsing...', initialVideos);
+        return JSON.parse(initialVideos);
+      }
+      return Array.isArray(initialVideos) ? initialVideos : [];
+    } catch (e) {
+      console.error('[VideoList] Error parsing initialVideos:', e, initialVideos);
+      return [];
+    }
+  });
+  
   const [error, setError] = useState(null);
   const h = React.createElement;
 
@@ -155,24 +170,7 @@ export default function VideoListWithRealtime({
       overflow: 'hidden'
     }
   }, [
-    // Header
-    h('div', {
-      key: 'header',
-      style: {
-        padding: '16px 20px',
-        borderBottom: `1px solid ${currentTheme === 'dark' ? '#2d3748' : '#e2e8f0'}`,
-        background: currentTheme === 'dark' ? '#2d3748' : '#f8fafc'
-      }
-    }, [
-      h('h3', {
-        style: {
-          margin: 0,
-          color: currentTheme === 'dark' ? '#e5e7eb' : '#1f2937',
-          fontSize: '18px',
-          fontWeight: '600'
-        }
-      }, `Top Videos (${videos.length})`)
-    ]),
+    // No header needed - parent component handles title
 
     // Videos list
     h('div', {

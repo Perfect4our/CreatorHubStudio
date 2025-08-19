@@ -1,4 +1,53 @@
-/* Chart Loading Animations */
+/* Chart Loading Animations & Chart Container Styling */
+
+/* Chart Container Styling - Round container but sharp canvas */
+.card-body canvas {
+  border-radius: 0 !important;
+}
+
+.card {
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.card-body {
+  border-radius: 0 0 12px 12px;
+}
+
+.card-header {
+  border-radius: 12px 12px 0 0;
+}
+
+/* Ensure chart canvas has no border radius in both themes */
+[data-realtime-dashboard-target="viewsChart"] canvas,
+[data-theme="dark"] [data-realtime-dashboard-target="viewsChart"] canvas,
+[data-theme="light"] [data-realtime-dashboard-target="viewsChart"] canvas {
+  border-radius: 0 !important;
+  overflow: hidden;
+}
+
+/* Additional Chart.js specific overrides */
+.chartjs-render-monitor {
+  border-radius: 0 !important;
+}
+
+/* Dark theme card styling */
+[data-theme="dark"] .card {
+  border-radius: 12px;
+  background-color: rgba(30, 41, 59, 0.7);
+  border: 1px solid rgba(71, 85, 105, 0.3);
+}
+
+[data-theme="dark"] .card-header {
+  border-radius: 12px 12px 0 0;
+  background-color: rgba(30, 41, 59, 0.8);
+  border-bottom: 1px solid rgba(71, 85, 105, 0.3);
+}
+
+[data-theme="dark"] .card-body {
+  border-radius: 0 0 12px 12px;
+  background-color: rgba(30, 41, 59, 0.7);
+}
 
 /* Keyframe animations for chart loading skeleton */
 @keyframes chart-pulse {

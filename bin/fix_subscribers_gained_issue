@@ -1,0 +1,75 @@
+#!/usr/bin/env ruby
+
+require_relative '../config/environment'
+
+puts "🔧 FIXING SUBSCRIBERS_GAINED ISSUE IN DATA_SYNC_CHANNEL"
+puts "====================================================="
+
+# Read the current file
+file_path = 'app/channels/data_sync_channel.rb'
+content = File.read(file_path)
+
+# Fix the subscribers_gained issue
+old_daily_gain = "            daily_gain: latest_subscriber_data.subscribers_gained || 0,"
+new_daily_gain = "            daily_gain: calculate_daily_subscriber_change(latest_subscriber_data) || 0,"
+
+old_daily_loss = "            daily_loss: latest_subscriber_data.subscribers_lost || 0,"
+new_daily_loss = "            daily_loss: 0, # Loss data not available in current schema"
+
+old_velocity_calc = "    total_change = recent_metrics.sum { |m| (m.subscribers_gained || 0) - (m.subscribers_lost || 0) }"
+new_velocity_calc = "    total_change = recent_metrics.last.subscribers - recent_metrics.first.subscribers"
+
+changes_made = 0
+
+if content.include?(old_daily_gain)
+  content.gsub!(old_daily_gain, new_daily_gain)
+  puts "✅ Fixed daily_gain calculation"
+  changes_made += 1
+end
+
+if content.include?(old_daily_loss)
+  content.gsub!(old_daily_loss, new_daily_loss)
+  puts "✅ Fixed daily_loss calculation"
+  changes_made += 1
+end
+
+if content.include?(old_velocity_calc)
+  content.gsub!(old_velocity_calc, new_velocity_calc)
+  puts "✅ Fixed velocity calculation"
+  changes_made += 1
+end
+
+# Add the helper method before the private methods
+helper_method = "
+  # Calculate daily subscriber change from current vs previous day
+  def calculate_daily_subscriber_change(current_metric)
+    return 0 unless current_metric&.subscribers
+    
+    previous_metric = YoutubeDailyMetric.where(
+      subscription_id: current_metric.subscription_id,
+      analytics_date: current_metric.analytics_date - 1.day
+    ).first
+    
+    return current_metric.subscribers if previous_metric.nil?
+    current_metric.subscribers - previous_metric.subscribers
+  end
+"
+
+# Add the helper method before 'private'
+if content.include?("private") && !content.include?("calculate_daily_subscriber_change")
+  content.gsub!("  private", "#{helper_method}\n  private")
+  puts "✅ Added helper method for calculating daily subscriber change"
+  changes_made += 1
+end
+
+if changes_made > 0
+  File.write(file_path, content)
+  puts ""
+  puts "🎯 Fixed #{changes_made} issues with subscriber calculations"
+  puts "📍 Now using actual subscriber differences instead of non-existent fields"
+else
+  puts "⚠️  No changes needed or already fixed"
+end
+
+puts ""
+puts "🚀 Next steps: Restart your servers to apply the ActionCable fix"

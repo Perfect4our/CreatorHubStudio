@@ -15,7 +15,7 @@ class PagesController < ApplicationController
     y2024:     Date.new(2024,1,1)..Date.new(2024,12,31)
   }.freeze
 
-  before_action :inject_demo_data, if: -> { demo_mode? }
+  # Demo data injection removed - always use real data
   before_action :authenticate_user!, except: [:home, :privacy, :terms, :posthog_test, :button_test]
   # Set the date range filters for dashboard
   before_action :set_date_range, only: :dashboard
@@ -75,10 +75,12 @@ class PagesController < ApplicationController
   def load_analytics_data
     return head :unauthorized unless user_signed_in?
     
-    @subscriptions = current_user.subscriptions.active.includes(:youtube_videos, :tik_tok_videos, :daily_view_trackings)
+    @subscriptions = current_user.subscriptions.active
     platform = params[:platform]
     
     if platform.present?
+      # Apply eager loading when we need to access associated data
+      @subscriptions = @subscriptions.includes(:youtube_videos, :tik_tok_videos, :daily_view_trackings)
       subscription = @subscriptions.find_by(platform: platform)
       return render json: { error: 'Platform not found' }, status: 404 unless subscription
       
@@ -236,21 +238,14 @@ class PagesController < ApplicationController
   end
   
   def load_dashboard_data
-    # Optimize database queries with eager loading and strategic includes to prevent N+1 queries
-    @subscriptions = current_user.subscriptions.active
-                     .includes(:youtube_videos, :tik_tok_videos, :daily_view_trackings)
-                     .order(:account_name)
+    # Load subscriptions without eager loading first (for channel filtering)
+    @subscriptions = current_user.subscriptions.active.order(:account_name)
     
     # Always initialize all_user_channels regardless of demo mode
     @all_user_channels = current_user.subscriptions.active
                          .order(:account_name)
     
-    # Demo override for demo user: dynamic KPIs and chart points
-    if demo_mode?
-      @kpi          = demo_kpis_for(@range_key, @range_start, @range_end)
-      @chart_points = demo_views_between(@range_start, @range_end)
-      return
-    end
+    # Always use real data - no demo mode override
     # Sanitize platform parameter - only allow valid platform names
     raw_platform = params[:platform].to_s.strip.downcase
     valid_platforms = ['', 'youtube', 'tiktok', 'all']
@@ -314,8 +309,35 @@ class PagesController < ApplicationController
     
     Rails.logger.info "🎯 Dashboard filtering - Channel param: #{channel_param}, Channel IDs: #{@channel_ids}"
     
-    # Filter subscriptions by the selected channel(s)
+    # Filter subscriptions by the selected channel(s) and then apply eager loading
     @subscriptions = @subscriptions.where(id: @channel_ids)
+                     .includes(:youtube_videos, :tik_tok_videos, :daily_view_trackings)
+    
+    # *** PRODUCTION DATA CONSISTENCY CHECKS ***
+    # Check for multiple active YouTube subscriptions (production safety)
+    youtube_subs = @subscriptions.where(platform: 'youtube', active: true)
+    if youtube_subs.count > 1
+      Rails.logger.error "[PRODUCTION-ERROR] 🚨 User #{current_user.id} has #{youtube_subs.count} active YouTube subscriptions: #{youtube_subs.pluck(:id)}"
+      Rails.logger.error "[PRODUCTION-ERROR] This should not happen in production! Data consistency violation detected."
+      
+      # Use the most recent subscription as fallback
+      @subscriptions = @subscriptions.where.not(id: youtube_subs.order(:created_at).first(youtube_subs.count - 1).pluck(:id))
+      Rails.logger.info "[PRODUCTION-ERROR] 🔧 Temporary fix: Using most recent subscription #{@subscriptions.where(platform: 'youtube').first&.id}"
+    end
+    
+    # *** INITIAL SYNC DETECTION ***
+    # Check if any subscription needs initial sync (fresh connections)
+    @subscriptions_needing_initial_sync = @subscriptions.select(&:needs_initial_sync?)
+    @dashboard_should_force_loading = @subscriptions_needing_initial_sync.any?
+    
+    if @dashboard_should_force_loading
+      Rails.logger.info "[InitialSync] 🔄 Dashboard forcing loading state - #{@subscriptions_needing_initial_sync.count} subscriptions need initial sync"
+      @subscriptions_needing_initial_sync.each do |sub|
+        Rails.logger.info "[InitialSync]   - Subscription #{sub.id} (#{sub.display_name}) needs initial sync"
+      end
+    else
+      Rails.logger.debug "[InitialSync] ✅ All subscriptions have completed initial sync"
+    end
     
     if @subscriptions.any? || @has_permanent_access
       # Fetch the latest YouTube summary if available
@@ -345,6 +367,73 @@ class PagesController < ApplicationController
       @chart_labels = cached_chart_data[:chart_labels]
       @platform_data = cached_chart_data[:platform_data]
       
+      # Set chart_points for JavaScript components (convert chart data to simple format)
+      Rails.logger.info "📊 CHART DATA DEBUG:" if Rails.env.development?
+      Rails.logger.info "📊   @chart_data present: #{@chart_data.present?}" if Rails.env.development?
+      Rails.logger.info "📊   @chart_data keys: #{@chart_data&.keys}" if Rails.env.development?
+      Rails.logger.info "📊   @chart_data['youtube'] present: #{@chart_data&.[]('youtube').present?}" if Rails.env.development?
+      Rails.logger.info "📊   @chart_labels present: #{@chart_labels.present?}" if Rails.env.development?
+      Rails.logger.info "📊   @chart_labels length: #{@chart_labels&.length}" if Rails.env.development?
+      Rails.logger.info "📊   User subscriptions: #{current_user.subscriptions.active.count}" if Rails.env.development?
+      
+      # Use the SAME data source as KPIs to ensure consistency
+      @chart_points = begin
+        # Get active YouTube subscriptions
+        youtube_subscriptions = current_user.subscriptions.active.where(platform: 'youtube')
+        
+        if youtube_subscriptions.any?
+          Rails.logger.info "📊 Using same data source as KPIs for chart data" if Rails.env.development?
+          
+          # Use the first subscription for chart data (matches KPI calculation)
+          subscription = youtube_subscriptions.first
+          
+          # Clear cache if data is stale or user just connected (to prevent cache poisoning)
+          if subscription.updated_at > 1.hour.ago || flash[:notice]&.include?("Connected YouTube")
+            Rails.cache.delete("yt_estimates_#{subscription.id}_28_#{Date.yesterday.strftime('%Y%m%d')}")
+            Rails.logger.info "📊 Cleared stale chart cache for fresh connection" if Rails.env.development?
+          end
+          
+          chart_data_with_estimates = YoutubeDailyMetricsService.get_last_28_days_with_estimates_for_subscription(subscription)
+          
+          Rails.logger.info "📊   Chart data from service: #{chart_data_with_estimates.length} points" if Rails.env.development?
+          Rails.logger.info "📊   Sample data: #{chart_data_with_estimates.first(3).inspect}" if Rails.env.development?
+          
+          # Convert to the format expected by the frontend
+          points = chart_data_with_estimates.map do |point|
+            {
+              "date" => point[:date].strftime("%Y-%m-%d"),
+              "views" => point[:views].to_i,
+              "estimated" => point[:estimated] || false
+            }
+          end
+          
+          total_views = points.sum { |p| p['views'] }
+          Rails.logger.info "📊 ✅ Using REAL YouTube data: #{points.length} data points, total views: #{total_views}" if Rails.env.development?
+          Rails.logger.warn "📊 🚨 CHART DATA FOR BROWSER: #{points.length} points, #{total_views} total views" if Rails.env.development?
+          Rails.logger.debug "📊 Chart points sample: #{points.first(3).inspect}" if Rails.env.development?
+          
+          points
+        else
+          Rails.logger.info "📊 ⚠️  No YouTube subscriptions found" if Rails.env.development?
+          []
+        end
+      rescue => e
+        Rails.logger.error "📊 ❌ Error creating chart points: #{e.message}"
+        Rails.logger.error "📊 ❌ #{e.backtrace.first(3).join('\n')}"
+        []
+      end
+      
+      # Don't use demo data fallback to prevent flickering
+      # Let the frontend handle empty state gracefully
+      if @chart_points.empty?
+        Rails.logger.info "📊 ⚠️  No chart data available - frontend will show empty state" if Rails.env.development?
+        Rails.logger.info "📊 ⚠️  Debug: Active subscriptions = #{current_user.subscriptions.active.count}" if Rails.env.development?
+        Rails.logger.info "📊 ⚠️  Debug: YouTube subscriptions = #{current_user.subscriptions.active.where(platform: 'youtube').count}" if Rails.env.development?
+        @chart_points = []
+      else
+        Rails.logger.info "📊 ✅ Chart data ready: #{@chart_points.length} points, total views: #{@chart_points.sum { |p| p[:views] || 0 }}" if Rails.env.development?
+      end
+      
       # Videos (10 minute cache - increased from 2 minutes)
       videos_cache_key = "dashboard_videos_v2_#{current_user.id}_#{@selected_platform}"
       @platform_videos = Rails.cache.fetch(videos_cache_key, expires_in: 10.minutes, race_condition_ttl: 30.seconds) do
@@ -370,6 +459,10 @@ class PagesController < ApplicationController
           false
         end
       end
+      
+      # Set dashboard loading state based on job requirements
+      @dashboard_should_force_loading = any_subscription_needs_jobs
+      Rails.logger.info "[Dashboard] Force loading state: #{@dashboard_should_force_loading} (#{any_subscription_needs_jobs ? 'jobs needed' : 'no jobs needed'})"
       
       # Enqueue initial jobs for subscriptions that need them (ONCE per subscription)
       @subscriptions.each do |subscription|
@@ -887,51 +980,7 @@ class PagesController < ApplicationController
   end
   
   def calculate_chart_data
-    # DEMO OVERRIDE when demo mode is enabled
-    if demo_mode?
-      Rails.logger.info "📊 Using demo analytics for demo mode (#{current_user.email})"
-      # Support multiple YouTube subscriptions in demo mode
-      subscriptions = current_user.subscriptions.active.where(platform: 'youtube')
-      demo_data = []
-      if subscriptions.any?
-        # Aggregate data across all YouTube channels for demo
-        demo_data = DailyViewTracking.where(subscription_id: subscriptions.pluck(:id), platform: 'youtube')
-          .where("tracked_date >= ?", 28.days.ago.to_date)
-          .group(:tracked_date)
-          .sum(:total_views)
-          .sort_by { |date, _| date }
-        
-        Rails.logger.info "📊 Demo mode: aggregated data from #{subscriptions.count} YouTube channels"
-      end
-      chart_labels = demo_data.map { |row| row[0].strftime('%Y-%m-%d') }
-      platform_views = demo_data.map { |row| row[1] || 0 }
-      chart_data = {
-        'youtube' => {
-          dates: chart_labels,
-          views: platform_views,
-          followers: Array.new(chart_labels.length, 0),
-          revenue: Array.new(chart_labels.length, 0)
-        }
-      }
-      platform_data = {
-        'youtube' => {
-          has_tracking_data: true,
-          total_views: platform_views.last || 0,
-          total_subscribers: 0,
-          chart_data: chart_data['youtube'],
-          stats: {
-            views: platform_views.last || 0,
-            followers: 0,
-            revenue: 0
-          }
-        }
-      }
-      return {
-        chart_data: chart_data,
-        chart_labels: chart_labels,
-        platform_data: platform_data
-      }
-    end
+    # Always use real data - no demo mode
     # Determine date range
     case @selected_time_window
     when 'custom'

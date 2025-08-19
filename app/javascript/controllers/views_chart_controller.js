@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import React from "react";
 import ReactDOM from "react-dom/client";
-import ViewsChart from "components/ViewsChart";
+import ViewsChartWithRealtime from "components/ViewsChartWithRealtime";
 
 // Connects to data-controller="views-chart"
 export default class extends Controller {
@@ -33,30 +33,10 @@ export default class extends Controller {
     this.handleThemeChange = this.handleThemeChange.bind(this);
     document.addEventListener('theme:changed', this.handleThemeChange);
     
-    // Check if we have ANY demo data (more lenient check)
-    const hasValidDemoData = this.demoMetricsValue && 
-                            Array.isArray(this.demoMetricsValue) && 
-                            this.demoMetricsValue.length > 0;
-                            
-    console.log('🔌 Has valid demo data:', hasValidDemoData);
-    
-    if (hasValidDemoData) {
-      console.log('✅ Using demo data for chart - bypassing API calls');
-      console.log('📊 Demo chart data:', { metrics: this.demoMetricsValue, summary: this.demoSummaryValue });
-      this.renderChart({ metrics: this.demoMetricsValue, summary: this.demoSummaryValue || {} });
-      this.dispatchSummary(this.demoSummaryValue || {});
-    } else {
-      console.log('❌ No valid demo data - trying to load real data');
-      console.log('🔍 Debug info:', {
-        hasDemoMetricsValue: this.hasDemoMetricsValue,
-        demoMetricsValue: this.demoMetricsValue,
-        isArray: Array.isArray(this.demoMetricsValue),
-        length: this.demoMetricsValue?.length
-      });
-      // Try to load real data since demo data isn't available
-      this.renderChart({ metrics: [], summary: {} });
-      this.loadData();
-    }
+    // Always start with empty chart and load real data
+    console.log('🔌 Starting with blank chart - loading real data only');
+    this.renderChart({ metrics: [], summary: {} });
+    this.loadData();
   }
 
   initReactRoot() {
@@ -70,11 +50,8 @@ export default class extends Controller {
   }
 
   async loadData() {
-    // Skip fetching when demo data is available
-    if (this.hasDemoMetricsValue && this.demoMetricsValue.length > 0) {
-      console.log('Skipping data fetch - using demo data');
-      return;
-    }
+    // Always load real data - no demo data usage
+    console.log('📡 Starting API data fetch...');
     
     // Check URL parameters to determine if viewing specific channel or all channels
     const urlParams = new URLSearchParams(window.location.search);
@@ -225,12 +202,13 @@ export default class extends Controller {
       console.log('📊 documentElement classes:', document.documentElement.className);
       
       // Render the chart component
-      container._reactRoot.render(React.createElement(ViewsChart, {
-        metrics: safeData.metrics,
+      container._reactRoot.render(React.createElement(ViewsChartWithRealtime, {
+        initialMetrics: safeData.metrics,
         summary: safeData.summary,
         theme: safeData.theme,
         multiChannelData: safeData.multiChannelData,
-        singleChannelColor: safeData.singleChannelColor
+        singleChannelColor: safeData.singleChannelColor,
+        userId: null // No real-time updates needed for this controller
       }));
       
     } catch (error) {
