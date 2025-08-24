@@ -30,16 +30,24 @@ class PagesController < ApplicationController
   def dashboard
     if user_signed_in?
       # Check for deactivated subscriptions that need re-authentication
+      # SAFETY: Only reactivate if there's no active YouTube subscription already
+      active_youtube_count = current_user.subscriptions.where(platform: 'youtube', active: true).count
       deactivated_youtube_subs = current_user.subscriptions.where(platform: 'youtube', active: false)
-      if deactivated_youtube_subs.any?
-        Rails.logger.info "[Dashboard] 🔄 Found #{deactivated_youtube_subs.count} deactivated YouTube subscriptions - reactivating for re-auth"
-        # Reactivate deactivated subscriptions so user can re-authenticate
-        deactivated_youtube_subs.update_all(
-          active: true, 
-          token_refresh_failures: 0,
-          last_error: nil
-        )
-        Rails.logger.info "[Dashboard] ✅ Reactivated deactivated YouTube subscriptions"
+      
+      if deactivated_youtube_subs.any? && active_youtube_count == 0
+        Rails.logger.info "[Dashboard] 🧹 Found #{deactivated_youtube_subs.count} deactivated YouTube subscriptions - cleaning up stale records"
+        
+        # Instead of reactivating old subscriptions (which have invalid tokens),
+        # just clean them up and let user connect fresh
+        stale_count = deactivated_youtube_subs.count
+        deactivated_youtube_subs.destroy_all
+        
+        Rails.logger.info "[Dashboard] ✅ Cleaned up #{stale_count} stale YouTube subscriptions - user can now connect fresh"
+      elsif deactivated_youtube_subs.any? && active_youtube_count > 0
+        Rails.logger.info "[Dashboard] ⚠️ Skipping reactivation: #{deactivated_youtube_subs.count} deactivated subs found, but #{active_youtube_count} active subs already exist"
+        # Clean up old deactivated subscriptions to prevent confusion
+        deactivated_youtube_subs.destroy_all
+        Rails.logger.info "[Dashboard] 🧹 Cleaned up #{deactivated_youtube_subs.count} old deactivated subscriptions"
       end
 
       # Force re-auth for YouTube if missing analytics scope or expired tokens
@@ -313,16 +321,11 @@ class PagesController < ApplicationController
     @subscriptions = @subscriptions.where(id: @channel_ids)
                      .includes(:youtube_videos, :tik_tok_videos, :daily_view_trackings)
     
-    # *** PRODUCTION DATA CONSISTENCY CHECKS ***
-    # Check for multiple active YouTube subscriptions (production safety)
+    # *** MULTI-CHANNEL SUPPORT ***
+    # Multiple active YouTube subscriptions are now supported and expected
     youtube_subs = @subscriptions.where(platform: 'youtube', active: true)
     if youtube_subs.count > 1
-      Rails.logger.error "[PRODUCTION-ERROR] 🚨 User #{current_user.id} has #{youtube_subs.count} active YouTube subscriptions: #{youtube_subs.pluck(:id)}"
-      Rails.logger.error "[PRODUCTION-ERROR] This should not happen in production! Data consistency violation detected."
-      
-      # Use the most recent subscription as fallback
-      @subscriptions = @subscriptions.where.not(id: youtube_subs.order(:created_at).first(youtube_subs.count - 1).pluck(:id))
-      Rails.logger.info "[PRODUCTION-ERROR] 🔧 Temporary fix: Using most recent subscription #{@subscriptions.where(platform: 'youtube').first&.id}"
+      Rails.logger.info "[MULTI-CHANNEL] ✅ User #{current_user.id} has #{youtube_subs.count} active YouTube channels: #{youtube_subs.pluck(:account_name).join(', ')}"
     end
     
     # *** INITIAL SYNC DETECTION ***
@@ -391,6 +394,9 @@ class PagesController < ApplicationController
           if subscription.updated_at > 1.hour.ago || flash[:notice]&.include?("Connected YouTube")
             Rails.cache.delete("yt_estimates_#{subscription.id}_28_#{Date.yesterday.strftime('%Y%m%d')}")
             Rails.logger.info "📊 Cleared stale chart cache for fresh connection" if Rails.env.development?
+            
+            # Trigger immediate data refresh for fresh connections
+            DashboardOrchestrationService.new(current_user).trigger_reconnection_refresh
           end
           
           chart_data_with_estimates = YoutubeDailyMetricsService.get_last_28_days_with_estimates_for_subscription(subscription)

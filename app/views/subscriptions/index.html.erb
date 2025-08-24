@@ -9,7 +9,7 @@
         <h1 class="h2">Linked Accounts</h1>
         <div class="d-flex flex-wrap align-items-center mb-3 gap-2">
           <%= link_to "/auth/youtube?analytics=true", class: "btn btn-primary", data: { turbo: false } do %>
-            <i class="fab fa-youtube me-2"></i>Connect YouTube
+            <i class="fab fa-youtube me-2"></i>Add YouTube Channel
           <% end %>
           <%# Temporarily hidden - TikTok connection button %>
           <%# link_to "/auth/tiktok", class: "btn btn-outline-primary" do %>
@@ -68,6 +68,47 @@
                        Connected on: <%= subscription.created_at&.strftime("%B %d, %Y") || "Unknown" %>
                      </p>
                      
+                     <!-- Connection Status Indicator -->
+                     <% if subscription.active? %>
+                       <% if subscription.last_error.present? %>
+                         <div class="d-flex align-items-center mb-2">
+                           <span class="badge bg-warning me-2" style="font-size: 11px;">
+                             <i class="fas fa-exclamation-triangle me-1"></i>Connection Issues
+                           </span>
+                           <small class="text-warning" style="font-size: 12px;">
+                             <%= truncate(subscription.last_error, length: 50) %>
+                           </small>
+                         </div>
+                       <% elsif subscription.token_expired? %>
+                         <div class="d-flex align-items-center mb-2">
+                           <span class="badge bg-danger me-2" style="font-size: 11px;">
+                             <i class="fas fa-times-circle me-1"></i>Token Expired
+                           </span>
+                           <small class="text-danger" style="font-size: 12px;">
+                             Needs reconnection
+                           </small>
+                         </div>
+                       <% else %>
+                         <div class="d-flex align-items-center mb-2">
+                           <span class="badge bg-success me-2" style="font-size: 11px;">
+                             <i class="fas fa-check-circle me-1"></i>Connected
+                           </span>
+                           <small class="text-success" style="font-size: 12px;">
+                             Working normally
+                           </small>
+                         </div>
+                       <% end %>
+                     <% else %>
+                       <div class="d-flex align-items-center mb-2">
+                         <span class="badge bg-secondary me-2" style="font-size: 11px;">
+                           <i class="fas fa-pause-circle me-1"></i>Inactive
+                         </span>
+                         <small class="text-muted" style="font-size: 12px;">
+                           Channel disconnected
+                         </small>
+                       </div>
+                     <% end %>
+                     
                      <% if subscription.expires_at && subscription.platform == 'youtube' %>
                        <p class="mb-2" style="font-size: 14px; color: <%= subscription.token_expired? ? '#dc3545' : '#198754' %>;">
                          Token expires <%= subscription.token_expired? ? 'in' : 'in about' %> <%= time_ago_in_words(subscription.expires_at) %> <%= subscription.token_expired? ? 'ago' : 'from now' %>
@@ -87,24 +128,117 @@
                  
                  <!-- Action Buttons -->
                  <div class="card-footer bg-transparent border-0 p-3 pt-0">
-                   <div class="d-flex gap-2 align-items-center justify-content-center">
-                     <%= link_to dashboard_path(subscription_id: subscription.id), 
-                         class: "btn btn-sm d-flex align-items-center justify-content-center",
-                         style: "background-color: #4285f4; color: white; border-radius: 6px; font-weight: 500; padding: 6px 12px; font-size: 13px; border: none; min-width: 120px; height: 34px;" do %>
-                       <i class="fas fa-chart-line me-1" style="font-size: 11px;"></i>View Analytics
-                     <% end %>
-                      <%= button_to subscription_path(subscription), 
-                        method: :delete, 
-                        form: { 
-                          data: { 
-                            turbo_confirm: "Are you sure you want to disconnect your #{subscription.platform&.capitalize} account \"#{j(subscription.account_name || subscription.display_name)}\"?" 
-                          }, 
-                          class: "d-flex align-items-center justify-content-center" 
-                        }, 
-                         class: "btn btn-sm d-flex align-items-center justify-content-center",
-                         style: "background-color: transparent; color: #dc3545; border: 1px solid #dc3545; border-radius: 6px; font-weight: 500; padding: 6px 12px; font-size: 13px; min-width: 120px; height: 34px;" do %>
-                       <i class="fas fa-unlink me-1" style="font-size: 11px;"></i>Disconnect
-                     <% end %>
+                   <div class="d-flex flex-column gap-2">
+                     <!-- Primary Actions Row -->
+                     <div class="d-flex gap-2 align-items-center justify-content-center">
+                       <% if subscription.active? && !subscription.token_expired? && subscription.last_error.blank? %>
+                         <!-- Normal Connected State -->
+                         <%= link_to dashboard_path(channel: subscription.id), 
+                             class: "btn btn-sm d-flex align-items-center justify-content-center flex-fill",
+                             style: "background-color: #4285f4; color: white; border-radius: 6px; font-weight: 500; padding: 6px 12px; font-size: 13px; border: none; height: 34px;" do %>
+                           <i class="fas fa-chart-line me-1" style="font-size: 11px;"></i>View Analytics
+                         <% end %>
+                         
+                         <%= link_to "/api/v1/youtube_daily_metrics/refresh?subscription_id=#{subscription.id}", 
+                             method: :post,
+                             class: "btn btn-sm btn-outline-primary d-flex align-items-center justify-content-center",
+                             style: "border-radius: 6px; font-weight: 500; padding: 6px 12px; font-size: 13px; height: 34px; min-width: 40px;",
+                             data: { 
+                               turbo_method: :post,
+                               turbo_confirm: "Refresh data for #{subscription.account_name}?"
+                             },
+                             title: "Refresh channel data" do %>
+                           <i class="fas fa-sync-alt" style="font-size: 11px;"></i>
+                         <% end %>
+                         
+                       <% elsif subscription.token_expired? || subscription.last_error.present? %>
+                         <!-- Error/Expired State - Reconnect -->
+                         <%= link_to "/auth/youtube?analytics=true&reconnect=#{subscription.id}", 
+                             class: "btn btn-sm d-flex align-items-center justify-content-center flex-fill",
+                             style: "background-color: #ff9800; color: white; border-radius: 6px; font-weight: 500; padding: 6px 12px; font-size: 13px; border: none; height: 34px;",
+                             data: { turbo: false } do %>
+                           <i class="fas fa-refresh me-1" style="font-size: 11px;"></i>Reconnect Channel
+                         <% end %>
+                         
+                         <% if subscription.active? %>
+                           <%= link_to dashboard_path(channel: subscription.id), 
+                               class: "btn btn-sm btn-outline-secondary d-flex align-items-center justify-content-center",
+                               style: "border-radius: 6px; font-weight: 500; padding: 6px 12px; font-size: 13px; height: 34px; min-width: 40px;",
+                               title: "View available data" do %>
+                             <i class="fas fa-chart-line" style="font-size: 11px;"></i>
+                           <% end %>
+                         <% end %>
+                         
+                       <% else %>
+                         <!-- Inactive State - Reactivate -->
+                         <%= link_to "/auth/youtube?analytics=true", 
+                             class: "btn btn-sm d-flex align-items-center justify-content-center flex-fill",
+                             style: "background-color: #28a745; color: white; border-radius: 6px; font-weight: 500; padding: 6px 12px; font-size: 13px; border: none; height: 34px;",
+                             data: { turbo: false } do %>
+                           <i class="fas fa-plus me-1" style="font-size: 11px;"></i>Reactivate Channel
+                         <% end %>
+                       <% end %>
+                     </div>
+                     
+                     <!-- Secondary Actions Row -->
+                     <div class="d-flex gap-2 align-items-center justify-content-center">
+                       <%= button_to subscription_path(subscription), 
+                           method: :delete, 
+                           form: { 
+                             data: { 
+                               turbo_confirm: "Are you sure you want to disconnect your #{subscription.platform&.capitalize} channel \"#{j(subscription.account_name || subscription.display_name)}\"?\n\nThis will remove all associated data and stop syncing. You can reconnect anytime." 
+                             }, 
+                             class: "d-flex align-items-center justify-content-center flex-fill" 
+                           }, 
+                           class: "btn btn-sm d-flex align-items-center justify-content-center",
+                           style: "background-color: transparent; color: #dc3545; border: 1px solid #dc3545; border-radius: 6px; font-weight: 500; padding: 6px 12px; font-size: 13px; height: 32px;" do %>
+                         <i class="fas fa-unlink me-1" style="font-size: 11px;"></i>Disconnect
+                       <% end %>
+                       
+                       <% if subscription.platform == 'youtube' && subscription.active? %>
+                         <div class="dropdown">
+                           <button class="btn btn-sm btn-outline-secondary dropdown-toggle d-flex align-items-center justify-content-center" 
+                                   type="button" 
+                                   data-bs-toggle="dropdown" 
+                                   aria-expanded="false"
+                                   style="border-radius: 6px; font-weight: 500; padding: 6px 12px; font-size: 13px; height: 32px; min-width: 40px;">
+                             <i class="fas fa-cog" style="font-size: 11px;"></i>
+                           </button>
+                           <ul class="dropdown-menu dropdown-menu-end">
+                             <li><h6 class="dropdown-header">Channel Management</h6></li>
+                             <li>
+                               <%= link_to dashboard_path(channel: subscription.id), class: "dropdown-item" do %>
+                                 <i class="fas fa-chart-line me-2"></i>View Dashboard
+                               <% end %>
+                             </li>
+                             <li>
+                               <%= link_to "/api/v1/youtube_daily_metrics/refresh?subscription_id=#{subscription.id}", 
+                                   method: :post,
+                                   class: "dropdown-item",
+                                   data: { 
+                                     turbo_method: :post,
+                                     turbo_confirm: "Force refresh all data for #{subscription.account_name}? This may take a few minutes."
+                                   } do %>
+                                 <i class="fas fa-sync-alt me-2"></i>Force Data Refresh
+                               <% end %>
+                             </li>
+                             <% if subscription.scope&.include?('yt-analytics.readonly') %>
+                               <li><hr class="dropdown-divider"></li>
+                               <li><span class="dropdown-item-text small text-muted"><i class="fas fa-check me-2"></i>Analytics API Enabled</span></li>
+                             <% else %>
+                               <li><hr class="dropdown-divider"></li>
+                               <li>
+                                 <%= link_to "/auth/youtube?analytics=true&upgrade=#{subscription.id}", 
+                                     class: "dropdown-item text-warning",
+                                     data: { turbo: false } do %>
+                                   <i class="fas fa-arrow-up me-2"></i>Enable Analytics API
+                                 <% end %>
+                               </li>
+                             <% end %>
+                           </ul>
+                         </div>
+                       <% end %>
+                     </div>
                    </div>
                  </div>
                </div>
@@ -117,7 +251,7 @@
            <div class="mb-4">
              <i class="fas fa-plug fa-4x text-muted mb-3"></i>
              <h4>No Accounts Connected</h4>
-             <p class="text-muted">Connect your social media accounts to access your analytics dashboard and start tracking your content performance.</p>
+             <p class="text-muted">Connect your social media accounts to access your analytics dashboard and start tracking your content performance. You can connect multiple channels from the same platform for comprehensive analytics.</p>
            </div>
            
            <!-- Platform Connection Options -->
@@ -128,7 +262,7 @@
                    <%= link_to "/auth/youtube?analytics=true", class: "btn btn-outline-danger btn-lg w-100 shadow-sm", data: { turbo: false } do %>
                      <i class="fab fa-youtube fa-2x d-block mb-2"></i>
                      <strong>Connect YouTube</strong>
-                     <small class="d-block text-muted mt-1">Analytics & Video Data</small>
+                     <small class="d-block text-muted mt-1">Connect multiple channels from any Google account</small>
                    <% end %>
                  </div>
                 <%# Temporarily hidden - TikTok connection card %>

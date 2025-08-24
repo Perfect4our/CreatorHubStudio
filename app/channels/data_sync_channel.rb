@@ -461,6 +461,51 @@ class DataSyncChannel < ApplicationCable::Channel
     })
   end
 
+  # Class method to broadcast dashboard-wide loading state
+  def self.broadcast_dashboard_loading(user_id, loading_states = {})
+    Rails.logger.info "[DataSyncChannel] Broadcasting dashboard loading - user: #{user_id}"
+    
+    ActionCable.server.broadcast("data_sync_#{user_id}", {
+      type: 'dashboard_loading',
+      loading_states: loading_states,
+      timestamp: Time.current.iso8601
+    })
+  end
+
+  # Class method to broadcast when all initial jobs are complete
+  def self.broadcast_dashboard_ready(user_id)
+    Rails.logger.info "[DataSyncChannel] Broadcasting dashboard ready - user: #{user_id}"
+    
+    ActionCable.server.broadcast("data_sync_#{user_id}", {
+      type: 'dashboard_ready',
+      timestamp: Time.current.iso8601
+    })
+  end
+
+  # Class method to broadcast video updates
+  def self.broadcast_videos_updated(user_id, videos_count)
+    Rails.logger.info "[DataSyncChannel] Broadcasting videos update - user: #{user_id}, count: #{videos_count}"
+    
+    ActionCable.server.broadcast("data_sync_#{user_id}", {
+      type: 'videos_data_status',
+      ready: videos_count > 0,
+      videos_count: videos_count,
+      timestamp: Time.current.iso8601
+    })
+  end
+
+  # Class method to broadcast platform insights update
+  def self.broadcast_platform_insights_updated(user_id, platform, insights_data = {})
+    Rails.logger.info "[DataSyncChannel] Broadcasting platform insights update - user: #{user_id}, platform: #{platform}"
+    
+    ActionCable.server.broadcast("data_sync_#{user_id}", {
+      type: 'platform_insights_updated',
+      platform: platform,
+      insights_data: insights_data,
+      timestamp: Time.current.iso8601
+    })
+  end
+
   # Class method to broadcast data ready status
   def self.broadcast_data_ready(user_id, data_type, ready, extra_data = {})
     Rails.logger.info "[DataSyncChannel] Broadcasting data ready status - user: #{user_id}, type: #{data_type}, ready: #{ready}"

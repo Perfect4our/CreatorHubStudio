@@ -110,7 +110,7 @@ class PosthogService
     end
     
     # Track platform connection (critical event)
-    def track_platform_connection(user:, platform:, connection_type: 'basic', success: true)
+    def track_platform_connection(user:, platform:, connection_type: 'basic', success: true, metadata: {})
       track_event(
         user_id: user.id,
         event: 'platform_connection_backend',
@@ -122,7 +122,7 @@ class PosthogService
           total_platforms: user.subscriptions.count,
           environment: Rails.env,
           server_tracked: true
-        }
+        }.merge(metadata)
       )
     end
     

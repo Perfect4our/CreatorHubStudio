@@ -2,8 +2,12 @@ class FetchLiveSubscribersJob
   include Sidekiq::Worker
   sidekiq_options queue: :default
 
-  def perform
-    Rails.logger.info "[LiveSubscribers] 🔴 Starting live subscriber fetch job"
+  def perform(user_id = nil)
+    if user_id.present?
+      Rails.logger.info "[LiveSubscribers] 🔴 Starting live subscriber fetch job for user #{user_id}"
+    else
+      Rails.logger.info "[LiveSubscribers] 🔴 Starting live subscriber fetch job for all users"
+    end
     
     start_time = Time.current
     processed_count = 0
@@ -11,17 +15,22 @@ class FetchLiveSubscribersJob
     user_ids_to_notify = []
     
     begin
-      # Find all active YouTube subscriptions
+      # Find active YouTube subscriptions (filtered by user if specified)
       youtube_subscriptions = Subscription.joins(:user)
                                          .where(platform: 'youtube', active: true)
                                          .where.not(channel_id: [nil, ''])
       
+      # Filter by specific user if provided
+      if user_id.present?
+        youtube_subscriptions = youtube_subscriptions.where(user_id: user_id)
+      end
+      
       Rails.logger.info "[LiveSubscribers] 📊 Found #{youtube_subscriptions.count} YouTube subscriptions to process"
       
       # Broadcast job started to all users
-      youtube_subscriptions.distinct.pluck(:user_id).each do |user_id|
-        user_ids_to_notify << user_id
-        DataSyncChannel.broadcast_job_started(user_id, 'fetch_live_subscribers')
+      youtube_subscriptions.distinct.pluck(:user_id).each do |found_user_id|
+        user_ids_to_notify << found_user_id
+        DataSyncChannel.broadcast_job_started(found_user_id, 'fetch_live_subscribers')
       end
       
       youtube_subscriptions.find_each do |subscription|

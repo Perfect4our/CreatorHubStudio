@@ -1,0 +1,49 @@
+<% if videos.any? %>
+  <% videos.each_with_index do |video, index| %>
+    <div class="top-video-item mb-3 <%= 'border-bottom pb-3' if index < videos.length - 1 %>">
+      <div class="d-flex">
+        <div class="video-thumbnail-small me-3 position-relative">
+          <% if video[:thumbnail_url].present? %>
+            <img src="<%= video[:thumbnail_url] %>" alt="Video thumbnail" class="img-fluid rounded" style="width: 60px; height: 45px; object-fit: cover;">
+          <% else %>
+            <div class="d-flex align-items-center justify-content-center bg-light rounded" style="width: 60px; height: 45px;">
+              <i class="fab fa-youtube text-danger"></i>
+            </div>
+          <% end %>
+          <!-- Ranking badge -->
+          <span class="position-absolute top-0 start-0 translate-middle badge rounded-pill bg-primary" style="font-size: 0.7rem;">
+            <%= index + 1 %>
+          </span>
+        </div>
+        <div class="video-info flex-grow-1">
+          <a href="<%= video[:link] %>" target="_blank" class="text-decoration-none">
+            <h6 class="video-title-small mb-1 text-dark"><%= truncate(video[:title], length: 45) %></h6>
+          </a>
+          <div class="video-stats-small">
+            <small class="text-muted d-flex flex-wrap gap-2">
+              <span><i class="fas fa-eye"></i> +<%= number_with_delimiter(video[:view_gains_28d]) %></span>
+            </small>
+            <small class="text-muted d-block mt-1">
+              <i class="fab fa-youtube"></i> 
+              <%= video[:creator_name] %>
+            </small>
+          </div>
+        </div>
+      </div>
+    </div>
+  <% end %>
+  
+  <!-- View All Videos Link -->
+  <div class="text-center mt-3">
+    <a href="<%= videos_path %>" class="btn btn-outline-primary btn-sm">
+      <i class="fas fa-video me-1"></i>
+      View All Videos
+    </a>
+  </div>
+<% else %>
+  <div class="text-center py-3">
+    <i class="fas fa-video text-muted mb-2" style="font-size: 2rem;"></i>
+    <p class="text-muted mb-1">No videos found</p>
+    <small class="text-muted">Videos will appear here once your accounts are synced</small>
+  </div>
+<% end %>

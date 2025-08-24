@@ -137,23 +137,17 @@ class SubscriptionsController < ApplicationController
         all_channels.each do |channel_info|
           Rails.logger.info "[YouTube::OAuth::Callback] Processing channel: #{channel_info[:title]} (#{channel_info[:channel_id]})"
           
-          # PRODUCTION FIX: Find or reuse existing YouTube subscription to prevent duplicates
-          existing_youtube_sub = current_user.subscriptions.where(platform: 'youtube', active: true).first
+          # MULTI-CHANNEL FIX: Create or update subscription for THIS SPECIFIC channel
+          # Look for existing subscription for this exact channel only
+          subscription = current_user.subscriptions.where(
+            platform: 'youtube', 
+            channel_id: channel_info[:channel_id]
+          ).first_or_initialize
           
-          if existing_youtube_sub
-            # Reuse existing subscription, update channel_id if needed
-            subscription = existing_youtube_sub
-            Rails.logger.info "[YouTube::OAuth::Callback] 🔄 Reusing existing YouTube subscription #{subscription.id}"
-            
-            # Update to new channel if different
-            if subscription.channel_id != channel_info[:channel_id]
-              Rails.logger.info "[YouTube::OAuth::Callback] 📝 Updating channel ID: #{subscription.channel_id} → #{channel_info[:channel_id]}"
-              subscription.channel_id = channel_info[:channel_id]
-            end
+          if subscription.persisted?
+            Rails.logger.info "[YouTube::OAuth::Callback] 🔄 Found existing subscription for channel #{channel_info[:channel_id]} (#{subscription.id})"
           else
-            # Create new subscription only if none exists
-            subscription = current_user.subscriptions.where(platform: 'youtube', channel_id: channel_info[:channel_id]).first_or_initialize
-            Rails.logger.info "[YouTube::OAuth::Callback] 🆕 Creating new YouTube subscription"
+            Rails.logger.info "[YouTube::OAuth::Callback] 🆕 Creating NEW subscription for channel #{channel_info[:channel_id]}"
           end
           
           is_new_subscription = subscription.new_record?
@@ -215,7 +209,13 @@ class SubscriptionsController < ApplicationController
         end
         
         # INSTANT redirect to dashboard - jobs will be enqueued by dashboard controller
-        message = "✅ Connected YouTube! Syncing data..."
+        if all_subscriptions.count > 1
+          message = "✅ Connected #{all_subscriptions.count} YouTube channels! Syncing data across all channels..."
+          message += " You can switch between channels or view combined analytics using the channel dropdown."
+        else
+          message = "✅ Connected YouTube! Syncing data..."
+          message += " You can connect additional channels anytime from the Linked Accounts page."
+        end
         message += " Analytics API enabled!" if has_analytics_scope
         
         Rails.logger.info "[YouTube::OAuth::Callback] 🚀 Redirecting to dashboard immediately - jobs will be enqueued there"
@@ -411,15 +411,23 @@ class SubscriptionsController < ApplicationController
 
   def destroy
     platform_name = @subscription.platform
+    # Check if this is an individual channel disconnect (default) or account-level disconnect
+    disconnect_all = params[:disconnect_all] == 'true'
+    
     begin
-      Rails.logger.info "🔌 Starting enhanced disconnect for #{platform_name} account (subscription #{@subscription.id})"
-
-      # Enhanced disconnection: Find ALL related subscriptions for the same account
-      related_subscriptions = find_all_related_subscriptions(@subscription)
+      if disconnect_all
+        Rails.logger.info "🔌 Starting full account disconnect for #{platform_name} (subscription #{@subscription.id})"
+        # Find ALL related subscriptions for the same account
+        related_subscriptions = find_all_related_subscriptions(@subscription)
+      else
+        Rails.logger.info "🔌 Starting individual channel disconnect for #{platform_name} (subscription #{@subscription.id}: #{@subscription.account_name})"
+        # Only disconnect this specific channel
+        related_subscriptions = [@subscription]
+      end
       
-      Rails.logger.info "🔍 Found #{related_subscriptions.count} related subscriptions: #{related_subscriptions.pluck(:id)}"
+      Rails.logger.info "🔍 Will disconnect #{related_subscriptions.count} subscription(s): #{related_subscriptions.map { |s| "#{s.id} (#{s.account_name})" }.join(', ')}"
       
-      # Immediately mark ALL related subscriptions inactive
+      # Mark selected subscriptions as inactive
       related_subscriptions.each do |subscription|
         Rails.logger.info "🔌 Marking subscription #{subscription.id} (#{subscription.account_name}) as inactive"
         subscription.update_columns(

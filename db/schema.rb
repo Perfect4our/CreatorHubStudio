@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2025_08_18_185440) do
+ActiveRecord::Schema[8.0].define(version: 2025_08_21_192356) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -132,7 +132,6 @@ ActiveRecord::Schema[8.0].define(version: 2025_08_18_185440) do
     t.index ["user_id", "platform", "channel_id"], name: "index_subscriptions_on_user_platform_channel", unique: true
     t.index ["user_id", "platform", "channel_id"], name: "index_subscriptions_unique_active_per_user_platform_channel", unique: true, where: "(active = true)"
     t.index ["user_id", "platform"], name: "index_subscriptions_on_user_platform"
-    t.index ["user_id", "platform"], name: "index_subscriptions_unique_active_youtube_per_user", unique: true, where: "((active = true) AND ((platform)::text = 'youtube'::text))"
     t.index ["user_id"], name: "index_subscriptions_on_user_id"
   end
 

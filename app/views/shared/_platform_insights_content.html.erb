@@ -1,62 +1,108 @@
-<% 
-  # Set default values
-  stats ||= {}
-  platform_stats ||= {}
-  analytics_data ||= {}
-  time_window ||= '30'
-  filtered_platform_stats ||= {}
-  
-  # Use filtered platform stats if available, otherwise fallback to regular platform stats
-  display_stats = filtered_platform_stats.present? ? filtered_platform_stats : platform_stats
-%>
+<% if platform == 'youtube' %>
+  <!-- YouTube Performance Metrics -->
+  <div class="insight-metrics">
+    <div class="metric-item">
+      <span class="metric-label">Total Views:</span>
+      <span class="metric-value" data-insight="total-views"><%= number_with_delimiter(platform_stats['youtube']&.dig(:views) || 0) %></span>
+    </div>
+    <div class="metric-item">
+      <span class="metric-label">Watch Time:</span>
+      <span class="metric-value" data-insight="watch-time"><%= sprintf('%.1f', platform_stats['youtube']&.dig(:watch_time_hours) || 0) %>h</span>
+    </div>
+    <div class="metric-item">
+      <span class="metric-label">Subscribers:</span>
+      <span class="metric-value" data-insight="subscribers"><%= number_with_delimiter(platform_stats['youtube']&.dig(:followers) || 0) %></span>
+    </div>
+    <div class="metric-item">
+      <span class="metric-label">Revenue:</span>
+      <span class="metric-value" data-insight="revenue">$<%= sprintf('%.2f', platform_stats['youtube']&.dig(:revenue) || 0) %></span>
+    </div>
+  </div>
 
-<% if display_stats.any? %>
-  <% if display_stats.is_a?(Hash) %>
-    <% display_stats.each do |plat, data| %>
-      <% plat_name = plat.to_s.downcase %>
-      <div class="platform-row mb-3">
-        <div class="d-flex justify-content-between align-items-center">
-          <div class="d-flex align-items-center">
-            <i class="fab fa-<%= plat_name %> me-2 text-<%= plat_name == 'youtube' ? 'danger' : 'dark' %>"></i>
-            <span><%= plat_name.capitalize %></span>
-          </div>
-          <div class="text-end">
-            <div><strong><%= number_with_delimiter(data&.dig(:views) || 0) %></strong> views</div>
-            <small class="text-muted"><%= number_with_delimiter(data&.dig(:followers) || data&.dig(:net_subscribers) || 0) %> followers</small>
-          </div>
-        </div>
-        <div class="progress mt-2" style="height: 4px;">
-          <div class="progress-bar bg-<%= plat_name == 'youtube' ? 'danger' : 'dark' %>" 
-               style="width: <%= [(data&.dig(:views) || 0) / ([display_stats.values.map { |v| v&.dig(:views) || 0 }.max, 1].max) * 100, 100].min %>%"></div>
-        </div>
-      </div>
-    <% end %>
-  <% else %>
-    <% # Fallback for array-based stats (legacy/demo) %>
-    <% display_stats.each do |plat_hash| %>
-      <% plat_name = plat_hash[:name].to_s.downcase %>
-      <div class="platform-row mb-3">
-        <div class="d-flex justify-content-between align-items-center">
-          <div class="d-flex align-items-center">
-            <i class="fab fa-<%= plat_name %> me-2 text-<%= plat_name == 'youtube' ? 'danger' : 'dark' %>"></i>
-            <span><%= plat_hash[:name].capitalize %></span>
-          </div>
-          <div class="text-end">
-            <div><strong><%= number_with_delimiter(plat_hash[:views] || 0) %></strong> views</div>
-            <small class="text-muted"><%= number_with_delimiter(plat_hash[:followers] || 0) %> followers</small>
-          </div>
-        </div>
-        <div class="progress mt-2" style="height: 4px;">
-          <div class="progress-bar bg-<%= plat_name == 'youtube' ? 'danger' : 'dark' %>" 
-               style="width: <%= [(plat_hash[:views] || 0) / ([display_stats.map { |p| p.respond_to?(:[]) ? (p[:views] || 0) : 0 }.max, 1].max) * 100, 100].min %>%"></div>
-        </div>
-      </div>
-    <% end %>
-  <% end %>
+<% elsif platform == 'tiktok' %>
+  <!-- TikTok Performance Metrics -->
+  <div class="insight-metrics">
+    <div class="metric-item">
+      <span class="metric-label">Total Views:</span>
+      <span class="metric-value" data-insight="total-views"><%= number_with_delimiter(platform_stats['tiktok']&.dig(:views) || 0) %></span>
+    </div>
+    <div class="metric-item">
+      <span class="metric-label">Followers:</span>
+      <span class="metric-value" data-insight="followers"><%= number_with_delimiter(platform_stats['tiktok']&.dig(:followers) || 0) %></span>
+    </div>
+    <div class="metric-item">
+      <span class="metric-label">Likes:</span>
+      <span class="metric-value" data-insight="likes"><%= number_with_delimiter(platform_stats['tiktok']&.dig(:likes) || 0) %></span>
+    </div>
+    <div class="metric-item">
+      <span class="metric-label">Shares:</span>
+      <span class="metric-value" data-insight="shares"><%= number_with_delimiter(platform_stats['tiktok']&.dig(:shares) || 0) %></span>
+    </div>
+  </div>
+
 <% else %>
-  <div class="text-center py-4">
-    <i class="fas fa-chart-bar text-muted mb-2" style="font-size: 2rem;"></i>
-    <p class="text-muted mb-0">No platform data available</p>
-    <small class="text-muted">Connect platforms to see analytics</small>
+  <!-- All Platforms Overview -->
+  <div class="platform-performance-overview">
+    <% if platform_stats.any? %>
+      <% platform_stats.each do |platform_name, data| %>
+        <div class="platform-row mb-3 p-3 rounded bg-light">
+          <div class="d-flex align-items-center justify-content-between">
+            <div class="platform-info d-flex align-items-center">
+              <% if platform_name == 'youtube' %>
+                <i class="fab fa-youtube text-danger me-2"></i>
+                <span class="fw-bold">YouTube</span>
+              <% elsif platform_name == 'tiktok' %>
+                <i class="fab fa-tiktok text-dark me-2"></i>
+                <span class="fw-bold">TikTok</span>
+              <% else %>
+                <i class="fas fa-globe me-2"></i>
+                <span class="fw-bold"><%= platform_name.capitalize %></span>
+              <% end %>
+            </div>
+            <div class="platform-metrics">
+              <small class="text-muted">
+                <span class="me-3">
+                  <i class="fas fa-eye"></i> <%= number_with_delimiter(data[:views] || 0) %>
+                </span>
+                <span class="me-3">
+                  <i class="fas fa-users"></i> <%= number_with_delimiter(data[:followers] || 0) %>
+                </span>
+                <% if data[:revenue] && data[:revenue] > 0 %>
+                  <span>
+                    <i class="fas fa-dollar-sign"></i> $<%= sprintf('%.2f', data[:revenue]) %>
+                  </span>
+                <% end %>
+              </small>
+            </div>
+          </div>
+          
+          <!-- Performance indicator -->
+          <div class="performance-indicator mt-2">
+            <div class="progress" style="height: 4px;">
+              <% 
+                # Calculate relative performance (simplified)
+                max_views = platform_stats.values.map { |p| p[:views] || 0 }.max
+                percentage = max_views > 0 ? ((data[:views] || 0).to_f / max_views * 100) : 0
+              %>
+              <div class="progress-bar bg-<%= platform_name == 'youtube' ? 'danger' : 'primary' %>" 
+                   style="width: <%= percentage %>%"></div>
+            </div>
+          </div>
+        </div>
+      <% end %>
+    <% else %>
+      <div class="text-center py-4">
+        <i class="fas fa-chart-line text-muted mb-2" style="font-size: 2rem;"></i>
+        <p class="text-muted mb-1">No platform data available</p>
+        <small class="text-muted">Connect your accounts to see performance insights</small>
+      </div>
+    <% end %>
   </div>
 <% end %>
+
+<div class="insights-updated-time text-center mt-3">
+  <small class="text-muted">
+    <i class="fas fa-clock me-1"></i>
+    Updated: <%= Time.current.strftime('%I:%M %p') %>
+  </small>
+</div>

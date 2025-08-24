@@ -113,6 +113,17 @@
                                class: "dropdown-item #{'active' if @selected_channel == channel.id}" do %>
                       <i class="<%= channel.platform == 'youtube' ? 'fab fa-youtube' : 'fas fa-video' %> me-2"></i>
                       <%= truncate(channel.account_name, length: 25) %>
+                      <% if !channel.active? %>
+                        <span class="badge bg-secondary ms-2" style="font-size: 10px;">Inactive</span>
+                      <% elsif channel.last_error.present? %>
+                        <span class="badge bg-warning ms-2" style="font-size: 10px;">
+                          <i class="fas fa-exclamation-triangle"></i>
+                        </span>
+                      <% elsif channel.token_expired? %>
+                        <span class="badge bg-danger ms-2" style="font-size: 10px;">
+                          <i class="fas fa-times-circle"></i>
+                        </span>
+                      <% end %>
                     <% end %></li>
               <% end %>
             </ul>

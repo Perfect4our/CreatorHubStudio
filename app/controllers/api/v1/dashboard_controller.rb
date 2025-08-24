@@ -1,275 +1,208 @@
-module Api
-  module V1
-    class DashboardController < ApplicationController
+class Api::V1::DashboardController < ApplicationController
       before_action :authenticate_user!
       
-      # GET /api/v1/dashboard/kpi_summary
-      def kpi_summary
-        Rails.logger.info "[Dashboard::API] 📊 KPI summary request for user #{current_user.id}"
-        
-        begin
-          # Use 28-day period for KPI summary
-          period = params[:period] || '28'
-          channel = params[:channel] || 'all'
-          
-          setup_dashboard_filtering(period, channel)
-          
-          # Calculate KPIs
-          kpis = calculate_kpis_for_period(@days_count)
-          
-          render json: {
-            success: true,
-            kpi: kpis,
-            period: period,
-            timestamp: Time.current.iso8601
-          }
-          
-        rescue => e
-          Rails.logger.error "[Dashboard::API] ❌ Error fetching KPI summary: #{e.class} - #{e.message}"
-          Rails.logger.error e.backtrace.join("\n")
-          
-          render json: { 
-            success: false, 
-            error: "Failed to fetch KPI summary: #{e.message}"
-          }, status: 500
-        end
-      end
+    # GET /api/v1/dashboard/top_videos
+  def top_videos
+    respond_to do |format|
+      format.html { render_top_videos_html }
+      format.json { render_top_videos_json }
+    end
+  rescue => e
+    Rails.logger.error "[Dashboard API] ❌ Error fetching top videos: #{e.message}"
+    Rails.logger.error "[Dashboard API] Backtrace: #{e.backtrace.first(5).join('\n')}"
+    
+    respond_to do |format|
+      format.html { render plain: "Error loading videos", status: 500 }
+      format.json { render json: { error: "Failed to fetch videos" }, status: 500 }
+    end
+  end
 
-      # POST /api/v1/dashboard/update_period
-      def update_period
-        period = params[:period] || '28'
-        channel = params[:channel] || 'all'
-        
-        Rails.logger.info "[Dashboard::API] 🕐 Period change request: #{period} (channel: #{channel})"
-        
-        begin
-          # Setup filtering logic (same as PagesController)
-          setup_dashboard_filtering(period, channel)
-          
-          # For 7 days, filter existing 28-day data (super fast, no API calls)
-          if period == '7'
-            result = handle_seven_day_filter
-          else
-            # For longer periods, use efficient cached data fetching
-            result = handle_longer_period(period)
-          end
-          
-          render json: {
-            success: true,
-            period: period,
-            channel: channel,
-            data: result,
-            cached: result[:cached] || false,
-            timestamp: Time.current.iso8601
-          }
-          
-        rescue => e
-          Rails.logger.error "[Dashboard::API] ❌ Error updating period: #{e.class} - #{e.message}"
-          Rails.logger.error e.backtrace.join("\n")
-          
-          render json: { 
-            success: false, 
-            error: "Failed to update dashboard period: #{e.message}",
-            period: period 
-          }, status: 500
-        end
-      end
+  # GET /api/v1/dashboard/platform_insights
+  def platform_insights
+    @platform = params[:platform] || 'all'
+    
+    respond_to do |format|
+      format.html { render_platform_insights_html }
+      format.json { render_platform_insights_json }
+    end
+  rescue => e
+    Rails.logger.error "[Dashboard API] ❌ Error fetching platform insights: #{e.message}"
+    Rails.logger.error "[Dashboard API] Backtrace: #{e.backtrace.first(5).join('\n')}"
+    
+    respond_to do |format|
+      format.html { render plain: "Error loading insights", status: 500 }
+      format.json { render json: { error: "Failed to fetch insights" }, status: 500 }
+    end
+  end
+  
+    # POST /api/v1/dashboard/trigger_refresh
+  def trigger_refresh
+    DashboardOrchestrationService.new(current_user).trigger_full_refresh(immediate: true)
+    
+    render json: { 
+      status: 'success', 
+      message: 'Dashboard refresh triggered',
+      timestamp: Time.current.iso8601
+    }
+  rescue => e
+    Rails.logger.error "[Dashboard API] ❌ Error triggering refresh: #{e.message}"
+    Rails.logger.error "[Dashboard API] Backtrace: #{e.backtrace.first(5).join('\n')}"
+    
+    render json: { 
+      error: "Failed to trigger refresh",
+      message: e.message,
+      timestamp: Time.current.iso8601
+    }, status: 500
+  end
       
       private
       
-      def setup_dashboard_filtering(period, channel)
-        @subscriptions = current_user.subscriptions.active.includes(:daily_stats, :daily_view_trackings)
-        
-        # Platform filtering (always YouTube for now)
-        @selected_platform = 'youtube'
-        @subscriptions = @subscriptions.where(platform: @selected_platform)
-        
-        # Channel filtering
-        if channel == 'all' || channel.blank?
-          @channel_ids = current_user.subscriptions.active.pluck(:id)
-          @selected_channel = 'all'
-        elsif channel == 'total'
-          # Total mode: combine all channels but show as single aggregated line
-          @channel_ids = current_user.subscriptions.active.pluck(:id)
-          @selected_channel = 'total'
-        else
-          @channel_ids = [channel.to_i]
-          @selected_channel = channel.to_i
-          @selected_subscription = current_user.subscriptions.active.find_by(id: @selected_channel)
-        end
-        
-        @subscriptions = @subscriptions.where(id: @channel_ids)
-        
-        # Set date ranges based on period
-        case period
-        when '7'
-          @range_start = 7.days.ago.to_date
-          @range_end = Date.yesterday
-          @days_count = 7
-        when '28'
-          @range_start = 28.days.ago.to_date
-          @range_end = Date.yesterday
-          @days_count = 28
-        when '90'
-          @range_start = 90.days.ago.to_date
-          @range_end = Date.yesterday
-          @days_count = 90
-        when '365'
-          @range_start = 365.days.ago.to_date
-          @range_end = Date.yesterday
-          @days_count = 365
-        when '2025'
-          @range_start = Date.new(2025, 1, 1)
-          @range_end = Date.current
-          @days_count = (@range_end - @range_start).to_i + 1
-        when '2024'
-          @range_start = Date.new(2024, 1, 1)
-          @range_end = Date.new(2024, 12, 31)
-          @days_count = (@range_end - @range_start).to_i + 1
-        else
-          @range_start = 28.days.ago.to_date
-          @range_end = Date.yesterday
-          @days_count = 28
-        end
-        
-        Rails.logger.info "[Dashboard::API] 📊 Period setup: #{period} days, range: #{@range_start} to #{@range_end}"
-      end
-      
-      def handle_seven_day_filter
-        Rails.logger.info "[Dashboard::API] ⚡ Fast 7-day filter using existing 28-day data"
-        
-        # Get existing 28-day data and filter to last 7 days
-        chart_data = YoutubeDailyMetricsService.get_period_with_estimates(current_user, 28, @selected_channel)
-        
-        # Filter to last 7 days
-        seven_day_data = if chart_data.is_a?(Hash) && chart_data[:type] == 'multi_channel'
-          # Multi-channel data
-          filtered_channels = {}
-          chart_data[:channels].each do |channel_name, channel_data|
-            filtered_channels[channel_name] = channel_data.last(7)
-          end
-          
-          {
-            type: 'multi_channel',
-            channels: filtered_channels,
-            aggregated: chart_data[:aggregated].last(7)
-          }
-        else
-          # Single channel data
-          chart_data.last(7)
-        end
-        
-        # Calculate KPIs for 7-day period
-        kpis = calculate_kpis_for_period(7)
-        
-        {
-          chart_data: seven_day_data,
-          kpis: kpis,
-          platform_stats: calculate_platform_stats_for_period(7),
-          cached: true, # This uses existing data, so it's effectively cached
-          fast_filter: true
-        }
-      end
-      
-      def handle_longer_period(period)
-        Rails.logger.info "[Dashboard::API] 🔄 Fetching #{period}-period data with caching"
-        
-        days_count = case period
-                    when '90' then 90
-                    when '365' then 365
-                    when '2025' then (@range_end - @range_start).to_i + 1
-                    when '2024' then (@range_end - @range_start).to_i + 1
-                    else 28
-                    end
-        
-        # Check cache first with versioned key for performance optimizations
-        cache_key = "dashboard_v2_#{current_user.id}_#{period}_#{Date.current.strftime('%Y%m%d')}"
-        cached_result = Rails.cache.read(cache_key)
-        
-        if cached_result
-          Rails.logger.info "[Dashboard::API] ✅ Using cached data for #{period}-day period"
-          return cached_result.merge(cached: true)
-        end
-        
-        # Fetch fresh data with channel mode
-        chart_data = YoutubeDailyMetricsService.get_period_with_estimates(current_user, days_count, @selected_channel)
-        kpis = calculate_kpis_for_period(days_count)
-        platform_stats = calculate_platform_stats_for_period(days_count)
-        
-        result = {
-          chart_data: chart_data,
-          kpis: kpis,
-          platform_stats: platform_stats,
-          cached: false
-        }
-        
-        # Cache the result for 4 hours (increased from 2 hours) with race condition protection
-        Rails.cache.write(cache_key, result, expires_in: 4.hours, race_condition_ttl: 60.seconds)
-        
-        Rails.logger.info "[Dashboard::API] 💾 Cached #{period}-day data for user #{current_user.id}"
-        result
-      end
-      
-      def calculate_kpis_for_period(days_count)
-        total_views = 0
-        total_watch_hours = 0
-        total_subs = 0
-        total_revenue = 0
-        
-        @subscriptions.each do |subscription|
-          if subscription.platform == 'youtube'
-            # Use per-channel estimation for consistency
-            chart_data_with_estimates = YoutubeDailyMetricsService.get_period_with_estimates_for_subscription(subscription, days_count)
-            period_views = chart_data_with_estimates.sum { |point| point[:views] || 0 }
-            
-            # Get other metrics from database
-            metrics = YoutubeDailyMetric.where(
-              subscription_id: subscription.id,
-              analytics_date: @range_start..@range_end
-            )
-            
-            period_watch_minutes = metrics.sum(:watch_time_minutes) || 0
-            period_watch_hours = (period_watch_minutes / 60.0).round(1)
-            period_revenue = metrics.sum(:revenue) || 0
-            
-            # Calculate subscriber change
-            first_metric = metrics.order(:analytics_date).first
-            last_metric = metrics.order(:analytics_date).last
-            period_subs = 0
-            if first_metric&.subscribers && last_metric&.subscribers
-              period_subs = last_metric.subscribers - first_metric.subscribers
-            end
-            
-            total_views += period_views
-            total_watch_hours += period_watch_hours
-            total_subs += period_subs
-            total_revenue += period_revenue
-          end
-        end
-        
-        {
-          views: total_views.to_i,
-          watch_hours: total_watch_hours.round(1),
-          subs: total_subs.to_i,
-          revenue: total_revenue.round(2)
-        }
-      end
-      
-      def calculate_platform_stats_for_period(days_count)
-        platform_stats = { 'youtube' => { views: 0, followers: 0, revenue: 0, watch_time_hours: 0, net_subscribers: 0 } }
-        
-        @subscriptions.each do |subscription|
-          if subscription.platform == 'youtube'
-            # Use per-channel estimation for consistency
-            chart_data_with_estimates = YoutubeDailyMetricsService.get_period_with_estimates_for_subscription(subscription, days_count)
-            total_views = chart_data_with_estimates.sum { |point| point[:views] || 0 }
-            
-            platform_stats['youtube'][:views] += total_views
-          end
-        end
-        
-        platform_stats
-      end
+  def render_top_videos_html
+    # Get filtered top videos (reuse existing logic)
+    @filtered_top_videos = get_filtered_top_videos
+    
+    render partial: 'shared/top_videos_list', 
+           locals: { videos: @filtered_top_videos },
+           layout: false
+  end
+
+  def render_top_videos_json
+    @filtered_top_videos = get_filtered_top_videos
+    
+    render json: {
+      videos: @filtered_top_videos,
+      count: @filtered_top_videos.size,
+      timestamp: Time.current.iso8601
+    }
+  end
+
+  def render_platform_insights_html
+    # Set up platform stats (reuse existing logic from PagesController)
+    setup_platform_insights_data
+    
+    render partial: 'shared/platform_insights_content',
+           locals: {
+             platform: @platform,
+             platform_stats: @platform_stats,
+             filtered_platform_stats: @platform_stats,
+             stats: @stats,
+             analytics_data: @analytics_data,
+             time_window: @selected_time_window
+           },
+           layout: false
+  end
+
+  def render_platform_insights_json
+    setup_platform_insights_data
+    
+    render json: {
+      platform: @platform,
+      insights: @platform_stats,
+      timestamp: Time.current.iso8601
+    }
+  end
+
+  def get_filtered_top_videos
+    # Get user's active subscriptions
+    subscriptions = current_user.subscriptions.active
+    
+    return [] if subscriptions.empty?
+    
+    # Get top videos from the last 28 days
+    videos = YoutubeVideo.joins(:subscription)
+                         .where(subscriptions: { id: subscriptions.pluck(:id) })
+                         .where('published_at >= ?', 28.days.ago)
+                         .order(view_count: :desc)
+                         .limit(10)
+    
+    # Format videos for display
+    videos.map do |video|
+      {
+        title: video.title,
+        thumbnail_url: video.thumbnail_url,
+        link: "https://youtube.com/watch?v=#{video.video_id}",
+        view_gains_28d: video.view_count || 0,
+        creator_name: video.subscription.account_name || 'Unknown'
+      }
     end
+  end
+
+  def setup_platform_insights_data
+    # Set time window
+    @selected_time_window = params[:time_window] || '28'
+    @range_key = @selected_time_window
+    
+    # Initialize platform stats
+    @platform_stats = {}
+    @stats = {}
+    @analytics_data = {}
+    
+    # Get user's subscriptions
+    subscriptions = current_user.subscriptions.active
+    
+    if subscriptions.any?
+      # Calculate platform stats for each platform
+      subscriptions.group_by(&:platform).each do |platform, platform_subs|
+        @platform_stats[platform] = calculate_platform_metrics(platform_subs)
+      end
+      
+      # Calculate overall stats
+      @stats = calculate_overall_metrics(subscriptions)
+    end
+  end
+
+  def calculate_platform_metrics(subscriptions)
+    # Calculate basic metrics for the platform
+        total_views = 0
+    total_subscribers = 0
+        total_revenue = 0
+    total_watch_time = 0
+    
+    subscriptions.each do |subscription|
+      # Get recent metrics
+      recent_metrics = case subscription.platform
+                      when 'youtube'
+                        subscription.youtube_daily_metrics
+                                   .where('analytics_date >= ?', @selected_time_window.to_i.days.ago)
+                      else
+                        []
+                      end
+      
+      total_views += recent_metrics.sum(:views) || 0
+      total_subscribers += subscription.current_subscriber_count || 0
+      total_watch_time += recent_metrics.sum(:watch_time_hours) || 0
+      total_revenue += recent_metrics.sum(:revenue) || 0
+    end
+    
+    {
+      views: total_views,
+      followers: total_subscribers,
+      revenue: total_revenue,
+      watch_time_hours: total_watch_time,
+      realtime_enabled: true
+    }
+  end
+
+  def calculate_overall_metrics(subscriptions)
+    # Sum across all platforms
+    total_views = 0
+    total_followers = 0
+    total_revenue = 0
+    total_watch_time = 0
+    
+    @platform_stats.each do |platform, stats|
+      total_views += stats[:views] || 0
+      total_followers += stats[:followers] || 0
+      total_revenue += stats[:revenue] || 0
+      total_watch_time += stats[:watch_time_hours] || 0
+    end
+    
+    {
+      views: total_views,
+      followers: total_followers,
+      revenue: total_revenue,
+      watch_time_hours: total_watch_time,
+      realtime_enabled: subscriptions.any?
+    }
   end
 end

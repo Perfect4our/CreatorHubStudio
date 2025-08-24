@@ -17,7 +17,12 @@
   end
 %>
 
-<div class="platform-insights-container py-4" data-controller="platform-insights" data-platform-insights-selected-channel-value="<%= params[:channel] || 'all' %>">
+<div class="platform-insights-container py-4" 
+     data-controller="realtime-platform-insights platform-insights" 
+     data-realtime-platform-insights-user-id-value="<%= current_user.id %>"
+     data-realtime-platform-insights-platform-value="<%= platform %>"
+     data-realtime-platform-insights-theme-value="<%= cookies[:theme] || 'light' %>"
+     data-platform-insights-selected-channel-value="<%= params[:channel] || 'all' %>">
   <% if platform == 'youtube' %>
     <!-- YouTube-Specific Insights -->
     <div class="insights-header mb-4">
@@ -32,8 +37,10 @@
       </div>
     </div>
 
-    <div class="row g-3">
-      <!-- Watch Time Analytics -->
+    <div class="realtime-loading-container" data-realtime-platform-insights-target="container">
+      <div data-realtime-platform-insights-target="insightsContent">
+        <div class="row g-3">
+          <!-- Watch Time Analytics -->
       <div class="col-md-6">
         <div class="insight-card">
           <div class="insight-header">
@@ -84,7 +91,9 @@
             </div>
           </div>
         </div>
+        </div>
       </div>
+    </div>
     </div>
 
   <% elsif platform == 'tiktok' %>
@@ -101,8 +110,10 @@
       </div>
     </div>
 
-    <div class="row g-3">
-      <!-- Viral Metrics -->
+    <div class="realtime-loading-container" data-realtime-platform-insights-target="container">
+      <div data-realtime-platform-insights-target="insightsContent">
+        <div class="row g-3">
+          <!-- Viral Metrics -->
       <div class="col-md-6">
         <div class="insight-card">
           <div class="insight-header">
@@ -147,7 +158,9 @@
             <small class="text-muted">Peak time: 7-9 PM</small>
           </div>
         </div>
+        </div>
       </div>
+    </div>
     </div>
 
   <% else %>
@@ -164,8 +177,10 @@
       </div>
     </div>
 
-    <div class="row g-3">
-      <!-- Platform Comparison -->
+    <div class="realtime-loading-container" data-realtime-platform-insights-target="container">
+      <div data-realtime-platform-insights-target="insightsContent">
+        <div class="row g-3">
+          <!-- Platform Comparison -->
       <div class="col-md-8">
         <div class="insight-card">
           <div class="insight-header">
@@ -174,6 +189,7 @@
           </div>
           <div class="insight-content" data-platform-insights-target="content">
             <%= render "shared/platform_insights_content", 
+                platform: platform,
                 platform_stats: platform_stats,
                 filtered_platform_stats: defined?(@filtered_platform_stats) ? @filtered_platform_stats : nil,
                 stats: stats,
@@ -207,7 +223,9 @@
             </div>
           </div>
         </div>
+        </div>
       </div>
+    </div>
     </div>
   <% end %>
 </div> 

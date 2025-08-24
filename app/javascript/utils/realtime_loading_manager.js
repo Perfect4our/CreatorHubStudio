@@ -12,6 +12,7 @@ export class RealtimeLoadingManager {
       showText: false,
       loadingText: 'Loading...',
       position: 'absolute', // 'absolute' or 'relative'
+      borderRadius: '8px', // border radius for the overlay
       ...options
     };
     

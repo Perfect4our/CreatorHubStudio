@@ -15,12 +15,9 @@ class Subscription < ApplicationRecord
   validates :platform, presence: true
   validates :channel_id, presence: true, uniqueness: { scope: [:user_id, :platform] }
   
-  # Production-grade validation: prevent multiple active subscriptions per user/platform
-  validates :user_id, uniqueness: { 
-    scope: [:platform], 
-    conditions: -> { where(active: true, platform: 'youtube') },
-    message: "can only have one active YouTube subscription"
-  }, if: -> { active? && platform == 'youtube' }
+  # REMOVED: Multi-channel support now allows multiple active YouTube subscriptions per user
+  # This enables users to connect multiple YouTube channels from different Google accounts
+  # or multiple channels from the same Google account for comprehensive analytics
   
   scope :active, -> { where(active: true) }
   scope :by_platform, ->(platform) { where(platform: platform) }

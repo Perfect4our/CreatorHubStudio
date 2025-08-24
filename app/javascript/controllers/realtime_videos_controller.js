@@ -2,19 +2,22 @@ import { Controller } from "@hotwired/stimulus"
 import RealtimeLoadingManager from "utils/realtime_loading_manager"
 import dataSyncManager from "channels/data_sync_channel"
 
-// Real-time Video List controller - handles video grid updates
+// Real-time Top Videos controller - handles video list updates
 export default class extends Controller {
-  static targets = ["videoGrid", "videoCount", "emptyState"]
+  static targets = ["container", "videosList", "statusIndicator", "emptyState"]
   static values = { 
     userId: Number,
-    theme: String,
-    platform: String
+    theme: String
   }
 
   connect() {
     console.log('[RealtimeVideos] 🎬 Controller connected for user:', this.userIdValue)
     
     this.loadingManager = null
+    this.hasVideos = false
+    this.refreshInProgress = false
+    this.lastUpdateTime = 0  // Allow immediate refresh on initial load
+    
     this.initializeLoadingManager()
     this.setupActionCable()
     
@@ -26,15 +29,12 @@ export default class extends Controller {
   disconnect() {
     console.log('[RealtimeVideos] 🎬 Controller disconnecting')
     
-    // Cleanup loading manager
     if (this.loadingManager) {
       this.loadingManager.destroy()
     }
     
-    // Remove event listeners
     document.removeEventListener('theme:changed', this.handleThemeChange)
     
-    // Cleanup ActionCable if needed
     if (this.dataSyncCleanup) {
       this.dataSyncCleanup()
     }
@@ -42,321 +42,205 @@ export default class extends Controller {
 
   initializeLoadingManager() {
     const theme = this.themeValue || RealtimeLoadingManager.getTheme()
-    const container = this.hasVideoGridTarget ? this.videoGridTarget : this.element
     
-    this.loadingManager = new RealtimeLoadingManager(container, {
+    this.loadingManager = new RealtimeLoadingManager(this.containerTarget, {
       theme: theme,
       size: 'normal',
       showText: true,
-      loadingText: 'Loading videos...'
+      loadingText: 'Loading videos...',
+      position: 'absolute',
+      borderRadius: '12px'  // Match views chart styling
     })
-    
-    console.log('[RealtimeVideos] 🎬 Initialized loading manager with theme:', theme)
   }
 
   setupActionCable() {
-    if (!this.userIdValue) {
-      console.warn('[RealtimeVideos] No userId provided, skipping ActionCable setup')
-      return
-    }
+    // Handle multiple event types
+    this.dataSyncCleanup = dataSyncManager.addHandler('videos_data_status', (data) => {
+      this.handleVideosDataStatus(data)
+    })
 
-    try {
-      console.log('[RealtimeVideos] 🔌 Setting up ActionCable for video updates...')
-      dataSyncManager.subscribe(this.userIdValue)
-      
-      // Register callbacks for video-related updates
-      dataSyncManager.onDataStatus('videos_data_status', this.handleVideoDataStatus.bind(this))
-      dataSyncManager.onDataStatus('video_fetch_completed', this.handleVideoFetchCompleted.bind(this))
-      dataSyncManager.onDataStatus('video_updated', this.handleVideoUpdated.bind(this))
-      
-      console.log('[RealtimeVideos] ✅ ActionCable callbacks registered')
-      
-    } catch (error) {
-      console.error('[RealtimeVideos] ActionCable setup failed:', error)
+    dataSyncManager.addHandler('video_fetch_completed', (data) => {
+      this.handleVideoFetchCompleted(data)
+    })
+
+    dataSyncManager.addHandler('dashboard_loading', (data) => {
+      this.handleDashboardLoading(data)
+    })
+
+    dataSyncManager.addHandler('job_completion', (data) => {
+      if (data.job_type === 'fetch_youtube_videos') {
+        this.handleVideoJobCompletion(data)
+      }
+    })
+
+    // Request initial status
+    setTimeout(() => {
+      dataSyncManager.requestStatus()
+    }, 500)
+  }
+
+  handleDashboardLoading(data) {
+    if (data.loading_states && data.loading_states.videos) {
+      console.log('[RealtimeVideos] 🔄 Dashboard loading - showing videos loading state')
+      this.loadingManager.show('Syncing videos...')
     }
   }
 
-  // Handle video data status updates
-  handleVideoDataStatus(data) {
-    console.log('[RealtimeVideos] 🎬 Received video data status:', data)
+  handleVideosDataStatus(data) {
+    console.log('[RealtimeVideos] 📊 Videos data status:', data)
     
-    if (data.ready && data.videos_count > 0) {
-      console.log('[RealtimeVideos] ✅ Videos are ready, fetching latest data...')
-      this.fetchLatestVideos()
-    } else if (data.ready && data.videos_count === 0) {
-      console.log('[RealtimeVideos] 📝 No videos available, showing empty state')
-      this.showEmptyState()
+    this.hasVideos = data.ready && data.videos_count > 0
+    
+    if (data.ready) {
+      if (this.hasVideos) {
+        this.loadingManager.hide()
+        this.updateStatusIndicator(data.videos_count)
+        
+        // If we don't have content yet, refresh it
+        if (!this.videosListTarget.innerHTML.trim()) {
+          this.refreshVideosList()
+        }
+      } else {
+        this.loadingManager.hide()
+        this.showEmptyState()
+      }
     } else {
-      console.log('[RealtimeVideos] ⏳ Videos not ready yet, showing loading...')
-      this.showLoading('Fetching videos...')
+      this.loadingManager.show('Loading videos...')
     }
   }
 
-  // Handle video fetch job completion
   handleVideoFetchCompleted(data) {
-    console.log('[RealtimeVideos] 🔄 Video fetch completed:', data)
+    console.log('[RealtimeVideos] ✅ Video fetch completed:', data)
     
     if (data.status === 'success') {
-      this.showLoading('Loading new videos...')
-      
-      // Small delay to ensure data is ready
+      // Small delay to ensure data is fully processed
       setTimeout(() => {
-        this.fetchLatestVideos()
-      }, 1500)
-    } else {
-      console.error('[RealtimeVideos] Video fetch failed:', data.error)
-      this.hideLoading()
+        this.refreshVideosList()
+      }, 1000)
     }
   }
 
-  // Handle individual video updates
-  handleVideoUpdated(data) {
-    console.log('[RealtimeVideos] 📹 Video updated:', data.video_id)
+  handleVideoJobCompletion(data) {
+    console.log('[RealtimeVideos] 🎯 Video job completion:', data)
     
-    if (data.video_data) {
-      this.updateVideoInGrid(data.video_data)
+    if (data.status === 'success') {
+      this.refreshVideosList()
     }
   }
 
-  // Fetch latest videos from API
-  async fetchLatestVideos() {
+  async refreshVideosList() {
+    if (this.refreshInProgress) {
+      console.log('[RealtimeVideos] ⏳ Refresh already in progress, skipping')
+      return
+    }
+    
+    this.refreshInProgress = true
+    
     try {
-      console.log('[RealtimeVideos] 📡 Fetching latest videos...')
+      // Production safeguard: timeout the request after 10 seconds
+      const timeoutId = setTimeout(() => {
+        console.error('[RealtimeVideos] ❌ Request timeout after 10 seconds')
+        this.loadingManager.hide()
+        this.showEmptyState()
+        this.refreshInProgress = false
+      }, 10000)
+      console.log('[RealtimeVideos] 🔄 Refreshing videos list')
       
-      const params = new URLSearchParams()
-      if (this.platformValue) {
-        params.append('platform', this.platformValue)
-      }
+      // Show subtle loading state
+      this.loadingManager.show('Updating videos...')
       
-      const response = await fetch(`/api/v1/videos?${params}`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
+      // Fetch updated video list HTML
+      const response = await fetch(`/api/v1/dashboard/top_videos`, {
+        headers: { 
+          'Accept': 'text/html',
+          'X-Requested-With': 'XMLHttpRequest'
         }
       })
       
       if (response.ok) {
-        const data = await response.json()
-        console.log('[RealtimeVideos] 🎬 Received videos data:', data)
+        const html = await response.text()
+        clearTimeout(timeoutId) // Clear timeout on successful response
         
-        if (data.success && data.videos) {
-          this.updateVideoGrid(data.videos)
+        if (html.trim()) {
+          this.videosListTarget.innerHTML = html
+          this.hasVideos = true
+          this.hideEmptyState()
+          
+          // Hide loading and add update pulse effect
+          this.loadingManager.hide()
+          this.loadingManager.pulseUpdate()
+          
+          console.log('[RealtimeVideos] ✅ Videos list updated successfully')
         } else {
+          this.loadingManager.hide()
           this.showEmptyState()
         }
       } else {
-        throw new Error(`API request failed: ${response.status}`)
-      }
-    } catch (error) {
-      console.error('[RealtimeVideos] Failed to fetch videos:', error)
-      this.hideLoading()
-    }
-  }
-
-  // Update the entire video grid
-  updateVideoGrid(videos) {
-    console.log('[RealtimeVideos] 🔄 Updating video grid with', videos.length, 'videos')
-    
-    if (videos.length === 0) {
-      this.showEmptyState()
-      return
-    }
-    
-    if (this.hasVideoGridTarget) {
-      // Clear existing content
-      this.videoGridTarget.innerHTML = ''
-      
-      // Add videos to grid
-      videos.forEach(video => {
-        const videoElement = this.createVideoElement(video)
-        this.videoGridTarget.appendChild(videoElement)
-      })
-      
-      // Update video count if target exists
-      if (this.hasVideoCountTarget) {
-        this.videoCountTarget.textContent = videos.length
+        clearTimeout(timeoutId)
+        console.error('[RealtimeVideos] ❌ Failed to fetch videos:', response.status)
+        // Graceful degradation - don't show error state for non-critical failures
+        if (response.status >= 500) {
+          this.showEmptyState()
+        } else {
+          console.log('[RealtimeVideos] ⚠️ Non-critical error, keeping current state')
+        }
       }
       
-      // Hide empty state
-      if (this.hasEmptyStateTarget) {
-        this.emptyStateTarget.style.display = 'none'
-      }
-      
-      // Show grid
-      this.videoGridTarget.style.display = ''
-    }
-    
-    this.hideLoading()
-    this.addPulseEffect()
-  }
-
-  // Update or add individual video in grid
-  updateVideoInGrid(videoData) {
-    console.log('[RealtimeVideos] 📹 Updating individual video:', videoData.id)
-    
-    if (!this.hasVideoGridTarget) return
-    
-    // Find existing video element
-    const existingVideo = this.videoGridTarget.querySelector(`[data-video-id="${videoData.id}"]`)
-    
-    if (existingVideo) {
-      // Update existing video
-      this.updateVideoElement(existingVideo, videoData)
-    } else {
-      // Add new video to grid
-      const videoElement = this.createVideoElement(videoData)
-      this.videoGridTarget.prepend(videoElement) // Add to top
-    }
-    
-    this.addPulseEffect()
-  }
-
-  // Create video element HTML
-  createVideoElement(video) {
-    const videoElement = document.createElement('div')
-    videoElement.className = 'video-card realtime-content'
-    videoElement.setAttribute('data-video-id', video.id)
-    
-    videoElement.innerHTML = `
-      <div class="video-thumbnail">
-        <img src="${video.thumbnail_url || '/placeholder-video.jpg'}" 
-             alt="${video.title}" 
-             class="thumbnail-img">
-        <div class="video-duration">${this.formatDuration(video.duration)}</div>
-      </div>
-      <div class="video-info">
-        <h4 class="video-title">${this.truncateText(video.title, 60)}</h4>
-        <div class="video-stats">
-          <span class="video-views">${this.formatNumber(video.views)} views</span>
-          <span class="video-date">${this.formatDate(video.published_at)}</span>
-        </div>
-        <div class="video-performance">
-          <div class="performance-indicator ${this.getPerformanceClass(video.performance)}">
-            ${video.performance || 'Unknown'}
-          </div>
-        </div>
-      </div>
-    `
-    
-    return videoElement
-  }
-
-  // Update existing video element
-  updateVideoElement(element, videoData) {
-    // Update views
-    const viewsElement = element.querySelector('.video-views')
-    if (viewsElement) {
-      viewsElement.textContent = `${this.formatNumber(videoData.views)} views`
-    }
-    
-    // Update performance indicator
-    const performanceElement = element.querySelector('.performance-indicator')
-    if (performanceElement) {
-      performanceElement.textContent = videoData.performance || 'Unknown'
-      performanceElement.className = `performance-indicator ${this.getPerformanceClass(videoData.performance)}`
-    }
-    
-    // Add update pulse effect
-    element.classList.add('realtime-updated')
-    setTimeout(() => {
-      element.classList.remove('realtime-updated')
-    }, 600)
-  }
-
-  // Show empty state
-  showEmptyState() {
-    console.log('[RealtimeVideos] 📝 Showing empty state')
-    
-    if (this.hasVideoGridTarget) {
-      this.videoGridTarget.style.display = 'none'
-    }
-    
-    if (this.hasEmptyStateTarget) {
-      this.emptyStateTarget.style.display = 'block'
-    }
-    
-    this.hideLoading()
-  }
-
-  // Show loading state
-  showLoading(text = 'Loading videos...') {
-    if (this.loadingManager) {
-      this.loadingManager.show(text)
-    }
-  }
-
-  // Hide loading state
-  hideLoading() {
-    if (this.loadingManager) {
       this.loadingManager.hide()
+      
+    } catch (error) {
+      clearTimeout(timeoutId)
+      console.error('[RealtimeVideos] ❌ Error refreshing videos:', error)
+      this.loadingManager.hide()
+      // Only show empty state for network errors, not for other JS errors
+      if (error.name === 'TypeError' && error.message.includes('fetch')) {
+        this.showEmptyState()
+      }
+    } finally {
+      this.refreshInProgress = false
     }
   }
 
-  // Add pulse effect to grid
-  addPulseEffect() {
-    if (this.hasVideoGridTarget) {
-      this.videoGridTarget.classList.add('realtime-updated')
-      setTimeout(() => {
-        this.videoGridTarget.classList.remove('realtime-updated')
-      }, 600)
+  updateStatusIndicator(videosCount) {
+    if (this.hasStatusIndicatorTarget) {
+      const badge = this.statusIndicatorTarget.querySelector('.badge')
+      if (badge) {
+        badge.innerHTML = `<i class="fas fa-video"></i> ${videosCount}`
+        badge.className = 'badge bg-success'
+        badge.title = `${videosCount} videos loaded`
+      }
     }
   }
 
-  // Handle theme changes
-  handleThemeChange(event) {
-    const newTheme = event.detail?.theme || RealtimeLoadingManager.getTheme()
-    console.log('[RealtimeVideos] 🎨 Theme changed to:', newTheme)
+  showEmptyState() {
+    if (this.hasEmptyStateTarget) {
+      this.emptyStateTarget.classList.remove('d-none')
+    }
     
+    if (this.hasVideosListTarget) {
+      this.videosListTarget.innerHTML = ''
+    }
+    
+    this.updateStatusIndicator(0)
+  }
+
+  hideEmptyState() {
+    if (this.hasEmptyStateTarget) {
+      this.emptyStateTarget.classList.add('d-none')
+    }
+  }
+
+  handleThemeChange(event) {
+    const newTheme = event.detail.theme
     if (this.loadingManager) {
       this.loadingManager.setTheme(newTheme)
     }
+    this.themeValue = newTheme
   }
 
-  // Utility methods
-  formatNumber(num) {
-    return new Intl.NumberFormat().format(num || 0)
-  }
-
-  formatDuration(seconds) {
-    if (!seconds) return '0:00'
-    const mins = Math.floor(seconds / 60)
-    const secs = seconds % 60
-    return `${mins}:${secs.toString().padStart(2, '0')}`
-  }
-
-  formatDate(dateString) {
-    if (!dateString) return 'Unknown'
-    const date = new Date(dateString)
-    const now = new Date()
-    const diffDays = Math.floor((now - date) / (1000 * 60 * 60 * 24))
-    
-    if (diffDays === 0) return 'Today'
-    if (diffDays === 1) return 'Yesterday'
-    if (diffDays < 7) return `${diffDays} days ago`
-    if (diffDays < 30) return `${Math.floor(diffDays / 7)} weeks ago`
-    return date.toLocaleDateString()
-  }
-
-  truncateText(text, maxLength) {
-    if (!text || text.length <= maxLength) return text
-    return text.substring(0, maxLength) + '...'
-  }
-
-  getPerformanceClass(performance) {
-    switch (performance?.toLowerCase()) {
-      case 'excellent': return 'performance-excellent'
-      case 'good': return 'performance-good'
-      case 'average': return 'performance-average'
-      case 'poor': return 'performance-poor'
-      default: return 'performance-unknown'
-    }
-  }
-
-  // Public method to manually refresh videos
-  refreshVideos() {
+  // Manual refresh action (for debugging or user-triggered refresh)
+  refresh() {
     console.log('[RealtimeVideos] 🔄 Manual refresh triggered')
-    this.showLoading('Refreshing videos...')
-    this.fetchLatestVideos()
+    this.refreshVideosList()
   }
 }

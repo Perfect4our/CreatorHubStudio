@@ -241,45 +241,91 @@ module Api
 
       # POST /api/v1/youtube_daily_metrics/refresh
       def refresh
+        # Check if this is a subscription-specific refresh
+        target_subscription = nil
+        if params[:subscription_id].present?
+          target_subscription = current_user.subscriptions.find_by(id: params[:subscription_id])
+          unless target_subscription
+            render json: { success: false, error: 'Subscription not found or not accessible.' }, status: 404 and return
+          end
+        end
+        
         # Rate limit: 2 refreshes per user per day (unlimited for admin)
+        # For subscription-specific refreshes, use separate rate limiting
+        cache_key = if target_subscription
+                      "yt_refresh_count_sub_#{target_subscription.id}_#{Date.current}"
+                    else
+                      "yt_refresh_count_#{current_user.id}_#{Date.current}"
+                    end
+        
         if !current_user.admin?
-          cache_key = "yt_refresh_count_#{current_user.id}_#{Date.current}"
           count = Rails.cache.read(cache_key).to_i
-          if count >= 2
-            render json: { success: false, error: 'You have reached the maximum number of refreshes for today. Please try again tomorrow.' }, status: 429 and return
+          limit = target_subscription ? 5 : 2  # Allow more refreshes for individual channels
+          if count >= limit
+            render json: { success: false, error: "You have reached the maximum number of refreshes for today. Please try again tomorrow." }, status: 429 and return
           else
             Rails.cache.write(cache_key, count + 1, expires_in: 24.hours)
           end
         end
         
         begin
-          # Create job status record
-          job_status = YoutubeAnalyticsRefreshJob.create_for_user(current_user)
-          Rails.logger.info "[YT::Refresh] Created job status ##{job_status.id} for user ##{current_user.id}"
-          
-          # Clear previous estimates to allow for fresh re-estimation
-          Rails.logger.info "[YT::Refresh] Clearing previous estimates for user ##{current_user.id}"
-          end_date = Date.yesterday
-          start_date = end_date - 27.days
-          
-          # Clear estimated metrics to force fresh calculation
-          YoutubeDailyMetric.where(
-            user_id: current_user.id,
-            analytics_date: start_date..end_date,
-            api_status: 'estimated'
-          ).delete_all
-          
-          Rails.logger.info "[YT::Refresh] Cleared estimated metrics for date range #{start_date} to #{end_date}"
-          
-          # Trigger background job with job status ID - this will refresh official data
-          # and automatically trigger re-estimation for missing dates
-          ::FetchYoutubeAnalyticsJob.perform_async(current_user.id, job_status.id)
-          
-          render json: { 
-            success: true, 
-            job_id: job_status.id,
-            message: 'YouTube analytics refresh triggered! Clearing estimates and fetching fresh data...' 
-          }
+          if target_subscription
+            # Subscription-specific refresh
+            Rails.logger.info "[YT::Refresh] Starting subscription-specific refresh for subscription #{target_subscription.id} (#{target_subscription.account_name})"
+            
+            # Clear estimates for this specific subscription only
+            end_date = Date.yesterday
+            start_date = end_date - 27.days
+            
+            YoutubeDailyMetric.where(
+              subscription_id: target_subscription.id,
+              analytics_date: start_date..end_date,
+              api_status: 'estimated'
+            ).delete_all
+            
+            Rails.logger.info "[YT::Refresh] Cleared estimated metrics for subscription #{target_subscription.id}, date range #{start_date} to #{end_date}"
+            
+            # Trigger subscription-specific background job
+            ::FetchYoutubeAnalyticsJob.perform_async(current_user.id, nil, target_subscription.id)
+            
+            render json: { 
+              success: true, 
+              message: "Started refreshing data for #{target_subscription.account_name}. This may take a few minutes.",
+              subscription_id: target_subscription.id,
+              subscription_name: target_subscription.account_name,
+              type: 'subscription_refresh'
+            }
+          else
+            # Full user refresh (existing behavior)
+            # Create job status record
+            job_status = YoutubeAnalyticsRefreshJob.create_for_user(current_user)
+            Rails.logger.info "[YT::Refresh] Created job status ##{job_status.id} for user ##{current_user.id}"
+            
+            # Clear previous estimates to allow for fresh re-estimation
+            Rails.logger.info "[YT::Refresh] Clearing previous estimates for user ##{current_user.id}"
+            end_date = Date.yesterday
+            start_date = end_date - 27.days
+            
+            # Clear estimated metrics to force fresh calculation
+            YoutubeDailyMetric.where(
+              user_id: current_user.id,
+              analytics_date: start_date..end_date,
+              api_status: 'estimated'
+            ).delete_all
+            
+            Rails.logger.info "[YT::Refresh] Cleared estimated metrics for date range #{start_date} to #{end_date}"
+            
+            # Trigger background job with job status ID - this will refresh official data
+            # and automatically trigger re-estimation for missing dates
+            ::FetchYoutubeAnalyticsJob.perform_async(current_user.id, job_status.id)
+            
+            render json: { 
+              success: true, 
+              job_id: job_status.id,
+              message: 'YouTube analytics refresh triggered! Clearing estimates and fetching fresh data...',
+              type: 'full_refresh'
+            }
+          end
         rescue => e
           Rails.logger.error "Refresh error: #{e.message}"
           render json: { 

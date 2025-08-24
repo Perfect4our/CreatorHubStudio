@@ -130,6 +130,9 @@ Rails.application.routes.draw do
       # Dashboard endpoints
       post 'dashboard/update_period', to: 'dashboard#update_period'
       get 'dashboard/kpi_summary', to: 'dashboard#kpi_summary'
+      get 'dashboard/top_videos', to: 'dashboard#top_videos'
+      get 'dashboard/platform_insights', to: 'dashboard#platform_insights'
+      post 'dashboard/trigger_refresh', to: 'dashboard#trigger_refresh'
       
       # Share links for dashboard
       resources :share_links, only: [:show, :create, :destroy] do

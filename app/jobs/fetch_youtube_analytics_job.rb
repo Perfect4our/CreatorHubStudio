@@ -73,6 +73,9 @@ class FetchYoutubeAnalyticsJob
         DataSyncChannel.broadcast_job_completed(user_id, 'fetch_youtube_analytics', 'success')
         DataSyncChannel.broadcast_data_ready(user_id, 'views', true)
         
+        # Broadcast platform insights update for YouTube
+        DataSyncChannel.broadcast_platform_insights_updated(user_id, 'youtube')
+        
         # PRODUCTION FIX: Mark initial sync as completed for any subscriptions that needed it
         user = User.find_by(id: user_id)
         if user
