@@ -259,17 +259,9 @@
                 
                 if Rails.env.development?
                   Rails.logger.debug "=== DASHBOARD LOADING STATE ==="
-                  if chart_data.is_a?(Array)
-                    Rails.logger.debug "Using real chart data: #{chart_data.length} points"
-                    Rails.logger.debug "Sample chart data: #{chart_data.first(2).inspect}"
-                    Rails.logger.debug "Chart data total views: #{chart_data.sum { |p| p['views'] || 0 }}"
-                  elsif chart_data.is_a?(Hash) && chart_data[:type] == 'multi_channel'
-                    Rails.logger.debug "Using multi-channel chart data: #{chart_data[:channels]&.keys&.length || 0} channels"
-                    Rails.logger.debug "Multi-channel data structure: #{chart_data.keys.inspect}"
-                  else
-                    Rails.logger.debug "Chart data type: #{chart_data.class}"
-                    Rails.logger.debug "Chart data: #{chart_data.inspect}"
-                  end
+                  Rails.logger.debug "Using real chart data: #{chart_data.length} points"
+                  Rails.logger.debug "Sample chart data: #{chart_data.first(2).inspect}"
+                  Rails.logger.debug "Chart data total views: #{chart_data.sum { |p| p['views'] || 0 }}"
                   Rails.logger.debug "Current user has subscriptions: #{current_user.subscriptions.active.count}"
                 end
               %>

@@ -404,11 +404,12 @@ class PagesController < ApplicationController
             chart_data_with_estimates = YoutubeDailyMetricsService.get_period_with_estimates(current_user, 28, @selected_channel)
           end
           
-          Rails.logger.info "📊   Chart data from service: #{chart_data_with_estimates.is_a?(Hash) ? 'multi-channel hash' : "#{chart_data_with_estimates&.length || 0} points"}" if Rails.env.development?
-          Rails.logger.info "📊   Sample data: #{chart_data_with_estimates.is_a?(Hash) ? chart_data_with_estimates.keys : chart_data_with_estimates&.first(3).inspect}" if Rails.env.development?
+          Rails.logger.info "📊   Chart data from service: #{chart_data_with_estimates.is_a?(Hash) ? 'multi-channel hash' : "#{chart_data_with_estimates.length} points"}" if Rails.env.development?
+          Rails.logger.info "📊   Sample data: #{chart_data_with_estimates.is_a?(Hash) ? chart_data_with_estimates.keys : chart_data_with_estimates.first(3).inspect}" if Rails.env.development?
+          Rails.logger.info "📊   Chart data debug - Raw data: #{chart_data_with_estimates.inspect}" if Rails.env.development? && chart_data_with_estimates.is_a?(Array) && chart_data_with_estimates.length < 5
           
-          # Convert to the format expected by the frontend and return the result
-          result = if chart_data_with_estimates.is_a?(Hash) && chart_data_with_estimates[:type] == 'multi_channel'
+          # Convert to the format expected by the frontend
+          if chart_data_with_estimates.is_a?(Hash) && chart_data_with_estimates[:type] == 'multi_channel'
             # Multi-channel data: pass the complete structure to frontend
             Rails.logger.info "📊 Passing multi-channel data structure to frontend" if Rails.env.development?
             chart_data_with_estimates
@@ -417,7 +418,7 @@ class PagesController < ApplicationController
             points = chart_data_with_estimates.map do |point|
               {
                 "date" => point[:date].strftime("%Y-%m-%d"),
-                "views" => point[:views].to_i,
+                "views" => (point[:views] || 0).to_i,
                 "estimated" => point[:estimated] || false
               }
             end
@@ -433,9 +434,6 @@ class PagesController < ApplicationController
             Rails.logger.warn "📊 ⚠️  Unexpected chart data structure: #{chart_data_with_estimates.class}" if Rails.env.development?
             []
           end
-          
-          # Return the result
-          result
         else
           Rails.logger.info "📊 ⚠️  No YouTube subscriptions found" if Rails.env.development?
           []
@@ -448,21 +446,13 @@ class PagesController < ApplicationController
       
       # Don't use demo data fallback to prevent flickering
       # Let the frontend handle empty state gracefully
-      if @chart_points.nil? || (@chart_points.respond_to?(:empty?) && @chart_points.empty?)
+      if @chart_points.empty?
         Rails.logger.info "📊 ⚠️  No chart data available - frontend will show empty state" if Rails.env.development?
         Rails.logger.info "📊 ⚠️  Debug: Active subscriptions = #{current_user.subscriptions.active.count}" if Rails.env.development?
         Rails.logger.info "📊 ⚠️  Debug: YouTube subscriptions = #{current_user.subscriptions.active.where(platform: 'youtube').count}" if Rails.env.development?
         @chart_points = []
       else
-        # Handle both Array (single channel) and Hash (multi-channel) data structures
-        if @chart_points.is_a?(Array)
-          Rails.logger.info "📊 ✅ Single-channel chart data ready: #{@chart_points.length} points, total views: #{@chart_points.sum { |p| p[:views] || 0 }}" if Rails.env.development?
-        elsif @chart_points.is_a?(Hash) && @chart_points[:type] == 'multi_channel'
-          channel_count = @chart_points[:channels]&.keys&.length || 0
-          Rails.logger.info "📊 ✅ Multi-channel chart data ready: #{channel_count} channels" if Rails.env.development?
-        else
-          Rails.logger.info "📊 ✅ Chart data ready: #{@chart_points.class}" if Rails.env.development?
-        end
+        Rails.logger.info "📊 ✅ Chart data ready: #{@chart_points.length} points, total views: #{@chart_points.sum { |p| p[:views] || 0 }}" if Rails.env.development?
       end
       
       # Videos (10 minute cache - increased from 2 minutes)

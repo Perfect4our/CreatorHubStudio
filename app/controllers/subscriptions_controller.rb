@@ -179,6 +179,9 @@ class SubscriptionsController < ApplicationController
           
           subscription.save!
           
+          # Clear cache for fresh data after connection/reconnection
+          YoutubeDailyMetricsService.clear_channel_cache(subscription) if subscription.platform == 'youtube'
+          
           if is_new_subscription
             created_subscriptions << subscription
             Rails.logger.info "[YouTube::OAuth::Callback] Created new subscription ##{subscription.id} for channel #{channel_info[:title]}"

@@ -574,7 +574,8 @@ class YoutubeDailyMetricsService
     dates = (start_date..end_date).to_a
 
     # For longer periods, use caching to avoid repeated calculations
-    cache_key = "yt_estimates_#{subscription.id}_#{days_count}_#{end_date.strftime('%Y%m%d')}"
+    # Include user_id to prevent cross-user cache contamination in multi-channel scenarios
+    cache_key = "yt_estimates_v2_#{subscription.user_id}_#{subscription.id}_#{days_count}_#{end_date.strftime('%Y%m%d')}"
     
     Rails.cache.fetch(cache_key, expires_in: 2.hours) do
       # Fetch analytics metrics for this specific subscription
@@ -604,7 +605,7 @@ class YoutubeDailyMetricsService
           estimated_views = estimate_channel_views_for_date(subscription, date, snapshots, user_youtube_subscriptions)
           result << { 
             date: date, 
-            views: estimated_views || 0, 
+            views: (estimated_views || 0).to_i.abs, 
             estimated: true, 
             subscription_id: subscription.id 
           }
@@ -624,7 +625,8 @@ class YoutubeDailyMetricsService
     start_date = end_date - (days_count - 1).days
     
     # Use caching for longer periods to improve performance
-    cache_key = "yt_multi_estimates_#{user.id}_#{days_count}_#{channel_mode}_#{end_date.strftime('%Y%m%d')}"
+    # Updated cache key to prevent cross-contamination in multi-channel scenarios
+    cache_key = "yt_multi_estimates_v2_#{user.id}_#{days_count}_#{channel_mode}_#{end_date.strftime('%Y%m%d')}"
     
     Rails.cache.fetch(cache_key, expires_in: 2.hours) do
       youtube_subscriptions = user.subscriptions.active.where(platform: 'youtube')
@@ -793,5 +795,20 @@ class YoutubeDailyMetricsService
       channel_count = user_youtube_subscriptions.count
       return (total_estimated_views / channel_count.to_f).round
     end
+  end
+
+  # Clear cache for a specific channel to ensure fresh data after reconnection
+  def self.clear_channel_cache(subscription)
+    # Clear all cache entries for this specific channel
+    cache_patterns = [
+      "yt_estimates_v2_#{subscription.user_id}_#{subscription.id}_*",
+      "yt_multi_estimates_v2_#{subscription.user_id}_*"
+    ]
+    
+    cache_patterns.each do |pattern|
+      Rails.cache.delete_matched(pattern)
+    end
+    
+    Rails.logger.info "[YT::Cache] Cleared cache for subscription #{subscription.id} (#{subscription.account_name})"
   end
 end 
