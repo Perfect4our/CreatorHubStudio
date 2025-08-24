@@ -349,7 +349,8 @@ class PagesController < ApplicationController
       # Optimized cache strategy with longer times to reduce server load
       
       # Quick cache check for basic stats (10 minute cache - increased from 1 minute)
-      cache_key = "dashboard_quick_stats_v2_#{current_user.id}_#{@selected_platform}_#{@selected_time_window}"
+      # Include selected channel in cache key to prevent cross-channel cache conflicts
+      cache_key = "dashboard_quick_stats_v3_#{current_user.id}_#{@selected_platform}_#{@selected_time_window}_#{@selected_channel}"
       @stats = Rails.cache.fetch(cache_key, expires_in: 10.minutes, race_condition_ttl: 30.seconds) do
         calculate_quick_stats
       end
@@ -361,7 +362,8 @@ class PagesController < ApplicationController
       end
       
       # Chart data (20 minute cache since it's expensive - increased from 5 minutes)
-      chart_cache_key = "dashboard_chart_data_v2_#{current_user.id}_#{@selected_platform}_#{@selected_time_window}_#{@start_date}_#{@end_date}"
+      # Include selected channel in cache key to prevent cross-channel cache conflicts
+      chart_cache_key = "dashboard_chart_data_v3_#{current_user.id}_#{@selected_platform}_#{@selected_time_window}_#{@selected_channel}_#{@start_date}_#{@end_date}"
       cached_chart_data = Rails.cache.fetch(chart_cache_key, expires_in: 20.minutes, race_condition_ttl: 60.seconds) do
         calculate_chart_data
       end
@@ -381,44 +383,56 @@ class PagesController < ApplicationController
       
       # Use the SAME data source as KPIs to ensure consistency
       @chart_points = begin
-        # Get active YouTube subscriptions
-        youtube_subscriptions = current_user.subscriptions.active.where(platform: 'youtube')
+        # Use the filtered subscriptions from channel filtering logic
+        youtube_subscriptions = @subscriptions.where(platform: 'youtube')
         
         if youtube_subscriptions.any?
-          Rails.logger.info "📊 Using same data source as KPIs for chart data" if Rails.env.development?
+          Rails.logger.info "📊 Building chart data for #{youtube_subscriptions.count} filtered YouTube channels (selected: #{@selected_channel})" if Rails.env.development?
           
-          # Use the first subscription for chart data (matches KPI calculation)
-          subscription = youtube_subscriptions.first
-          
-          # Clear cache if data is stale or user just connected (to prevent cache poisoning)
-          if subscription.updated_at > 1.hour.ago || flash[:notice]&.include?("Connected YouTube")
-            Rails.cache.delete("yt_estimates_#{subscription.id}_28_#{Date.yesterday.strftime('%Y%m%d')}")
-            Rails.logger.info "📊 Cleared stale chart cache for fresh connection" if Rails.env.development?
-            
-            # Trigger immediate data refresh for fresh connections
-            DashboardOrchestrationService.new(current_user).trigger_reconnection_refresh
+          # Handle different channel modes
+          if @selected_channel == 'total'
+            # Total mode: combine all channels into single aggregated data
+            Rails.logger.info "📊 Total mode: aggregating #{youtube_subscriptions.count} channels" if Rails.env.development?
+            chart_data_with_estimates = YoutubeDailyMetricsService.get_period_with_estimates(current_user, 28, 'total')
+          elsif @selected_channel == 'all'
+            # Multi-channel mode: show separate lines for each channel  
+            Rails.logger.info "📊 Multi-channel mode: #{youtube_subscriptions.count} channels" if Rails.env.development?
+            chart_data_with_estimates = YoutubeDailyMetricsService.get_period_with_estimates(current_user, 28, 'all')
+          else
+            # Individual channel mode: show specific channel
+            Rails.logger.info "📊 Individual channel mode: selected channel #{@selected_channel}" if Rails.env.development?
+            chart_data_with_estimates = YoutubeDailyMetricsService.get_period_with_estimates(current_user, 28, @selected_channel)
           end
           
-          chart_data_with_estimates = YoutubeDailyMetricsService.get_last_28_days_with_estimates_for_subscription(subscription)
-          
-          Rails.logger.info "📊   Chart data from service: #{chart_data_with_estimates.length} points" if Rails.env.development?
-          Rails.logger.info "📊   Sample data: #{chart_data_with_estimates.first(3).inspect}" if Rails.env.development?
+          Rails.logger.info "📊   Chart data from service: #{chart_data_with_estimates.is_a?(Hash) ? 'multi-channel hash' : "#{chart_data_with_estimates.length} points"}" if Rails.env.development?
+          Rails.logger.info "📊   Sample data: #{chart_data_with_estimates.is_a?(Hash) ? chart_data_with_estimates.keys : chart_data_with_estimates.first(3).inspect}" if Rails.env.development?
           
           # Convert to the format expected by the frontend
-          points = chart_data_with_estimates.map do |point|
-            {
-              "date" => point[:date].strftime("%Y-%m-%d"),
-              "views" => point[:views].to_i,
-              "estimated" => point[:estimated] || false
-            }
+          if chart_data_with_estimates.is_a?(Hash) && chart_data_with_estimates[:type] == 'multi_channel'
+            # Multi-channel data: pass the complete structure to frontend
+            Rails.logger.info "📊 Passing multi-channel data structure to frontend" if Rails.env.development?
+            chart_data_with_estimates
+          elsif chart_data_with_estimates.is_a?(Array)
+            # Single channel data: convert to points array
+            points = chart_data_with_estimates.map do |point|
+              {
+                "date" => point[:date].strftime("%Y-%m-%d"),
+                "views" => point[:views].to_i,
+                "estimated" => point[:estimated] || false
+              }
+            end
+            
+            total_views = points.sum { |p| p['views'] }
+            Rails.logger.info "📊 ✅ Using REAL YouTube data: #{points.length} data points, total views: #{total_views}" if Rails.env.development?
+            Rails.logger.warn "📊 🚨 CHART DATA FOR BROWSER: #{points.length} points, #{total_views} total views" if Rails.env.development?
+            Rails.logger.debug "📊 Chart points sample: #{points.first(3).inspect}" if Rails.env.development?
+            
+            points
+          else
+            # Fallback for unexpected data structure
+            Rails.logger.warn "📊 ⚠️  Unexpected chart data structure: #{chart_data_with_estimates.class}" if Rails.env.development?
+            []
           end
-          
-          total_views = points.sum { |p| p['views'] }
-          Rails.logger.info "📊 ✅ Using REAL YouTube data: #{points.length} data points, total views: #{total_views}" if Rails.env.development?
-          Rails.logger.warn "📊 🚨 CHART DATA FOR BROWSER: #{points.length} points, #{total_views} total views" if Rails.env.development?
-          Rails.logger.debug "📊 Chart points sample: #{points.first(3).inspect}" if Rails.env.development?
-          
-          points
         else
           Rails.logger.info "📊 ⚠️  No YouTube subscriptions found" if Rails.env.development?
           []
@@ -801,42 +815,85 @@ class PagesController < ApplicationController
       end
       
     if @selected_platform.present?
-      subscription = @subscriptions.first
-      
-      # Get data for the time window
-      view_trackings = subscription&.daily_view_trackings
-                                  &.where(tracked_date: start_date..end_date)
-                                  &.order(:tracked_date)
+      # Handle different channel modes for quick stats
+      if @selected_channel.is_a?(Integer)
+        # Individual channel: use the specific subscription
+        subscription = @subscriptions.first
+        view_trackings = subscription&.daily_view_trackings
+                                    &.where(tracked_date: start_date..end_date)
+                                    &.order(:tracked_date)
+      else
+        # All channels or total: aggregate data from all filtered subscriptions
+        view_trackings = DailyViewTracking.joins(:subscription)
+                                          .where(subscriptions: { id: @subscriptions.pluck(:id) })
+                                          .where(tracked_date: start_date..end_date)
+                                          .order(:tracked_date)
+      end
       
       if view_trackings&.any?
-        # Use the latest entry for current totals
-        latest_tracking = view_trackings.last
+        if @selected_channel.is_a?(Integer)
+          # Individual channel: use the latest entry for current totals
+          latest_tracking = view_trackings.last
+          views = latest_tracking.total_views || 0
+          followers = latest_tracking.total_subscribers || 0
+        else
+          # Multiple channels: aggregate the latest data from each channel
+          latest_by_subscription = view_trackings.group_by(&:subscription_id)
+                                                .transform_values(&:last)
+          views = latest_by_subscription.values.sum { |tracking| tracking.total_views || 0 }
+          followers = latest_by_subscription.values.sum { |tracking| tracking.total_subscribers || 0 }
+        end
+        
         {
-          views: latest_tracking.total_views || 0,
-          followers: latest_tracking.total_subscribers || 0,
-          revenue: latest_tracking.estimated_revenue&.to_f || 0,
-          combined_followers: latest_tracking.total_subscribers || 0,
+          views: views,
+          followers: followers,
+          revenue: @selected_channel.is_a?(Integer) ? (latest_tracking.estimated_revenue&.to_f || 0) : latest_by_subscription.values.sum { |tracking| tracking.estimated_revenue&.to_f || 0 },
+          combined_followers: followers,
           recent_views_48hr: {},
-          realtime_enabled: subscription&.enable_realtime || false
+          realtime_enabled: @selected_channel.is_a?(Integer) ? (subscription&.enable_realtime || false) : @subscriptions.any?(&:enable_realtime)
         }
       else
         # Fall back to daily stats for the time window
-        daily_stats = subscription&.daily_stats
-                                 &.where(date: start_date..end_date)
-                                 &.order(:date)
-        
-        if daily_stats&.any?
-          latest_stat = daily_stats.last
-          {
-            views: latest_stat.views || 0,
-            followers: latest_stat.followers || 0,
-            revenue: latest_stat.revenue || 0,
-            combined_followers: latest_stat.followers || 0,
-            recent_views_48hr: {},
-            realtime_enabled: subscription&.enable_realtime || false
-          }
+        if @selected_channel.is_a?(Integer)
+          # Individual channel fallback
+          daily_stats = subscription&.daily_stats
+                                   &.where(date: start_date..end_date)
+                                   &.order(:date)
+          
+          if daily_stats&.any?
+            latest_stat = daily_stats.last
+            {
+              views: latest_stat.views || 0,
+              followers: latest_stat.followers || 0,
+              revenue: latest_stat.revenue || 0,
+              combined_followers: latest_stat.followers || 0,
+              recent_views_48hr: {},
+              realtime_enabled: subscription&.enable_realtime || false
+            }
+          else
+            { views: 0, followers: 0, revenue: 0, combined_followers: 0, recent_views_48hr: {}, realtime_enabled: false }
+          end
         else
-          { views: 0, followers: 0, revenue: 0, combined_followers: 0, recent_views_48hr: {}, realtime_enabled: false }
+          # Multiple channels fallback - aggregate from all subscriptions
+          all_daily_stats = DailyStat.joins(:subscription)
+                                     .where(subscriptions: { id: @subscriptions.pluck(:id) })
+                                     .where(date: start_date..end_date)
+                                     .order(:date)
+          
+          if all_daily_stats.any?
+            latest_by_subscription = all_daily_stats.group_by(&:subscription_id)
+                                                   .transform_values(&:last)
+            {
+              views: latest_by_subscription.values.sum { |stat| stat.views || 0 },
+              followers: latest_by_subscription.values.sum { |stat| stat.followers || 0 },
+              revenue: latest_by_subscription.values.sum { |stat| stat.revenue || 0 },
+              combined_followers: latest_by_subscription.values.sum { |stat| stat.followers || 0 },
+              recent_views_48hr: {},
+              realtime_enabled: @subscriptions.any?(&:enable_realtime)
+            }
+          else
+            { views: 0, followers: 0, revenue: 0, combined_followers: 0, recent_views_48hr: {}, realtime_enabled: false }
+          end
         end
       end
     else
