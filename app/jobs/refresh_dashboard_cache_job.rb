@@ -21,10 +21,10 @@ class RefreshDashboardCacheJob
     
     # Set up params to match the original request
     params = ActionController::Parameters.new({
-      platform: options['platform'],
-      channel: options['channel'],
-      time_window: options['time_window'],
-      force_refresh: true # Force fresh data load
+      'platform' => options['platform'],
+      'channel' => options['channel'],
+      'time_window' => options['time_window'],
+      'force_refresh' => true # Force fresh data load
     })
     controller.params = params
     
@@ -38,8 +38,8 @@ class RefreshDashboardCacheJob
       ActionCable.server.broadcast(
         "data_sync_#{user_id}",
         {
-          event: 'cache_refreshed',
-          timestamp: Time.current.iso8601
+          'event' => 'cache_refreshed',
+          'timestamp' => Time.current.iso8601
         }
       )
       

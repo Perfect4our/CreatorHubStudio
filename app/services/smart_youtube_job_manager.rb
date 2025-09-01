@@ -48,12 +48,12 @@ class SmartYoutubeJobManager
         
         # Chain jobs intelligently: Analytics -> Snapshot -> Videos -> Tracking
         FetchYoutubeAnalyticsJob.perform_in(delay.seconds, subscription_id, {
-          priority: 'immediate',
-          chain_next: true,
-          user_id: user_id,
-          callback_data: {
-            total_subscriptions: subscription_ids.size,
-            current_index: index
+          'priority' => 'immediate',
+          'chain_next' => true,
+          'user_id' => user_id,
+          'callback_data' => {
+            'total_subscriptions' => subscription_ids.size,
+            'current_index' => index
           }
         })
       end
@@ -68,9 +68,9 @@ class SmartYoutubeJobManager
         Rails.logger.info "[SmartJobManager] Scheduling background refresh for subscription #{subscription_id} with #{delay}s delay"
         
         FetchYoutubeAnalyticsJob.perform_in(delay.seconds, subscription_id, {
-          priority: 'background',
-          chain_next: true,
-          user_id: user_id
+          'priority' => 'background',
+          'chain_next' => true,
+          'user_id' => user_id
         })
       end
     end
@@ -84,10 +84,10 @@ class SmartYoutubeJobManager
         
         # Execute next job immediately (no delay)
         next_job_class.constantize.perform_async(subscription_id, {
-          priority: options[:priority] || 'chained',
-          chain_next: true,
-          user_id: user_id,
-          callback_data: options[:callback_data]
+          'priority' => options['priority'] || 'chained',
+          'chain_next' => true,
+          'user_id' => user_id,
+          'callback_data' => options['callback_data']
         })
       else
         Rails.logger.info "[SmartJobManager] Job chain complete for subscription #{subscription_id}"
@@ -162,22 +162,22 @@ class SmartYoutubeJobManager
       ActionCable.server.broadcast(
         "data_sync_#{user_id}",
         {
-          event: 'sync_status_update',
-          status: status,
-          subscription_count: subscription_count,
-          timestamp: Time.current.iso8601
+          'event' => 'sync_status_update',
+          'status' => status,
+          'subscription_count' => subscription_count,
+          'timestamp' => Time.current.iso8601
         }
       )
     end
-    
+
     # Broadcast individual subscription completion
     def broadcast_subscription_complete(user_id, subscription_id)
       ActionCable.server.broadcast(
         "data_sync_#{user_id}",
         {
-          event: 'subscription_complete',
-          subscription_id: subscription_id,
-          timestamp: Time.current.iso8601
+          'event' => 'subscription_complete',
+          'subscription_id' => subscription_id,
+          'timestamp' => Time.current.iso8601
         }
       )
     end

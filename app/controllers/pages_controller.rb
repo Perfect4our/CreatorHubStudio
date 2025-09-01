@@ -573,8 +573,8 @@ class PagesController < ApplicationController
             current_user.id,
             subscription_ids,
             {
-              source: 'dashboard_load',
-              has_cached_data: !@dashboard_should_force_loading
+              'source' => 'dashboard_load',
+              'has_cached_data' => !@dashboard_should_force_loading
             }
           )
           
@@ -1750,10 +1750,11 @@ class PagesController < ApplicationController
   # Trigger background refresh of dashboard data
   def trigger_background_dashboard_refresh
     # Schedule a background job to refresh the dashboard cache
+    # Note: All keys must be strings for Sidekiq JSON serialization
     RefreshDashboardCacheJob.perform_in(5.seconds, current_user.id, {
-      platform: params[:platform],
-      channel: params[:channel],
-      time_window: params[:time_window]
+      'platform' => params[:platform],
+      'channel' => params[:channel],
+      'time_window' => params[:time_window]
     })
     Rails.logger.info "[Dashboard] 🔄 Scheduled background dashboard cache refresh"
   end
