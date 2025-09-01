@@ -39,6 +39,48 @@ class Subscription < ApplicationRecord
     false # For now, always return false to allow processing
   end
   
+  # Connection status tracking for improved UX
+  def connection_healthy?
+    active? && !token_expired? && (token_refresh_failures || 0) < 3
+  end
+  
+  def connection_status
+    return 'inactive' unless active?
+    return 'token_expired' if token_expired?
+    return 'failing' if (token_refresh_failures || 0) >= 3
+    return 'healthy'
+  end
+  
+  def connection_status_message
+    case connection_status
+    when 'inactive'
+      'Account disconnected'
+    when 'token_expired'
+      'Authorization expired - please reconnect'
+    when 'failing'
+      'Connection issues - please reconnect'
+    when 'healthy'
+      'Connected and syncing'
+    else
+      'Unknown status'
+    end
+  end
+  
+  def mark_connection_failure!(error_message = nil)
+    increment!(:token_refresh_failures)
+    update_column(:last_error_message, error_message) if error_message.present?
+    Rails.logger.warn "[Subscription::#{id}] Connection failure ##{token_refresh_failures}: #{error_message}"
+  end
+  
+  def reset_connection_failures!
+    update_columns(
+      token_refresh_failures: 0,
+      last_error_message: nil,
+      updated_at: Time.current
+    )
+    Rails.logger.info "[Subscription::#{id}] Connection failures reset - healthy again"
+  end
+  
   def refresh_access_token!
     # Mock implementation - in production this would call the API
     # to refresh the token using the refresh_token

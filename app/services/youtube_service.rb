@@ -74,70 +74,163 @@ class YoutubeService < BasePlatformService
     oauth_url
   end
   
-  # Exchange authorization code for access token
+  # Exchange authorization code for access token with timeout and retry logic
   def exchange_code_for_token(code, redirect_uri)
     return mock_token_response unless @client_id && @client_secret
     
-    uri = URI(TOKEN_URL)
-    http = Net::HTTP.new(uri.host, uri.port)
-    http.use_ssl = true
+    Rails.logger.info "[YouTube::TokenExchange] Starting token exchange"
     
-    request = Net::HTTP::Post.new(uri)
-    request.set_form_data({
-      code: code,
-      client_id: @client_id,
-      client_secret: @client_secret,
-      redirect_uri: redirect_uri,
-      grant_type: 'authorization_code'
-    })
+    # Retry logic for network issues
+    max_retries = 3
+    retry_count = 0
     
-    response = http.request(request)
-    
-    if response.code == '200'
-      JSON.parse(response.body)
-    else
-      Rails.logger.error "YouTube token exchange failed: #{response.body}"
-      raise "Failed to exchange code for token"
+    begin
+      uri = URI(TOKEN_URL)
+      http = Net::HTTP.new(uri.host, uri.port)
+      http.use_ssl = true
+      
+      # CRITICAL FIX: Add timeouts to prevent hanging
+      http.open_timeout = 10  # 10 seconds to establish connection
+      http.read_timeout = 15  # 15 seconds to read response
+      http.write_timeout = 10 # 10 seconds to write request
+      
+      request = Net::HTTP::Post.new(uri)
+      request['User-Agent'] = 'CreatorHub-Studio/1.0'
+      request['Accept'] = 'application/json'
+      request.set_form_data({
+        code: code,
+        client_id: @client_id,
+        client_secret: @client_secret,
+        redirect_uri: redirect_uri,
+        grant_type: 'authorization_code'
+      })
+      
+      Rails.logger.info "[YouTube::TokenExchange] Sending request to Google (attempt #{retry_count + 1}/#{max_retries})"
+      response = http.request(request)
+      
+      case response.code
+      when '200'
+        token_data = JSON.parse(response.body)
+        Rails.logger.info "[YouTube::TokenExchange] ✅ Success - expires in #{token_data['expires_in']}s"
+        return token_data
+      when '400'
+        error_data = JSON.parse(response.body) rescue {}
+        error_description = error_data['error_description'] || error_data['error'] || 'Bad request'
+        Rails.logger.error "[YouTube::TokenExchange] Bad request (400): #{error_description}"
+        raise "Invalid authorization code or request: #{error_description}"
+      when '401'
+        Rails.logger.error "[YouTube::TokenExchange] Unauthorized (401): Invalid client credentials"
+        raise "Invalid client credentials. Please check YouTube API configuration."
+      else
+        Rails.logger.error "[YouTube::TokenExchange] HTTP #{response.code}: #{response.body}"
+        raise "Token exchange failed with HTTP #{response.code}"
+      end
+      
+    rescue Net::TimeoutError, Timeout::Error => e
+      retry_count += 1
+      if retry_count <= max_retries
+        wait_time = retry_count * 2 # Exponential backoff: 2s, 4s, 6s
+        Rails.logger.warn "[YouTube::TokenExchange] Timeout (attempt #{retry_count}/#{max_retries}), retrying in #{wait_time}s..."
+        sleep(wait_time)
+        retry
+      else
+        Rails.logger.error "[YouTube::TokenExchange] Max retries exceeded for timeout"
+        raise "Connection timeout after #{max_retries} attempts. Please check your internet connection."
+      end
+      
+    rescue Net::HTTPError, SocketError => e
+      retry_count += 1
+      if retry_count <= max_retries
+        wait_time = retry_count * 2
+        Rails.logger.warn "[YouTube::TokenExchange] Network error (attempt #{retry_count}/#{max_retries}): #{e.message}, retrying in #{wait_time}s..."
+        sleep(wait_time)
+        retry
+      else
+        Rails.logger.error "[YouTube::TokenExchange] Max retries exceeded for network error: #{e.message}"
+        raise "Network error after #{max_retries} attempts: #{e.message}"
+      end
+      
+    rescue JSON::ParserError => e
+      Rails.logger.error "[YouTube::TokenExchange] Invalid JSON response: #{e.message}"
+      raise "Invalid response from Google. Please try again."
     end
   end
   
-  # Get ALL channels information for multi-channel support
+  # Get ALL channels information for multi-channel support with timeout protection
   def get_all_channels_info(access_token = nil)
     # OAuth callback path: if raw access_token provided, fetch ALL user's channels
     if access_token.present?
-      service = Google::Apis::YoutubeV3::YouTubeService.new
-      service.client_options.application_name    = 'CreatorHub Studio'
-      service.client_options.application_version = '1.0'
-      service.authorization = Signet::OAuth2::Client.new(access_token: access_token)
-      service.key = get_credential(:youtube, :api_key) || ENV['YOUTUBE_API_KEY']
-
-      Rails.logger.info "[YouTube::Channels] 🔍 Fetching ALL channels for authenticated user"
-
-      # Fetch ALL authenticated user's channels using 'mine'
-      response = service.list_channels('snippet,statistics', mine: true, max_results: 50)
-      channels = []
+      Rails.logger.info "[YouTube::Channels] 🔍 Starting channel discovery for authenticated user"
       
-      response.items.each do |item|
-        stats = item.statistics
-        channel_data = {
-          channel_id: item.id,
-          title: item.snippet.title,
-          description: item.snippet.description,
-          custom_url: item.snippet.custom_url,
-          view_count: stats.view_count.to_i,
-          subscriber_count: stats.subscriber_count.to_i,
-          video_count: stats.video_count.to_i,
-          published_at: item.snippet.published_at
-        }
-        channels << channel_data
-        Rails.logger.info "[YouTube::Channels] 📺 Found channel: #{channel_data[:title]} (#{channel_data[:channel_id]})"
-      end
+      begin
+        service = Google::Apis::YoutubeV3::YouTubeService.new
+        service.client_options.application_name    = 'CreatorHub Studio'
+        service.client_options.application_version = '1.0'
+        service.authorization = Signet::OAuth2::Client.new(access_token: access_token)
+        service.key = get_credential(:youtube, :api_key) || ENV['YOUTUBE_API_KEY']
+        
+        # CRITICAL FIX: Add timeout protection to Google API calls
+        service.client_options.open_timeout_sec = 10
+        service.client_options.read_timeout_sec = 15
+        service.client_options.send_timeout_sec = 10
 
-      Rails.logger.info "[YouTube::Channels] ✅ Found #{channels.size} total channels"
-      return channels
+        Rails.logger.info "[YouTube::Channels] Fetching channels with timeout protection"
+
+        # Fetch ALL authenticated user's channels using 'mine' with timeout wrapper
+        response = Timeout::timeout(20) do
+          service.list_channels('snippet,statistics', mine: true, max_results: 50)
+        end
+        
+        if response.items.empty?
+          Rails.logger.warn "[YouTube::Channels] No channels found for user"
+          return []
+        end
+        
+        channels = []
+        response.items.each do |item|
+          begin
+            stats = item.statistics
+            channel_data = {
+              channel_id: item.id,
+              title: item.snippet.title,
+              description: item.snippet.description,
+              custom_url: item.snippet.custom_url,
+              view_count: stats.view_count.to_i,
+              subscriber_count: stats.subscriber_count.to_i,
+              video_count: stats.video_count.to_i,
+              published_at: item.snippet.published_at
+            }
+            channels << channel_data
+            Rails.logger.info "[YouTube::Channels] 📺 Found channel: #{channel_data[:title]} (#{channel_data[:channel_id]})"
+          rescue => e
+            Rails.logger.warn "[YouTube::Channels] Error processing channel #{item.id}: #{e.message}"
+            # Continue processing other channels
+          end
+        end
+
+        Rails.logger.info "[YouTube::Channels] ✅ Successfully processed #{channels.size} channels"
+        return channels
+        
+      rescue Timeout::Error => e
+        Rails.logger.error "[YouTube::Channels] Timeout during channel discovery: #{e.message}"
+        raise "Timeout while discovering YouTube channels. Please try again."
+        
+      rescue Google::Apis::AuthorizationError => e
+        Rails.logger.error "[YouTube::Channels] Authorization error: #{e.message}"
+        raise "YouTube authorization expired. Please reconnect your account."
+        
+      rescue Google::Apis::ClientError => e
+        Rails.logger.error "[YouTube::Channels] YouTube API client error: #{e.message}"
+        raise "YouTube API error: #{e.message}. Please try again."
+        
+      rescue => e
+        Rails.logger.error "[YouTube::Channels] Unexpected error during channel discovery: #{e.class.name} - #{e.message}"
+        raise "Failed to discover YouTube channels: #{e.message}"
+      end
     end
 
     # Fallback to single channel for existing subscriptions
+    Rails.logger.info "[YouTube::Channels] Using fallback single channel method"
     return [get_single_channel_info]
   end
 
@@ -485,10 +578,10 @@ class YoutubeService < BasePlatformService
     return false
   end
 
-  # Main method to fetch and update all analytics data for a date range.
-  # This is a public method intended to be called by other services.
+  # Main method to fetch and store comprehensive analytics data for a date range.
+  # Enhanced to collect ALL available YouTube Analytics API metrics
   def fetch_and_store_analytics_data(start_date, end_date)
-    Rails.logger.info "[YT::Analytics] 🔄 Starting Analytics API fetch for #{start_date} to #{end_date}"
+    Rails.logger.info "[YT::Analytics] 🔄 Starting COMPREHENSIVE Analytics API fetch for #{start_date} to #{end_date}"
     return false unless analytics_api_available?
 
     channel_id = @subscription.channel_id
@@ -497,7 +590,7 @@ class YoutubeService < BasePlatformService
       return false
     end
 
-    Rails.logger.info "[YT::Analytics] 📡 Fetching Analytics API data for channel #{channel_id}"
+    Rails.logger.info "[YT::Analytics] 📡 Fetching ALL available Analytics API data for channel #{channel_id}"
     
     # Fetch all required analytics data types in parallel
     begin
@@ -626,6 +719,327 @@ class YoutubeService < BasePlatformService
     Rails.logger.debug "[YT::Analytics] 🔍 Raw response: #{response.inspect}" if result.nil? || result.empty?
     result
    end
+   
+   # Get watch time analytics including estimatedMinutesWatched and averageViewDuration
+   def get_watch_time_analytics(channel_id, start_date, end_date)
+    Rails.logger.info "[YT::Analytics] ⏱️ Fetching watch time data for #{channel_id}"
+    uri = URI("#{YOUTUBE_ANALYTICS_API_BASE_URL}/reports")
+    params = {
+      ids: "channel==#{channel_id}",
+      startDate: start_date,
+      endDate: end_date,
+      metrics: 'estimatedMinutesWatched,averageViewDuration,averageViewPercentage',
+      dimensions: 'day'
+    }
+    uri.query = URI.encode_www_form(params)
+    
+    response = make_analytics_request(uri)
+    parse_analytics_response(response, ['estimatedMinutesWatched', 'averageViewDuration', 'averageViewPercentage'])
+   rescue => e
+    Rails.logger.warn "[YT::Analytics] Watch time fetch failed: #{e.message}"
+    []
+   end
+   
+   # Get engagement analytics (likes, dislikes, shares, comments)
+   def get_engagement_analytics(channel_id, start_date, end_date)
+    Rails.logger.info "[YT::Analytics] 👍 Fetching engagement data for #{channel_id}"
+    uri = URI("#{YOUTUBE_ANALYTICS_API_BASE_URL}/reports")
+    params = {
+      ids: "channel==#{channel_id}",
+      startDate: start_date,
+      endDate: end_date,
+      metrics: 'likes,dislikes,shares,comments',
+      dimensions: 'day'
+    }
+    uri.query = URI.encode_www_form(params)
+    
+    response = make_analytics_request(uri)
+    parse_analytics_response(response, ['likes', 'dislikes', 'shares', 'comments'])
+   rescue => e
+    Rails.logger.warn "[YT::Analytics] Engagement fetch failed: #{e.message}"
+    []
+   end
+   
+   # Get interaction analytics (playlist adds/removes, annotations)
+   def get_interaction_analytics(channel_id, start_date, end_date)
+    Rails.logger.info "[YT::Analytics] 🎯 Fetching interaction data for #{channel_id}"
+    uri = URI("#{YOUTUBE_ANALYTICS_API_BASE_URL}/reports")
+    params = {
+      ids: "channel==#{channel_id}",
+      startDate: start_date,
+      endDate: end_date,
+      metrics: 'playlistAdds,playlistRemoves',
+      dimensions: 'day'
+    }
+    uri.query = URI.encode_www_form(params)
+    
+    response = make_analytics_request(uri)
+    parse_analytics_response(response, ['playlistAdds', 'playlistRemoves'])
+   rescue => e
+    Rails.logger.warn "[YT::Analytics] Interaction fetch failed: #{e.message}"
+    []
+   end
+   
+   # Get geographic analytics
+   def get_geography_analytics(channel_id, start_date, end_date)
+    Rails.logger.info "[YT::Analytics] 🌍 Fetching geography data for #{channel_id}"
+    uri = URI("#{YOUTUBE_ANALYTICS_API_BASE_URL}/reports")
+    params = {
+      ids: "channel==#{channel_id}",
+      startDate: start_date,
+      endDate: end_date,
+      metrics: 'views,estimatedMinutesWatched',
+      dimensions: 'country',
+      maxResults: 25
+    }
+    uri.query = URI.encode_www_form(params)
+    
+    response = make_analytics_request(uri)
+    parse_geographic_response(response)
+   rescue => e
+    Rails.logger.warn "[YT::Analytics] Geography fetch failed: #{e.message}"
+    []
+   end
+   
+   # Get device analytics
+   def get_device_analytics(channel_id, start_date, end_date)
+    Rails.logger.info "[YT::Analytics] 📱 Fetching device data for #{channel_id}"
+    uri = URI("#{YOUTUBE_ANALYTICS_API_BASE_URL}/reports")
+    params = {
+      ids: "channel==#{channel_id}",
+      startDate: start_date,
+      endDate: end_date,
+      metrics: 'views,estimatedMinutesWatched',
+      dimensions: 'deviceType'
+    }
+    uri.query = URI.encode_www_form(params)
+    
+    response = make_analytics_request(uri)
+    parse_device_response(response)
+   rescue => e
+    Rails.logger.warn "[YT::Analytics] Device fetch failed: #{e.message}"
+    []
+   end
+   
+   # Get traffic source analytics
+   def get_traffic_source_analytics(channel_id, start_date, end_date)
+    Rails.logger.info "[YT::Analytics] 🚦 Fetching traffic source data for #{channel_id}"
+    uri = URI("#{YOUTUBE_ANALYTICS_API_BASE_URL}/reports")
+    params = {
+      ids: "channel==#{channel_id}",
+      startDate: start_date,
+      endDate: end_date,
+      metrics: 'views,estimatedMinutesWatched',
+      dimensions: 'trafficSourceType',
+      maxResults: 25
+    }
+    uri.query = URI.encode_www_form(params)
+    
+    response = make_analytics_request(uri)
+    parse_traffic_source_response(response)
+   rescue => e
+    Rails.logger.warn "[YT::Analytics] Traffic source fetch failed: #{e.message}"
+    []
+   end
+   
+   # Get search terms analytics
+   def get_search_terms_analytics(channel_id, start_date, end_date)
+    Rails.logger.info "[YT::Analytics] 🔍 Fetching search terms for #{channel_id}"
+    uri = URI("#{YOUTUBE_ANALYTICS_API_BASE_URL}/reports")
+    params = {
+      ids: "channel==#{channel_id}",
+      startDate: start_date,
+      endDate: end_date,
+      metrics: 'views',
+      dimensions: 'trafficSourceDetail',
+      filters: 'trafficSourceType==YT_SEARCH',
+      maxResults: 25
+    }
+    uri.query = URI.encode_www_form(params)
+    
+    response = make_analytics_request(uri)
+    parse_search_terms_response(response)
+   rescue => e
+    Rails.logger.warn "[YT::Analytics] Search terms fetch failed: #{e.message}"
+    []
+   end
+   
+   # Get playlist analytics
+   def get_playlist_analytics(channel_id, start_date, end_date)
+    Rails.logger.info "[YT::Analytics] 📋 Fetching playlist data for #{channel_id}"
+    uri = URI("#{YOUTUBE_ANALYTICS_API_BASE_URL}/reports")
+    params = {
+      ids: "channel==#{channel_id}",
+      startDate: start_date,
+      endDate: end_date,
+      metrics: 'playlistStarts,views,estimatedMinutesWatched',
+      dimensions: 'playlist',
+      maxResults: 200
+    }
+    uri.query = URI.encode_www_form(params)
+    
+    response = make_analytics_request(uri)
+    parse_playlist_response(response)
+   rescue => e
+    Rails.logger.warn "[YT::Analytics] Playlist fetch failed: #{e.message}"
+    []
+   end
+   
+   # Get audience retention analytics
+   def get_audience_retention_analytics(channel_id, start_date, end_date)
+    Rails.logger.info "[YT::Analytics] 📈 Fetching audience retention for #{channel_id}"
+    # Note: Audience retention is typically available per video, not channel-wide
+    # This method provides overall retention metrics
+    uri = URI("#{YOUTUBE_ANALYTICS_API_BASE_URL}/reports")
+    params = {
+      ids: "channel==#{channel_id}",
+      startDate: start_date,
+      endDate: end_date,
+      metrics: 'averageViewPercentage,views',
+      dimensions: 'day'
+    }
+    uri.query = URI.encode_www_form(params)
+    
+    response = make_analytics_request(uri)
+    parse_retention_response(response)
+   rescue => e
+    Rails.logger.warn "[YT::Analytics] Retention fetch failed: #{e.message}"
+    []
+   end
+   
+   # Get annotation analytics
+   def get_annotation_analytics(channel_id, start_date, end_date)
+    Rails.logger.info "[YT::Analytics] 📝 Fetching annotation data for #{channel_id}"
+    uri = URI("#{YOUTUBE_ANALYTICS_API_BASE_URL}/reports")
+    params = {
+      ids: "channel==#{channel_id}",
+      startDate: start_date,
+      endDate: end_date,
+      metrics: 'annotationClickThroughRate,annotationCloseRate',
+      dimensions: 'day'
+    }
+    uri.query = URI.encode_www_form(params)
+    
+    response = make_analytics_request(uri)
+    parse_analytics_response(response, ['annotationClickThroughRate', 'annotationCloseRate'])
+   rescue => e
+    Rails.logger.warn "[YT::Analytics] Annotation fetch failed: #{e.message}"
+    []
+   end
+   
+   # Parsing methods for comprehensive analytics data
+   
+   # Generic parser for analytics responses with multiple metrics
+   def parse_analytics_response(response, metric_names)
+    return [] unless response && response['rows']
+    
+    response['rows'].map do |row|
+      data = { date: row[0] }
+      metric_names.each_with_index do |metric, index|
+        data[metric.to_sym] = row[index + 1]&.to_f || 0
+      end
+      data
+    end
+   rescue => e
+    Rails.logger.warn "[YT::Analytics] Parse analytics response failed: #{e.message}"
+    []
+   end
+   
+   # Parse geographic response
+   def parse_geographic_response(response)
+    return [] unless response && response['rows']
+    
+    response['rows'].map do |row|
+      {
+        country: row[0],
+        views: row[1]&.to_i || 0,
+        watch_time_minutes: row[2]&.to_f || 0
+      }
+    end
+   rescue => e
+    Rails.logger.warn "[YT::Analytics] Parse geographic response failed: #{e.message}"
+    []
+   end
+   
+   # Parse device response
+   def parse_device_response(response)
+    return [] unless response && response['rows']
+    
+    response['rows'].map do |row|
+      {
+        device_type: row[0],
+        views: row[1]&.to_i || 0,
+        watch_time_minutes: row[2]&.to_f || 0
+      }
+    end
+   rescue => e
+    Rails.logger.warn "[YT::Analytics] Parse device response failed: #{e.message}"
+    []
+   end
+   
+   # Parse traffic source response
+   def parse_traffic_source_response(response)
+    return [] unless response && response['rows']
+    
+    response['rows'].map do |row|
+      {
+        traffic_source: row[0],
+        views: row[1]&.to_i || 0,
+        watch_time_minutes: row[2]&.to_f || 0
+      }
+    end
+   rescue => e
+    Rails.logger.warn "[YT::Analytics] Parse traffic source response failed: #{e.message}"
+    []
+   end
+   
+   # Parse search terms response
+   def parse_search_terms_response(response)
+    return [] unless response && response['rows']
+    
+    response['rows'].map do |row|
+      {
+        search_term: row[0],
+        views: row[1]&.to_i || 0
+      }
+    end
+   rescue => e
+    Rails.logger.warn "[YT::Analytics] Parse search terms response failed: #{e.message}"
+    []
+   end
+   
+   # Parse playlist response
+   def parse_playlist_response(response)
+    return [] unless response && response['rows']
+    
+    response['rows'].map do |row|
+      {
+        playlist_id: row[0],
+        playlist_starts: row[1]&.to_i || 0,
+        views: row[2]&.to_i || 0,
+        watch_time_minutes: row[3]&.to_f || 0
+      }
+    end
+   rescue => e
+    Rails.logger.warn "[YT::Analytics] Parse playlist response failed: #{e.message}"
+    []
+   end
+   
+   # Parse retention response
+   def parse_retention_response(response)
+    return [] unless response && response['rows']
+    
+    response['rows'].map do |row|
+      {
+        date: row[0],
+        average_view_percentage: row[1]&.to_f || 0,
+        views: row[2]&.to_i || 0
+      }
+    end
+   rescue => e
+    Rails.logger.warn "[YT::Analytics] Parse retention response failed: #{e.message}"
+    []
+   end
   
   private
   
@@ -637,7 +1051,7 @@ class YoutubeService < BasePlatformService
     nil
   end
 
-  # Get analytics data from YouTube Analytics API
+  # Get comprehensive analytics data from YouTube Analytics API
   def get_analytics_data(start_date = 30.days.ago, end_date = Date.current)
     return mock_analytics_data(start_date, end_date) unless analytics_api_available?
     
@@ -650,13 +1064,34 @@ class YoutubeService < BasePlatformService
       start_date_str = start_date.strftime('%Y-%m-%d')
       end_date_str = end_date.strftime('%Y-%m-%d')
       
-      # Get basic analytics data
+      # Get comprehensive analytics data
       analytics_data = {
+        # Core Performance Metrics
         views_data: get_views_analytics(channel_id, start_date_str, end_date_str),
         subscriber_data: get_subscriber_analytics(channel_id, start_date_str, end_date_str),
         revenue_data: get_revenue_analytics(channel_id, start_date_str, end_date_str),
+        watch_time_data: get_watch_time_analytics(channel_id, start_date_str, end_date_str),
+        
+        # Engagement Metrics
+        engagement_data: get_engagement_analytics(channel_id, start_date_str, end_date_str),
+        interaction_data: get_interaction_analytics(channel_id, start_date_str, end_date_str),
+        
+        # Geographic & Demographic Data
         demographics: get_demographics_data(channel_id, start_date_str, end_date_str),
-        top_videos: get_top_videos_analytics(channel_id, start_date_str, end_date_str)
+        geography_data: get_geography_analytics(channel_id, start_date_str, end_date_str),
+        device_data: get_device_analytics(channel_id, start_date_str, end_date_str),
+        
+        # Traffic Sources & Discovery
+        traffic_sources: get_traffic_source_analytics(channel_id, start_date_str, end_date_str),
+        search_terms: get_search_terms_analytics(channel_id, start_date_str, end_date_str),
+        
+        # Content Performance
+        top_videos: get_top_videos_analytics(channel_id, start_date_str, end_date_str),
+        playlist_data: get_playlist_analytics(channel_id, start_date_str, end_date_str),
+        
+        # Advanced Metrics
+        retention_data: get_audience_retention_analytics(channel_id, start_date_str, end_date_str),
+        annotation_data: get_annotation_analytics(channel_id, start_date_str, end_date_str)
       }
       
       analytics_data
