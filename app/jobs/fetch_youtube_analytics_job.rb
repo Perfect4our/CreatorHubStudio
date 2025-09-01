@@ -8,7 +8,8 @@ class FetchYoutubeAnalyticsJob
   # Can be called with either:
   # - perform_async(user_id) - processes all YouTube subscriptions for user
   # - perform_async(subscription_id) - processes specific subscription (new behavior)
-  def perform(id_param = nil, job_status_id = nil)
+  # - perform_async(subscription_id, options) - smart job manager integration
+  def perform(id_param = nil, options = {})
     Rails.logger.info "[YouTubeJob] 🔄 FetchYouTubeAnalyticsJob started with param: #{id_param}"
 
     # Broadcast job started for specific users
@@ -98,6 +99,18 @@ class FetchYoutubeAnalyticsJob
         Rails.logger.info "[YouTubeJob] 📡 Broadcasted analytics completion to user #{user_id}"
       end
       
+      # *** SMART JOB MANAGER INTEGRATION ***
+      # Chain next job if this was called by SmartJobManager
+      if options.is_a?(Hash) && options['chain_next'] && options['user_id']
+        Rails.logger.info "[YouTubeJob] 🔗 Smart job chaining: triggering next job in sequence"
+        SmartYoutubeJobManager.chain_next_job(
+          self.class.name,
+          id_param,
+          options['user_id'],
+          options
+        )
+      end
+      
     rescue => e
       Rails.logger.error "[YouTubeJob] ❌ Fatal error in FetchYouTubeAnalyticsJob: #{e.message}"
       Rails.logger.error "[YouTubeJob] 🔍 Backtrace: #{e.backtrace.first(5).join('\n')}"
@@ -161,6 +174,12 @@ class FetchYoutubeAnalyticsJob
         # Force fetch fresh data for the last 28 days
         service.fetch_and_store_analytics_data(start_date, end_date)
         Rails.logger.info "[YouTubeJob] ✅ Successfully refreshed data for subscription ##{subscription.id}"
+        
+        # === NEW: Fetch and store comprehensive analytics data ===
+        Rails.logger.info "[YouTubeJob] 🚀 Fetching comprehensive analytics data for subscription ##{subscription.id}"
+        comprehensive_data = service.get_analytics_data(start_date, end_date)
+        store_comprehensive_analytics_data(subscription, comprehensive_data, start_date, end_date)
+        Rails.logger.info "[YouTubeJob] ✅ Stored comprehensive analytics data for subscription ##{subscription.id}"
 
         # === NEW: Create YoutubeDailyMetric records from stored analytics data ===
         Rails.logger.info "[YouTubeJob] 📊 Creating YoutubeDailyMetric records for subscription ##{subscription.id}"
@@ -326,5 +345,174 @@ class FetchYoutubeAnalyticsJob
       
       Rails.logger.info "[YouTubeJob] Successfully saved metric via fallback method"
     end
+  end
+  
+  # Store comprehensive analytics data in the new table
+  def store_comprehensive_analytics_data(subscription, comprehensive_data, start_date, end_date)
+    return unless comprehensive_data && subscription
+    
+    Rails.logger.info "[YouTubeJob] 🔄 Processing comprehensive analytics for #{(start_date..end_date).count} days"
+    
+    # Process daily data if available
+    if comprehensive_data[:views_data]&.any?
+      # Group all data by date for efficient storage
+      daily_data = {}
+      
+      # Process views data
+      comprehensive_data[:views_data].each do |row|
+        date = row[:date] || row['date']
+        next unless date
+        
+        daily_data[date] ||= { date: date }
+        daily_data[date][:views] = row[:views] || row['views'] || 0
+      end
+      
+      # Process watch time data
+      comprehensive_data[:watch_time_data]&.each do |row|
+        date = row[:date] || row['date']
+        next unless date
+        
+        daily_data[date] ||= { date: date }
+        daily_data[date][:estimated_minutes_watched] = row[:estimatedMinutesWatched] || row['estimatedMinutesWatched'] || 0
+        daily_data[date][:average_view_duration] = row[:averageViewDuration] || row['averageViewDuration'] || 0
+        daily_data[date][:average_view_percentage] = row[:averageViewPercentage] || row['averageViewPercentage'] || 0
+      end
+      
+      # Process engagement data
+      comprehensive_data[:engagement_data]&.each do |row|
+        date = row[:date] || row['date']
+        next unless date
+        
+        daily_data[date] ||= { date: date }
+        daily_data[date][:likes] = row[:likes] || row['likes'] || 0
+        daily_data[date][:dislikes] = row[:dislikes] || row['dislikes'] || 0
+        daily_data[date][:shares] = row[:shares] || row['shares'] || 0
+        daily_data[date][:comments] = row[:comments] || row['comments'] || 0
+      end
+      
+      # Process subscriber data
+      comprehensive_data[:subscriber_data]&.each do |row|
+        date = row[:date] || row['date']
+        next unless date
+        
+        daily_data[date] ||= { date: date }
+        daily_data[date][:subscribers_gained] = row[:subscribersGained] || row['subscribersGained'] || 0
+        daily_data[date][:subscribers_lost] = row[:subscribersLost] || row['subscribersLost'] || 0
+      end
+      
+      # Process interaction data
+      comprehensive_data[:interaction_data]&.each do |row|
+        date = row[:date] || row['date']
+        next unless date
+        
+        daily_data[date] ||= { date: date }
+        daily_data[date][:playlist_adds] = row[:playlistAdds] || row['playlistAdds'] || 0
+        daily_data[date][:playlist_removes] = row[:playlistRemoves] || row['playlistRemoves'] || 0
+      end
+      
+      # Process annotation data
+      comprehensive_data[:annotation_data]&.each do |row|
+        date = row[:date] || row['date']
+        next unless date
+        
+        daily_data[date] ||= { date: date }
+        daily_data[date][:annotation_ctr] = row[:annotationClickThroughRate] || row['annotationClickThroughRate'] || 0
+        daily_data[date][:annotation_close_rate] = row[:annotationCloseRate] || row['annotationCloseRate'] || 0
+      end
+      
+      # Process revenue data
+      comprehensive_data[:revenue_data]&.each do |row|
+        date = row[:date] || row['date']
+        next unless date
+        
+        daily_data[date] ||= { date: date }
+        daily_data[date][:estimated_revenue] = row[:estimatedRevenue] || row['estimatedRevenue'] || 0
+      end
+      
+      # Store aggregated dimensional data as JSON
+      aggregated_data = {
+        traffic_sources: comprehensive_data[:traffic_sources] || [],
+        demographics: comprehensive_data[:demographics] || {},
+        geography: comprehensive_data[:geography_data] || [],
+        device_breakdown: comprehensive_data[:device_data] || [],
+        search_terms: comprehensive_data[:search_terms] || []
+      }
+      
+      # Save each day's comprehensive data
+      daily_data.each do |date, data|
+        begin
+          YoutubeComprehensiveAnalytic.create!(
+            user: subscription.user,
+            subscription: subscription,
+            date: Date.parse(date.to_s),
+            views: data[:views] || 0,
+            estimated_minutes_watched: data[:estimated_minutes_watched],
+            average_view_duration: data[:average_view_duration],
+            average_view_percentage: data[:average_view_percentage],
+            subscribers_gained: data[:subscribers_gained] || 0,
+            subscribers_lost: data[:subscribers_lost] || 0,
+            likes: data[:likes] || 0,
+            dislikes: data[:dislikes] || 0,
+            shares: data[:shares] || 0,
+            comments: data[:comments] || 0,
+            playlist_adds: data[:playlist_adds] || 0,
+            playlist_removes: data[:playlist_removes] || 0,
+            annotation_ctr: data[:annotation_ctr],
+            annotation_close_rate: data[:annotation_close_rate],
+            estimated_revenue: data[:estimated_revenue],
+            traffic_sources: aggregated_data[:traffic_sources],
+            demographics: aggregated_data[:demographics],
+            geography: aggregated_data[:geography],
+            device_breakdown: aggregated_data[:device_breakdown],
+            search_terms: aggregated_data[:search_terms]
+          )
+          
+          Rails.logger.info "[YouTubeJob] 💾 Stored comprehensive analytics for #{date}"
+        rescue ActiveRecord::RecordNotUnique => e
+          Rails.logger.info "[YouTubeJob] 🔄 Updating existing comprehensive analytics for #{date}"
+          # Update existing record
+          existing = YoutubeComprehensiveAnalytic.find_by(
+            user: subscription.user,
+            subscription: subscription,
+            date: Date.parse(date.to_s)
+          )
+          
+          if existing
+            existing.update!(
+              views: data[:views] || 0,
+              estimated_minutes_watched: data[:estimated_minutes_watched],
+              average_view_duration: data[:average_view_duration],
+              average_view_percentage: data[:average_view_percentage],
+              subscribers_gained: data[:subscribers_gained] || 0,
+              subscribers_lost: data[:subscribers_lost] || 0,
+              likes: data[:likes] || 0,
+              dislikes: data[:dislikes] || 0,
+              shares: data[:shares] || 0,
+              comments: data[:comments] || 0,
+              playlist_adds: data[:playlist_adds] || 0,
+              playlist_removes: data[:playlist_removes] || 0,
+              annotation_ctr: data[:annotation_ctr],
+              annotation_close_rate: data[:annotation_close_rate],
+              estimated_revenue: data[:estimated_revenue],
+              traffic_sources: aggregated_data[:traffic_sources],
+              demographics: aggregated_data[:demographics],
+              geography: aggregated_data[:geography],
+              device_breakdown: aggregated_data[:device_breakdown],
+              search_terms: aggregated_data[:search_terms]
+            )
+            Rails.logger.info "[YouTubeJob] ✅ Updated comprehensive analytics for #{date}"
+          end
+        rescue => e
+          Rails.logger.error "[YouTubeJob] ❌ Failed to store comprehensive analytics for #{date}: #{e.message}"
+        end
+      end
+      
+      Rails.logger.info "[YouTubeJob] 🎉 Comprehensive analytics storage completed for #{daily_data.keys.count} days"
+    else
+      Rails.logger.warn "[YouTubeJob] ⚠️ No comprehensive analytics data available to store"
+    end
+  rescue => e
+    Rails.logger.error "[YouTubeJob] ❌ Error storing comprehensive analytics: #{e.message}"
+    Rails.logger.error "[YouTubeJob] 🔍 Backtrace: #{e.backtrace.first(5).join('\n')}"
   end
 end

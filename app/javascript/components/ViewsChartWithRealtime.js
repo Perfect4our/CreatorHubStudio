@@ -2,9 +2,9 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import "chart.js/auto";
 import dataSyncManager from "channels/data_sync_channel";
 
-// Simplified Real-time Views Chart Component - HYBRID APPROACH WITH RACE CONDITION FIX
-// Uses Rails data immediately, auto-updates via ActionCable job completion
-// SMART: Detects if jobs have already completed before dashboard connected
+// Smart Progressive Loading Views Chart Component - PHASE 2 INSTANT LOADING
+// Features: Cache-first loading, progressive updates, smart timeout protection
+// Eliminates loading spinners with instant data display and background refresh
 export default function ViewsChartWithRealtime({ 
   initialMetrics, 
   summary, 
@@ -12,7 +12,9 @@ export default function ViewsChartWithRealtime({
   multiChannelData, 
   singleChannelColor,
   userId,
-  forceInitialLoading = false
+  forceInitialLoading = false,
+  usingCachedData = false,
+  cacheTimestamp = null
 }) {
   const canvasRef = useRef(null);
   const chartRef = useRef(null);
@@ -20,10 +22,15 @@ export default function ViewsChartWithRealtime({
   const [isMounted, setIsMounted] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(forceInitialLoading);
+  const [isBackgroundRefreshing, setIsBackgroundRefreshing] = useState(false);
+  const [dataFreshness, setDataFreshness] = useState(usingCachedData ? 'cached' : 'fresh');
   const h = React.createElement;
   
-  // Use Rails data immediately - UNLESS initial sync is needed!
-  const [metrics, setMetrics] = useState(forceInitialLoading ? [] : (initialMetrics || []));
+  // INSTANT LOADING: Always use provided data immediately (cached or fresh)
+  const [metrics, setMetrics] = useState(initialMetrics || []);
+  
+  // Track cache age for user feedback
+  const cacheAge = cacheTimestamp ? Math.round((Date.now() - new Date(cacheTimestamp).getTime()) / 60000) : 0;
 
   // Helper to determine current theme
   const currentTheme = theme || (document.documentElement.getAttribute('data-theme') || 'light');
@@ -103,14 +110,57 @@ export default function ViewsChartWithRealtime({
     }
   }, [userId, forceInitialLoading]);
 
-  // Simple ActionCable job completion listener
+  // Smart ActionCable listener for Phase 2 job system
   const setupJobCompletionListener = () => {
     try {
       dataSyncManager.subscribe(userId);
       
-      // Listen for analytics job completion
+      // Handle sync status updates from SmartJobManager
+      const handleSyncStatus = (data) => {
+        console.log('[ViewsChart] 🚀 Sync status update:', data);
+        
+        switch (data.status) {
+          case 'started':
+            console.log('[ViewsChart] 🔄 Smart job sync started for', data.subscription_count, 'subscriptions');
+            if (isInitialLoading) {
+              setIsUpdating(true);
+            } else {
+              setIsBackgroundRefreshing(true);
+            }
+            break;
+            
+          case 'completed':
+            console.log('[ViewsChart] ✅ All smart jobs completed - refreshing data');
+            refreshChartData();
+            setIsInitialLoading(false);
+            setIsUpdating(false);
+            setIsBackgroundRefreshing(false);
+            setDataFreshness('fresh');
+            break;
+        }
+      };
+      
+      // Handle individual subscription completion
+      const handleSubscriptionComplete = (data) => {
+        console.log('[ViewsChart] 📊 Subscription completed:', data.subscription_id);
+        // For multi-channel setups, refresh incrementally
+        if (multiChannelData && Object.keys(multiChannelData).length > 1) {
+          refreshChartData();
+        }
+      };
+      
+      // Handle cache refresh completion
+      const handleCacheRefresh = (data) => {
+        console.log('[ViewsChart] 💾 Cache refreshed in background');
+        setIsBackgroundRefreshing(false);
+        setDataFreshness('fresh');
+        // Optionally refresh chart with new cached data
+        refreshChartData();
+      };
+      
+      // Legacy job completion support
       const handleJobCompletion = (data) => {
-        console.log('[ViewsChart] 🔔 Job completed:', data);
+        console.log('[ViewsChart] 🔔 Legacy job completed:', data);
         
         if (data.job_type === 'fetch_youtube_analytics' && data.status === 'success') {
           console.log('[ViewsChart] ✅ Analytics job completed - refreshing chart data...');
@@ -118,72 +168,64 @@ export default function ViewsChartWithRealtime({
         }
       };
       
-      // Listen for analytics-specific job completion
-      const handleAnalyticsCompletion = (data) => {
-        console.log('[ViewsChart] 📊 Analytics job completed:', data);
-        if (data.status === 'success') {
-          console.log('[ViewsChart] ✅ Refreshing chart data...');
-          refreshChartData();
-        }
-      };
-      
+      // Register all event handlers
+      dataSyncManager.onDataStatus('sync_status_update', handleSyncStatus);
+      dataSyncManager.onDataStatus('subscription_complete', handleSubscriptionComplete);
+      dataSyncManager.onDataStatus('cache_refreshed', handleCacheRefresh);
       dataSyncManager.onDataStatus('job_completed', handleJobCompletion);
-      dataSyncManager.onDataStatus('analytics_job_completed', handleAnalyticsCompletion);
+      dataSyncManager.onDataStatus('analytics_job_completed', handleJobCompletion);
       
     } catch (error) {
       console.error('[ViewsChart] ActionCable setup failed:', error);
     }
   };
 
-  // Simple refresh function for when jobs complete
+  // Smart refresh function with timeout protection and progressive loading
   const refreshChartData = async () => {
     try {
       setIsUpdating(true);
-      console.log('[ViewsChart] 🔄 Refreshing chart data after job completion...');
+      console.log('[ViewsChart] 🔄 Smart refresh: fetching latest data...');
+      
+      // TIMEOUT PROTECTION: 15-second timeout for API requests
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
       
       const response = await fetch('/api/v1/analytics?period=last_28', {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
           'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
-        }
+        },
+        signal: controller.signal
       });
+      
+      clearTimeout(timeoutId);
       
       if (response.ok) {
         const data = await response.json();
         console.log('[ViewsChart] ✅ Fresh data received:', data.chart_data?.length || 0, 'points');
         
         if (data.success && data.chart_data && Array.isArray(data.chart_data)) {
-          // SMART: Validate data quality before updating
-          const hasRealViews = data.chart_data.some(point => (point.views || 0) > 0);
-          const totalViews = data.chart_data.reduce((sum, point) => sum + (point.views || 0), 0);
-          
-          console.log('[ViewsChart] 📊 Fresh data analysis:', {
-            points: data.chart_data.length,
-            hasRealViews,
-            totalViews,
-            sample: data.chart_data.slice(0, 3).map(p => ({ date: p.date, views: p.views }))
-          });
-          
-          if (hasRealViews && totalViews > 0) {
-            console.log('[ViewsChart] 📊 Updating chart with REAL fresh data...');
-          setMetrics(data.chart_data);
-          setError(null);
-          
-          // Clear initial loading state if this was an initial sync
-          if (isInitialLoading) {
-              console.log('[ViewsChart] 🎉 Initial sync completed with real data - clearing loading state');
+          // PROGRESSIVE LOADING: Always update if we have data
+          if (data.chart_data.length > 0) {
+            console.log('[ViewsChart] 📊 Progressive update: applying fresh data');
+            setMetrics(data.chart_data);
+            setError(null);
+            setDataFreshness('fresh');
+            
+            // Clear loading states
             setIsInitialLoading(false);
-            }
+            setIsUpdating(false);
+            setIsBackgroundRefreshing(false);
           } else {
-            console.log('[ViewsChart] ⚠️ Fresh data has 0 views - keeping loading state for reconnect scenario');
-            // Don't update the chart or clear loading state if data is still zeros
+            console.log('[ViewsChart] ⚠️ Empty data received - keeping current state');
           }
         } else {
           console.warn('[ViewsChart] ⚠️ Invalid response format, keeping current data');
         }
       } else {
-        console.warn('[ViewsChart] ⚠️ API request failed, keeping current data');
+        console.warn('[ViewsChart] ⚠️ API request failed (HTTP', response.status, '), keeping current data');
+        setError(`Failed to fetch data (HTTP ${response.status})`);
       }
     } catch (error) {
       console.error('[ViewsChart] ❌ Refresh failed:', error);
@@ -203,69 +245,45 @@ export default function ViewsChartWithRealtime({
     console.log('ViewsChart received metrics:', metrics);
     console.log('ViewsChart received summary:', summary);
     
-    // Only render chart if we have data
-    if (metrics.length === 0) {
-      console.log('ViewsChart: No metrics available, showing empty state');
+    // Simple data check - either we have single-channel metrics OR multi-channel data
+    const isMultiChannelMode = multiChannelData && multiChannelData.type === 'multi_channel' && multiChannelData.channels;
+    const hasSingleChannelData = metrics && metrics.length > 0;
+    
+    if (!isMultiChannelMode && !hasSingleChannelData) {
+      console.log('ViewsChart: No data available, showing empty state');
       return;
     }
     
-    console.log('ViewsChart: Proceeding with chart render - metrics:', metrics.length);
-    console.log('ViewsChart received multiChannelData:', multiChannelData);
-    console.log('ViewsChart received singleChannelColor:', singleChannelColor);
+    console.log('ViewsChart: Rendering mode - Multi-channel:', isMultiChannelMode, 'Single-channel:', hasSingleChannelData);
     
-    // Check if we have multi-channel data
-    const isMultiChannel = multiChannelData && multiChannelData.channels && Object.keys(multiChannelData.channels).length > 0;
-    console.log('🎨 Multi-channel mode:', isMultiChannel);
-    
-    // Check if we have single-channel color preservation
-    const hasSingleChannelColor = singleChannelColor && singleChannelColor.primary;
-    console.log('🎨 Single-channel color mode:', hasSingleChannelColor, singleChannelColor?.name);
-    
-    // Handle both array and object data formats
+    // Prepare chart data based on mode
     let chartMetrics = [];
-    if (Array.isArray(metrics)) {
-      chartMetrics = metrics;
-    } else if (metrics && typeof metrics === 'object') {
-      // Convert object to array if needed
-      chartMetrics = Object.values(metrics);
-    }
-
-    console.log('📊 Processed chartMetrics:', chartMetrics);
-
-    // 🧪 Debug raw metrics and fallback shaping
-    if (Array.isArray(metrics) && metrics.length > 0) {
-      console.log("🧪 Sample raw metric:", metrics[0]);
-      console.log("📊 Chart preview:", metrics.slice(0, 3).map(m => ({
-        date: m.analytics_date || m.date || m.day,
-        views: m.views || m.total_views || m.daily_views,
-        raw: m
-      })));
-    }
-
-    // Only try to fix metrics if we have data to work with
-    let chartMetricsFixed = [];
-    if (Array.isArray(metrics) && metrics.length > 0) {
-      chartMetricsFixed = metrics.map(m => ({
-        date: m.analytics_date || m.date || m.day,
-        views: m.views ?? m.total_views ?? m.daily_views ?? 0,
-        estimated: m.estimated || m.is_estimated, // 🎯 PRESERVE ESTIMATED FLAG!
-      })).filter(m => m.date && m.views !== undefined);
+    
+    if (isMultiChannelMode) {
+      console.log('📊 Multi-channel mode: Processing channel data');
+      console.log('📊 Available channels:', Object.keys(multiChannelData.channels));
       
-      console.log("✅ Fixed chart metrics:", chartMetricsFixed.length, "items");
-      console.log("🎯 Fixed metrics with estimated flags:", chartMetricsFixed.slice(-5));
+      // Use the aggregated data for chart structure and labels
+      chartMetrics = multiChannelData.aggregated || [];
+      console.log('📊 Using aggregated data for chart structure:', chartMetrics.length, 'points');
+    } else {
+      console.log('📊 Single-channel mode: Processing metrics array');
+      
+      // Process single-channel metrics
+      if (Array.isArray(metrics) && metrics.length > 0) {
+        chartMetrics = metrics.map(m => ({
+          date: m.analytics_date || m.date || m.day,
+          views: m.views ?? m.total_views ?? m.daily_views ?? 0,
+          estimated: m.estimated || m.is_estimated,
+        })).filter(m => m.date && m.views !== undefined);
+      }
     }
 
-    // Use the better of the two metric arrays
-    if (chartMetricsFixed.length > 0) {
-      console.log("✅ Using fixed metrics");
-      chartMetrics = chartMetricsFixed;
-    }
+    console.log('📊 Final chart metrics:', chartMetrics.length, 'points');
 
-    console.log('📊 Final metrics for chart:', chartMetrics.length, 'items');
-
-    // Only show empty state if we truly have no usable data
+    // Check if we have usable data
     if (!chartMetrics || chartMetrics.length === 0) {
-      console.log('📊 Chart: No usable data');
+      console.log('📊 No usable data for chart');
       setError('No chart data available');
       return;
     }
@@ -356,149 +374,78 @@ export default function ViewsChartWithRealtime({
 
         const datasets = [];
 
-        // Check if we have multi-channel data
-        if (isMultiChannel && multiChannelData?.channels) {
-          console.log('🎨 Building multi-channel datasets...');
+        // Create datasets based on mode
+        if (isMultiChannelMode) {
+          console.log('🎨 Creating multi-channel datasets');
           
-          // Create datasets for each channel
+          // Create one dataset per channel
           Object.entries(multiChannelData.channels).forEach(([channelName, channelInfo]) => {
             const channelData = channelInfo.data || [];
-            const channelColors = channelInfo.colors || {
-              primary: '#6b7280',
-              light: '#9ca3af',
-              estimated: '#d1d5db'
-            };
+            const channelColors = channelInfo.colors || { primary: '#6b7280' };
             
-            console.log(`🎨 Processing channel: ${channelName}`, {
-              dataLength: channelData.length,
-              colors: channelColors
-            });
+            console.log(`🎨 Processing channel: ${channelName}`);
+            console.log(`🎨   - Data points: ${channelData.length}`);
+            console.log(`🎨   - Color: ${channelColors.primary}`);
+            console.log(`🎨   - Total views: ${channelData.reduce((sum, p) => sum + (p.views || 0), 0)}`);
             
-            // Split channel data into official and estimated
-            const officialData = [];
-            const estimatedData = [];
-            let lastOfficialIndex = -1;
-            let lastOfficialValue = null;
+            // Create chart data points for this channel
+            const chartData = channelData.map((point, index) => ({
+              x: index,
+              y: point.views || 0
+            }));
             
-            // First pass: build official data and find the last official point
-            channelData.forEach((m, index) => {
-              const views = m.views ?? 0;
-              if (m.estimated === true) {
-                officialData.push({ x: index, y: null });
-              } else {
-                officialData.push({ x: index, y: views });
-                lastOfficialIndex = index;
-                lastOfficialValue = views;
-              }
-            });
-            
-            // Second pass: build estimated data starting from last official point
-            channelData.forEach((m, index) => {
-              const views = m.views ?? 0;
-              if (m.estimated === true) {
-                estimatedData.push({ x: index, y: views });
-              } else if (index === lastOfficialIndex) {
-                estimatedData.push({ x: index, y: views });
-              } else {
-                estimatedData.push({ x: index, y: null });
-              }
-            });
-            
-            // Add official data dataset for this channel
-            if (officialData.some(d => d.y !== null)) {
+            if (chartData.length > 0) {
               datasets.push({
-                label: `${channelName} (Official)`,
-                data: officialData,
+                label: channelName,
+                data: chartData,
                 borderColor: channelColors.primary,
-                backgroundColor: channelColors.primary + '20',
-                fill: false,
-                tension: 0.1,
-                pointRadius: 0,
-                pointHoverRadius: 8,
-                spanGaps: false,
-                borderWidth: 2
-              });
-            }
-            
-            // Add estimated data dataset for this channel (dashed)
-            if (estimatedData.some(d => d.y !== null)) {
-              datasets.push({
-                label: `${channelName} (Estimated)`,
-                data: estimatedData,
-                borderColor: channelColors.estimated,
                 backgroundColor: 'transparent',
-                borderDash: [8, 4],
                 fill: false,
                 tension: 0.1,
-                pointRadius: 0,
-                pointHoverRadius: 8,
-                spanGaps: false,
-                borderWidth: 2
+                pointRadius: 3,
+                pointHoverRadius: 6,
+                borderWidth: 3,
+                spanGaps: true
               });
+              
+              console.log(`🎨 ✅ Created dataset for ${channelName} with ${chartData.length} points`);
             }
           });
           
-          console.log(`🎨 Created ${datasets.length} datasets for ${Object.keys(multiChannelData.channels).length} channels`);
+          console.log(`🎨 Total datasets created: ${datasets.length}`);
           
         } else {
-          console.log('🎨 Building single-channel datasets...');
+          console.log('🎨 Creating single-channel datasets');
           
-          // Original single-channel logic with estimated data support
+          // Single-channel logic with official/estimated data support
           const officialData = [];
           const estimatedData = [];
           let lastOfficialIndex = -1;
           let lastOfficialValue = null;
           
-          // Debug: Check for estimated data in the dataset  
-          const estimatedCount = chartMetrics.filter(m => m.estimated === true || m.estimated === 'true' || m.is_estimated === true).length;
-          console.log('🔍 Debugging estimated data:');
-          console.log('🔍 Total metrics:', chartMetrics.length);
-          console.log('🔍 Estimated count:', estimatedCount);
-          console.log('🔍 Sample metrics with estimated flags:', chartMetrics.slice(-5).map(m => ({
-            date: m.date || m.analytics_date,
-            views: m.views || m.total_views,
-            estimated: m.estimated,
-            is_estimated: m.is_estimated
-          })));
-          
-          // 🎯 KEY DEBUG: Show if we have real estimated data from API
-          if (estimatedCount > 0) {
-            console.log('🎯 FOUND REAL ESTIMATED DATA FROM API!', estimatedCount, 'estimated points');
-          } else {
-            console.log('🎯 No estimated data from API - will try fallback generation');
-          }
-
-          // Build datasets with visual connection but clean tooltips
+          // Process each data point
           chartMetrics.forEach((m, index) => {
-            const views = m.views ?? m.total_views ?? 0;
-            const isEstimated = m.estimated === true || m.estimated === 'true' || m.is_estimated === true;
-            
-            console.log(`🎯 Point ${index}: views=${views}, estimated=${isEstimated}, date=${m.date || m.analytics_date}`);
+            const views = m.views || 0;
+            const isEstimated = m.estimated === true || m.estimated === 'true';
             
             if (isEstimated) {
               officialData.push({ x: index, y: null });
-              estimatedData.push({ x: index, y: views, isOriginalEstimated: true });
+              estimatedData.push({ x: index, y: views });
             } else {
-              officialData.push({ x: index, y: views, isOriginalEstimated: false });
+              officialData.push({ x: index, y: views });
               estimatedData.push({ x: index, y: null });
               lastOfficialIndex = index;
               lastOfficialValue = views;
             }
           });
           
-          // Add connection point to estimated dataset for visual continuity
+          // Add connection point for visual continuity
           if (lastOfficialIndex >= 0 && lastOfficialValue !== null) {
-            estimatedData[lastOfficialIndex] = { 
-              x: lastOfficialIndex, 
-              y: lastOfficialValue, 
-              isOriginalEstimated: false
-            };
-            console.log('🎯 Added connection point at index', lastOfficialIndex, 'for visual continuity');
+            estimatedData[lastOfficialIndex] = { x: lastOfficialIndex, y: lastOfficialValue };
           }
 
-          // Official data line
+          // Create datasets
           if (officialData.some(d => d.y !== null)) {
-            console.log('✅ Adding official dataset');
             datasets.push({
               label: "Official Views",
               data: officialData,
@@ -513,9 +460,7 @@ export default function ViewsChartWithRealtime({
             });
           }
 
-          // Estimated data line (dashed)
           if (estimatedData.some(d => d.y !== null)) {
-            console.log('🎯 ✅ ADDING ORANGE ESTIMATED DATASET!');
             datasets.push({
               label: "Estimated Views",
               data: estimatedData,
@@ -600,7 +545,12 @@ export default function ViewsChartWithRealtime({
             plugins: {
               legend: {
                 display: datasets.length > 1,
-                position: 'bottom'
+                position: 'bottom',
+                labels: {
+                  usePointStyle: true,
+                  pointStyle: 'line',
+                  padding: 20
+                }
               },
               tooltip: {
                 enabled: true,
@@ -749,8 +699,8 @@ export default function ViewsChartWithRealtime({
         } 
       }),
 
-      // Full loading overlay for initial sync
-      isInitialLoading && h('div', { style: overlayStyle, key: 'initial-loading' }, [
+      // Full loading overlay for initial sync (only when no cached data)
+      isInitialLoading && !usingCachedData && h('div', { style: overlayStyle, key: 'initial-loading' }, [
         h('div', { style: { textAlign: 'center' } }, [
           h('div', {
             style: {
@@ -773,6 +723,29 @@ export default function ViewsChartWithRealtime({
           }, 'Loading your data...')
         ])
       ]),
+      
+      // Cache status indicator (when using cached data)
+      usingCachedData && h('div', {
+        style: {
+          position: 'absolute',
+          top: '12px',
+          left: '12px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '6px',
+          padding: '6px 10px',
+          background: currentTheme === 'dark' ? 'rgba(51, 65, 85, 0.9)' : 'rgba(255, 255, 255, 0.9)',
+          borderRadius: '4px',
+          fontSize: '12px',
+          color: currentTheme === 'dark' ? '#94a3b8' : '#6b7280',
+          zIndex: 2,
+          border: `1px solid ${currentTheme === 'dark' ? 'rgba(148, 163, 184, 0.2)' : 'rgba(107, 114, 128, 0.2)'}`
+        },
+        key: 'cache-status'
+      }, [
+        h('span', { style: { fontSize: '10px' } }, '💾'),
+        h('span', {}, `Cached data (${cacheAge}m ago)`)
+      ]),
 
       // Error overlay (only for critical errors)
       error && h('div', { style: { ...overlayStyle, backgroundColor: 'rgba(248, 250, 252, 0.95)' }, key: 'chart-error' }, [
@@ -782,8 +755,8 @@ export default function ViewsChartWithRealtime({
         ])
       ]),
 
-      // Simple update indicator (only when refreshing data)
-      isUpdating && h('div', { 
+      // Smart update indicator (shows different states)
+      (isUpdating || isBackgroundRefreshing) && h('div', { 
         style: { 
           position: 'absolute',
           top: '16px',
@@ -796,7 +769,8 @@ export default function ViewsChartWithRealtime({
           borderRadius: '6px',
           fontSize: '14px',
           color: currentTheme === 'dark' ? '#94a3b8' : '#6b7280',
-          zIndex: 2
+          zIndex: 2,
+          border: `1px solid ${currentTheme === 'dark' ? 'rgba(148, 163, 184, 0.2)' : 'rgba(107, 114, 128, 0.2)'}`
         }, 
         key: 'chart-updating' 
       }, [
@@ -810,7 +784,7 @@ export default function ViewsChartWithRealtime({
             animation: 'spin 1s linear infinite'
           }
         }),
-        h('span', {}, 'Updating...')
+        h('span', {}, isBackgroundRefreshing ? 'Refreshing...' : 'Updating...')
       ])
     ])
   );

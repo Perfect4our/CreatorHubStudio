@@ -57,7 +57,7 @@
           <div class="dropdown me-2 position-relative" 
                data-controller="time-period"
                data-time-period-current-period-value="<%= @selected_time_window || '28' %>"
-               data-time-period-current-channel-value="<%= @selected_channel || 'all' %>"
+               data-time-period-current-channel-value="<%= @selected_channel || 'total' %>"
                data-time-period-update-url-value="/api/v1/dashboard/update_period">
             <button class="btn btn-sm btn-outline-secondary dropdown-toggle" 
                     type="button" 
@@ -254,22 +254,63 @@
 
               <!-- Real-time Analytics Dashboard -->
               <%
+                # 🔍 DEBUGGING: Check what data we have
+                Rails.logger.warn "🔍 VIEW DEBUG: @multi_channel_data = #{@multi_channel_data.class}: #{@multi_channel_data.present? ? 'present' : 'nil'}"
+                Rails.logger.warn "🔍 VIEW DEBUG: @chart_points = #{@chart_points.class}: #{@chart_points.present? ? 'present' : 'nil'}"
+                
                 # Use the real chart data calculated by PagesController (same source as KPIs)
-                chart_data = @chart_points || []
+                # 🔧 FIXED: Check for @multi_channel_data first, then fall back to @chart_points
+                chart_data = @multi_channel_data || @chart_points || []
+                
+                Rails.logger.warn "🔍 VIEW DEBUG: Final chart_data = #{chart_data.class}: #{chart_data.inspect[0..200]}"
+                
+                # Separate single-channel and multi-channel data for proper frontend handling
+                # Handle both symbol and string keys (JSON serialization changes keys)
+                is_multi_channel = chart_data.is_a?(Hash) && (chart_data[:type] == 'multi_channel' || chart_data['type'] == 'multi_channel')
+                
+                Rails.logger.warn "🔍 VIEW DEBUG: is_multi_channel = #{is_multi_channel}"
+                
+                if is_multi_channel
+                  # Multi-channel mode: pass hash to multiChannelData, empty array to initialMetrics
+                  initial_metrics = []
+                  multi_channel_data = chart_data
+                elsif chart_data.is_a?(Array)
+                  # Single channel mode: pass array to initialMetrics, null to multiChannelData
+                  initial_metrics = chart_data
+                  multi_channel_data = nil
+                else
+                  # Fallback: empty data
+                  initial_metrics = []
+                  multi_channel_data = nil
+                end
                 
                 if Rails.env.development?
                   Rails.logger.debug "=== DASHBOARD LOADING STATE ==="
-                  Rails.logger.debug "Using real chart data: #{chart_data.length} points"
-                  Rails.logger.debug "Sample chart data: #{chart_data.first(2).inspect}"
-                  Rails.logger.debug "Chart data total views: #{chart_data.sum { |p| p['views'] || 0 }}"
+                  Rails.logger.debug "Selected channel: #{@selected_channel}"
+                  Rails.logger.debug "🔍 CHART_DATA DEBUG:"
+                  Rails.logger.debug "  Class: #{chart_data.class}"
+                  Rails.logger.debug "  Type (symbol): #{chart_data[:type].inspect if chart_data.is_a?(Hash)}"
+                  Rails.logger.debug "  Type (string): #{chart_data['type'].inspect if chart_data.is_a?(Hash)}"
+                  Rails.logger.debug "  Keys: #{chart_data.keys.inspect if chart_data.is_a?(Hash)}"
+                  Rails.logger.debug "  Is multi-channel: #{is_multi_channel}"
+                  Rails.logger.debug "Initial metrics (single channel): #{initial_metrics.is_a?(Array) ? initial_metrics.length : 'none'} points"
+                  Rails.logger.debug "Multi-channel data: #{multi_channel_data ? "#{(multi_channel_data[:channels] || multi_channel_data['channels'])&.keys&.count || 0} channels" : 'none'}"
+                  if multi_channel_data
+                    channels_hash = multi_channel_data[:channels] || multi_channel_data['channels']
+                    Rails.logger.debug "Multi-channel channels: #{channels_hash&.keys&.join(', ')}"
+                    Rails.logger.debug "Multi-channel structure: #{multi_channel_data.keys.inspect}"
+                  end
                   Rails.logger.debug "Current user has subscriptions: #{current_user.subscriptions.active.count}"
                 end
               %>
               <div class="row mb-4" data-controller="realtime-dashboard"
                    data-realtime-dashboard-user-id-value="<%= current_user.id %>"
-                   data-realtime-dashboard-initial-metrics-value="<%= chart_data.to_json %>"
+                   data-realtime-dashboard-initial-metrics-value="<%= initial_metrics.to_json %>"
+                   <% if multi_channel_data %>data-realtime-dashboard-multi-channel-data-value="<%= multi_channel_data.to_json %>"<% end %>
                    data-realtime-dashboard-theme-value="<%= cookies[:theme] || 'light' %>"
-                   data-realtime-dashboard-force-initial-loading-value="<%= @dashboard_should_force_loading || false %>">
+                   data-realtime-dashboard-force-initial-loading-value="<%= @dashboard_should_force_loading || false %>"
+                   data-realtime-dashboard-using-cached-data-value="<%= @using_cached_data || false %>"
+                   data-realtime-dashboard-cache-timestamp-value="<%= @cache_timestamp&.iso8601 %>">
                 
                 <!-- Views Chart -->
                 <div class="col-12">

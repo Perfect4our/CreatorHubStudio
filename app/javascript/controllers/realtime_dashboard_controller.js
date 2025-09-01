@@ -11,8 +11,11 @@ export default class extends Controller {
   static values = { 
     userId: Number,
     initialMetrics: Array,
+    multiChannelData: Object,
     theme: String,
-    forceInitialLoading: Boolean
+    forceInitialLoading: Boolean,
+    usingCachedData: Boolean,
+    cacheTimestamp: String
   }
 
   connect() {
@@ -98,13 +101,32 @@ export default class extends Controller {
       // Create React root
       this.viewsChartRoot = createRoot(this.viewsChartTarget)
       
-      // Render component with safe data
+      // Get multi-channel data safely
+      let multiChannelData = null;
+      try {
+        // Check if the attribute exists first
+        if (this.data.has('multiChannelData')) {
+          multiChannelData = this.multiChannelDataValue;
+          console.log('[RealtimeDashboard] Multi-channel data found:', multiChannelData);
+        } else {
+          console.log('[RealtimeDashboard] No multi-channel data attribute - single channel mode');
+          multiChannelData = null;
+        }
+      } catch (e) {
+        console.log('[RealtimeDashboard] Error parsing multi-channel data:', e);
+        multiChannelData = null;
+      }
+
+      // Render component with safe data and cache information
       this.viewsChartRoot.render(
         React.createElement(ViewsChartWithRealtime, {
           initialMetrics: safeMetrics,
+          multiChannelData: multiChannelData,
           theme: this.themeValue || 'light',
           userId: this.userIdValue,
-          forceInitialLoading: this.forceInitialLoadingValue || false
+          forceInitialLoading: this.forceInitialLoadingValue || false,
+          usingCachedData: this.usingCachedDataValue || false,
+          cacheTimestamp: this.cacheTimestampValue || null
         })
       )
     } catch (error) {

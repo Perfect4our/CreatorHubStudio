@@ -246,6 +246,34 @@ class PagesController < ApplicationController
   end
   
   def load_dashboard_data
+    # *** CACHE-FIRST LOADING: Check for cached dashboard data first ***
+    cache_key = "dashboard_instant_#{current_user.id}_#{params[:platform]}_#{params[:channel]}_#{params[:time_window]}"
+    cached_dashboard_data = Rails.cache.read(cache_key)
+    
+    if cached_dashboard_data && !params[:force_refresh]
+      Rails.logger.info "[Dashboard] 🚀 INSTANT LOAD: Using cached dashboard data (#{cache_key})"
+      
+      # Restore cached instance variables for instant display
+      cached_dashboard_data.each do |key, value|
+        instance_variable_set("@#{key}", value)
+      end
+      
+      # Set flag to indicate this is cached data
+      @using_cached_data = true
+      @cache_timestamp = cached_dashboard_data[:cache_timestamp]
+      
+      # Trigger background refresh if cache is older than 5 minutes
+      if @cache_timestamp && @cache_timestamp < 5.minutes.ago
+        Rails.logger.info "[Dashboard] 🔄 Cache is #{((Time.current - @cache_timestamp) / 60).round(1)} minutes old - triggering background refresh"
+        trigger_background_dashboard_refresh
+      end
+      
+      return # Exit early with cached data
+    end
+    
+    Rails.logger.info "[Dashboard] 📊 FRESH LOAD: Loading dashboard data from database"
+    @using_cached_data = false
+    
     # Load subscriptions without eager loading first (for channel filtering)
     @subscriptions = current_user.subscriptions.active.order(:account_name)
     
@@ -298,11 +326,14 @@ class PagesController < ApplicationController
     # Channel filtering support
     channel_param = params[:channel]
     
-    if channel_param == 'all' || channel_param.blank?
+    # 🔍 DEBUG CHANNEL PARAM
+    Rails.logger.warn "🔍 CHANNEL DEBUG: params[:channel] = '#{params[:channel]}', channel_param = '#{channel_param}'"
+    
+    if channel_param == 'all'
       # Use cached subscription IDs to avoid additional query
       @channel_ids = @subscriptions.pluck(:id)
       @selected_channel = 'all'
-    elsif channel_param == 'total'
+    elsif channel_param == 'total' || channel_param.blank?
       # Total mode: combine all channels but show as single aggregated line
       # Use cached subscription IDs to avoid additional query
       @channel_ids = @subscriptions.pluck(:id)
@@ -315,7 +346,7 @@ class PagesController < ApplicationController
       @selected_subscription = current_user.subscriptions.find_by(id: @selected_channel)
     end
     
-    Rails.logger.info "🎯 Dashboard filtering - Channel param: #{channel_param}, Channel IDs: #{@channel_ids}"
+    Rails.logger.warn "🎯 Dashboard filtering - Channel param: #{channel_param}, Selected channel: #{@selected_channel}, Channel IDs: #{@channel_ids}"
     
     # Filter subscriptions by the selected channel(s) and then apply eager loading
     @subscriptions = @subscriptions.where(id: @channel_ids)
@@ -397,6 +428,8 @@ class PagesController < ApplicationController
           elsif @selected_channel == 'all'
             # Multi-channel mode: show separate lines for each channel  
             Rails.logger.info "📊 Multi-channel mode: #{youtube_subscriptions.count} channels" if Rails.env.development?
+            
+            # Multi-channel mode: show separate lines for each channel
             chart_data_with_estimates = YoutubeDailyMetricsService.get_period_with_estimates(current_user, 28, 'all')
           else
             # Individual channel mode: show specific channel
@@ -415,20 +448,20 @@ class PagesController < ApplicationController
             chart_data_with_estimates
           elsif chart_data_with_estimates.is_a?(Array)
             # Single channel data: convert to points array
-            points = chart_data_with_estimates.map do |point|
-              {
-                "date" => point[:date].strftime("%Y-%m-%d"),
+          points = chart_data_with_estimates.map do |point|
+            {
+              "date" => point[:date].strftime("%Y-%m-%d"),
                 "views" => (point[:views] || 0).to_i,
-                "estimated" => point[:estimated] || false
-              }
-            end
-            
-            total_views = points.sum { |p| p['views'] }
-            Rails.logger.info "📊 ✅ Using REAL YouTube data: #{points.length} data points, total views: #{total_views}" if Rails.env.development?
-            Rails.logger.warn "📊 🚨 CHART DATA FOR BROWSER: #{points.length} points, #{total_views} total views" if Rails.env.development?
-            Rails.logger.debug "📊 Chart points sample: #{points.first(3).inspect}" if Rails.env.development?
-            
-            points
+              "estimated" => point[:estimated] || false
+            }
+          end
+          
+          total_views = points.sum { |p| p['views'] }
+          Rails.logger.info "📊 ✅ Using REAL YouTube data: #{points.length} data points, total views: #{total_views}" if Rails.env.development?
+          Rails.logger.warn "📊 🚨 CHART DATA FOR BROWSER: #{points.length} points, #{total_views} total views" if Rails.env.development?
+          Rails.logger.debug "📊 Chart points sample: #{points.first(3).inspect}" if Rails.env.development?
+          
+          points
           else
             # Fallback for unexpected data structure
             Rails.logger.warn "📊 ⚠️  Unexpected chart data structure: #{chart_data_with_estimates.class}" if Rails.env.development?
@@ -444,6 +477,16 @@ class PagesController < ApplicationController
         []
       end
       
+      # 🔧 CRITICAL FIX: Separate multi-channel data from single-channel data
+      # The dashboard view expects @multi_channel_data as a separate variable
+      if @chart_points.is_a?(Hash) && @chart_points[:type] == 'multi_channel'
+        Rails.logger.info "🔧 FIXED: Extracting multi-channel data for frontend" if Rails.env.development?
+        @multi_channel_data = @chart_points
+        @chart_points = []  # Empty for multi-channel mode - component uses @multi_channel_data instead
+      else
+        @multi_channel_data = nil  # Single channel mode
+      end
+      
       # Don't use demo data fallback to prevent flickering
       # Let the frontend handle empty state gracefully
       if @chart_points.empty?
@@ -452,7 +495,15 @@ class PagesController < ApplicationController
         Rails.logger.info "📊 ⚠️  Debug: YouTube subscriptions = #{current_user.subscriptions.active.where(platform: 'youtube').count}" if Rails.env.development?
         @chart_points = []
       else
-        Rails.logger.info "📊 ✅ Chart data ready: #{@chart_points.length} points, total views: #{@chart_points.sum { |p| p[:views] || 0 }}" if Rails.env.development?
+        # Handle different chart data formats safely
+        if @chart_points.is_a?(Hash) && @chart_points[:type] == 'multi_channel'
+          Rails.logger.info "📊 ✅ Multi-channel chart data ready: #{@chart_points[:channels]&.keys&.count || 0} channels" if Rails.env.development?
+        elsif @chart_points.is_a?(Array)
+          total_views = @chart_points.sum { |p| p.is_a?(Hash) ? (p['views'] || 0) : 0 }
+          Rails.logger.info "📊 ✅ Chart data ready: #{@chart_points.length} points, total views: #{total_views}" if Rails.env.development?
+        else
+          Rails.logger.info "📊 ✅ Chart data ready: #{@chart_points.inspect}" if Rails.env.development?
+        end
       end
       
       # Videos (10 minute cache - increased from 2 minutes)
@@ -485,15 +536,11 @@ class PagesController < ApplicationController
       @dashboard_should_force_loading = any_subscription_needs_jobs
       Rails.logger.info "[Dashboard] Force loading state: #{@dashboard_should_force_loading} (#{any_subscription_needs_jobs ? 'jobs needed' : 'no jobs needed'})"
       
-      # Enqueue initial jobs for subscriptions that need them (ONCE per subscription)
-      @subscriptions.each do |subscription|
-        should_enqueue_jobs = false
-        reason = ""
-        
+      # *** SMART JOB MANAGEMENT: Replace old fixed-delay system ***
+      subscriptions_needing_jobs = @subscriptions.select do |subscription|
         if subscription.platform == 'youtube'
           if subscription.needs_initial_jobs?
-            should_enqueue_jobs = true
-            reason = "initial jobs needed"
+            true
           elsif subscription.initial_jobs_enqueued?
             # Check if jobs were enqueued but produced no actual data
             recent_data_count = YoutubeDailyMetric.where(
@@ -502,47 +549,52 @@ class PagesController < ApplicationController
             ).count
             
             if recent_data_count == 0
-              should_enqueue_jobs = true
-              reason = "no data despite jobs being marked as enqueued"
               # Reset the flag so jobs can be re-enqueued
               subscription.update!(initial_jobs_enqueued: false)
+              true
+            else
+              false
             end
+          else
+            false
           end
+        else
+          false
         end
+      end
+      
+      if subscriptions_needing_jobs.any?
+        subscription_ids = subscriptions_needing_jobs.map(&:id)
+        Rails.logger.info "[Dashboard] 🚀 Using SmartJobManager for #{subscription_ids.size} subscriptions: #{subscription_ids}"
         
-        if should_enqueue_jobs
-          Rails.logger.info "[Dashboard] 🚀 Enqueueing jobs for subscription #{subscription.id} (#{subscription.account_name}) - #{reason}"
+        begin
+          # Use smart job manager for intelligent scheduling
+          SmartYoutubeJobManager.schedule_initial_sync(
+            current_user.id,
+            subscription_ids,
+            {
+              source: 'dashboard_load',
+              has_cached_data: !@dashboard_should_force_loading
+            }
+          )
           
-          begin
-            # Priority 1: Views/Analytics data (needed for chart)
-            Rails.logger.info "[Dashboard] 📊 Enqueueing views/analytics jobs first for real-time dashboard"
+          # Mark jobs as enqueued to prevent duplicates
+          subscriptions_needing_jobs.each(&:mark_initial_jobs_enqueued!)
+          
+          Rails.logger.info "[Dashboard] ✅ SmartJobManager successfully scheduled jobs for #{subscription_ids.size} subscriptions"
+        rescue => e
+          Rails.logger.error "[Dashboard] ❌ SmartJobManager failed: #{e.message}"
+          Rails.logger.error "[Dashboard] ❌ Backtrace: #{e.backtrace.first(5).join('\n')}"
+          
+          # Fallback to old system if smart manager fails
+          Rails.logger.warn "[Dashboard] 🔄 Falling back to legacy job scheduling"
+          subscriptions_needing_jobs.each do |subscription|
             FetchYoutubeAnalyticsJob.perform_async(subscription.id)
-            YoutubeViewSnapshotJob.perform_async(current_user.id)
-            GenerateDailyViewTrackingJob.perform_in(30.seconds, subscription.id)
-            
-            # Priority 2: Videos data (delay to run after analytics)
-            Rails.logger.info "[Dashboard] 🎬 Enqueueing videos job with delay for real-time dashboard"
-            FetchYoutubeVideosJob.perform_in(60.seconds, subscription.id)
-            
-            # Mark jobs as enqueued to prevent duplicates
             subscription.mark_initial_jobs_enqueued!
-            
-            # Broadcast job start status to real-time dashboard
-            DataSyncChannel.broadcast_job_completion(current_user.id, 'connection_jobs', 'started', {
-              subscription_id: subscription.id,
-              account_name: subscription.account_name
-            })
-            
-            Rails.logger.info "[Dashboard] ✅ Successfully enqueued prioritized jobs for subscription #{subscription.id}"
-          rescue => e
-            Rails.logger.error "[Dashboard] ❌ Failed to enqueue jobs for subscription #{subscription.id}: #{e.message}"
-            # Broadcast error to real-time dashboard
-            DataSyncChannel.broadcast_job_completion(current_user.id, 'connection_jobs', 'failed', {
-              error: e.message,
-              subscription_id: subscription.id
-            })
           end
         end
+      else
+        Rails.logger.info "[Dashboard] ✅ No subscriptions need job enqueueing"
       end
 
       # Build KPI summary with NEW loading state detection
@@ -767,6 +819,11 @@ class PagesController < ApplicationController
       @analytics_data = {}
       @youtube_summary = nil
     end
+    
+    # *** CACHE DASHBOARD DATA: Save for instant loading next time ***
+    unless @using_cached_data
+      cache_dashboard_data_for_instant_loading
+    end
   end
   
   # Demo dashboard loader for user 1
@@ -819,10 +876,10 @@ class PagesController < ApplicationController
       # Handle different channel modes for quick stats
       if @selected_channel.is_a?(Integer)
         # Individual channel: use the specific subscription
-        subscription = @subscriptions.first
-        view_trackings = subscription&.daily_view_trackings
-                                    &.where(tracked_date: start_date..end_date)
-                                    &.order(:tracked_date)
+      subscription = @subscriptions.first
+      view_trackings = subscription&.daily_view_trackings
+                                  &.where(tracked_date: start_date..end_date)
+                                  &.order(:tracked_date)
       else
         # All channels or total: aggregate data from all filtered subscriptions
         view_trackings = DailyViewTracking.joins(:subscription)
@@ -834,7 +891,7 @@ class PagesController < ApplicationController
       if view_trackings&.any?
         if @selected_channel.is_a?(Integer)
           # Individual channel: use the latest entry for current totals
-          latest_tracking = view_trackings.last
+        latest_tracking = view_trackings.last
           views = latest_tracking.total_views || 0
           followers = latest_tracking.total_subscribers || 0
         else
@@ -857,22 +914,22 @@ class PagesController < ApplicationController
         # Fall back to daily stats for the time window
         if @selected_channel.is_a?(Integer)
           # Individual channel fallback
-          daily_stats = subscription&.daily_stats
-                                   &.where(date: start_date..end_date)
-                                   &.order(:date)
-          
-          if daily_stats&.any?
-            latest_stat = daily_stats.last
-            {
-              views: latest_stat.views || 0,
-              followers: latest_stat.followers || 0,
-              revenue: latest_stat.revenue || 0,
-              combined_followers: latest_stat.followers || 0,
-              recent_views_48hr: {},
-              realtime_enabled: subscription&.enable_realtime || false
-            }
-          else
-            { views: 0, followers: 0, revenue: 0, combined_followers: 0, recent_views_48hr: {}, realtime_enabled: false }
+        daily_stats = subscription&.daily_stats
+                                 &.where(date: start_date..end_date)
+                                 &.order(:date)
+        
+        if daily_stats&.any?
+          latest_stat = daily_stats.last
+          {
+            views: latest_stat.views || 0,
+            followers: latest_stat.followers || 0,
+            revenue: latest_stat.revenue || 0,
+            combined_followers: latest_stat.followers || 0,
+            recent_views_48hr: {},
+            realtime_enabled: subscription&.enable_realtime || false
+          }
+        else
+          { views: 0, followers: 0, revenue: 0, combined_followers: 0, recent_views_48hr: {}, realtime_enabled: false }
           end
         else
           # Multiple channels fallback - aggregate from all subscriptions
@@ -1656,5 +1713,48 @@ class PagesController < ApplicationController
       channel_count: filtered_subscriptions.count,
       selected_channel: @selected_channel
     }
+  end
+  
+  # Cache dashboard data for instant loading
+  def cache_dashboard_data_for_instant_loading
+    cache_key = "dashboard_instant_#{current_user.id}_#{params[:platform]}_#{params[:channel]}_#{params[:time_window]}"
+    
+    # Collect all instance variables that should be cached
+    cacheable_data = {
+      subscriptions: @subscriptions&.to_a,
+      all_user_channels: @all_user_channels&.to_a,
+      selected_platform: @selected_platform,
+      selected_time_window: @selected_time_window,
+      selected_channel: @selected_channel,
+      channel_ids: @channel_ids,
+      has_permanent_access: @has_permanent_access,
+      dashboard_should_force_loading: @dashboard_should_force_loading,
+      views_28: @views_28,
+      watch_time: @watch_time,
+      subs_28: @subs_28,
+      revenue: @revenue,
+      platform_stats: @platform_stats,
+      chart_data: @chart_data,
+      chart_labels: @chart_labels,
+      kpi: @kpi,
+      stats: @stats,
+      filtered_platform_stats: @filtered_platform_stats,
+      cache_timestamp: Time.current
+    }
+    
+    # Cache for 10 minutes (will be refreshed in background if older than 5 minutes)
+    Rails.cache.write(cache_key, cacheable_data, expires_in: 10.minutes)
+    Rails.logger.info "[Dashboard] 💾 Cached dashboard data for instant loading (#{cache_key})"
+  end
+  
+  # Trigger background refresh of dashboard data
+  def trigger_background_dashboard_refresh
+    # Schedule a background job to refresh the dashboard cache
+    RefreshDashboardCacheJob.perform_in(5.seconds, current_user.id, {
+      platform: params[:platform],
+      channel: params[:channel],
+      time_window: params[:time_window]
+    })
+    Rails.logger.info "[Dashboard] 🔄 Scheduled background dashboard cache refresh"
   end
 end
