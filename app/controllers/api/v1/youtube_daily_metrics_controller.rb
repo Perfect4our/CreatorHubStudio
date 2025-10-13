@@ -2,109 +2,109 @@ module Api
   module V1
     class YoutubeDailyMetricsController < ApplicationController
       include DashboardReadiness
-      
+
       before_action :authenticate_user!
       before_action :ensure_youtube_token_fresh
 
       # GET /api/v1/youtube_daily_metrics
       def index
-        multi_channel = params[:multi_channel] == 'true'
-        
+        multi_channel = params[:multi_channel] == "true"
+
         if multi_channel
           multi_channel_index
         else
           single_channel_index
         end
       end
-      
+
       private
-      
+
       def multi_channel_index
         Rails.logger.info "[YT::MultiChannelAPI] Fetching multi-channel data for user #{current_user&.id}"
-        
+
         begin
           # Get multi-channel data from service
           multi_data = YoutubeDailyMetricsService.get_multi_channel_data_with_estimates(current_user)
-          
+
           # Define modern color palette for channels
           channel_colors = [
-            { name: 'Blue', primary: '#2563eb', light: '#3b82f6', estimated: '#60a5fa' },
-            { name: 'Green', primary: '#059669', light: '#10b981', estimated: '#34d399' },
-            { name: 'Purple', primary: '#7c3aed', light: '#8b5cf6', estimated: '#a78bfa' },
-            { name: 'Orange', primary: '#ea580c', light: '#f97316', estimated: '#fb923c' },
-            { name: 'Pink', primary: '#db2777', light: '#ec4899', estimated: '#f472b6' },
-            { name: 'Indigo', primary: '#4f46e5', light: '#6366f1', estimated: '#818cf8' },
-            { name: 'Teal', primary: '#0d9488', light: '#14b8a6', estimated: '#5eead4' },
-            { name: 'Red', primary: '#dc2626', light: '#ef4444', estimated: '#f87171' }
+            { name: "Blue", primary: "#2563eb", light: "#3b82f6", estimated: "#60a5fa" },
+            { name: "Green", primary: "#059669", light: "#10b981", estimated: "#34d399" },
+            { name: "Purple", primary: "#7c3aed", light: "#8b5cf6", estimated: "#a78bfa" },
+            { name: "Orange", primary: "#ea580c", light: "#f97316", estimated: "#fb923c" },
+            { name: "Pink", primary: "#db2777", light: "#ec4899", estimated: "#f472b6" },
+            { name: "Indigo", primary: "#4f46e5", light: "#6366f1", estimated: "#818cf8" },
+            { name: "Teal", primary: "#0d9488", light: "#14b8a6", estimated: "#5eead4" },
+            { name: "Red", primary: "#dc2626", light: "#ef4444", estimated: "#f87171" }
           ]
-          
+
           # Format data for chart
           formatted_channels = {}
           channel_index = 0
-          
+
           multi_data[:channels].each do |channel_name, channel_data|
             color_scheme = channel_colors[channel_index % channel_colors.length]
-            
+
             formatted_channels[channel_name] = {
-              data: channel_data.map { |d| 
-                { 
-                  date: d[:date].to_s, 
-                  views: d[:views] || 0, 
+              data: channel_data.map { |d|
+                {
+                  date: d[:date].to_s,
+                  views: d[:views] || 0,
                   estimated: d[:estimated],
                   subscription_id: d[:subscription_id]
-                } 
+                }
               },
               colors: color_scheme,
               subscription_id: channel_data.first&.dig(:subscription_id)
             }
-            
+
             channel_index += 1
           end
-          
+
           # Calculate summary metrics across all channels
           total_views = multi_data[:aggregated].sum { |d| d[:views] || 0 }
-          
+
           # Calculate previous period for comparison
           days = 28
           start_date = Date.yesterday - (days - 1).days
           prev_start = start_date - days.days
           prev_end = start_date - 1.day
-          
+
           prev_total_views = YoutubeDailyMetric
             .joins(:subscription)
-            .where(subscriptions: { user_id: current_user.id, platform: 'youtube', active: true })
+            .where(subscriptions: { user_id: current_user.id, platform: "youtube", active: true })
             .where(analytics_date: prev_start..prev_end)
             .sum(:views)
-          
+
           summary_hash = {
             views: { total: total_views, change: calculate_change(total_views, prev_total_views) },
             watch_time: { total: 0, change: 0 },
             subscribers: { total: 0, change: 0 },
             revenue: { total: 0, change: 0 }
           }
-          
+
           render json: {
             success: true,
             multi_channel: true,
             channels: formatted_channels,
-            aggregated_metrics: multi_data[:aggregated].map { |d| 
-              { 
-                date: d[:date].to_s, 
-                views: d[:views] || 0, 
-                estimated: d[:estimated] 
-              } 
+            aggregated_metrics: multi_data[:aggregated].map { |d|
+              {
+                date: d[:date].to_s,
+                views: d[:views] || 0,
+                estimated: d[:estimated]
+              }
             },
             summary: summary_hash,
             channel_count: multi_data[:channels].keys.count
           }
-          
+
         rescue => e
           Rails.logger.error "[YT::MultiChannelAPI] Error: #{e.message}"
           Rails.logger.error "[YT::MultiChannelAPI] Backtrace: #{e.backtrace.first(5).join('\n')}"
-          
-          render json: { 
-            success: false, 
-            error: 'Failed to fetch multi-channel data',
+
+          render json: {
+            success: false,
+            error: "Failed to fetch multi-channel data",
             multi_channel: true,
             channels: {},
             aggregated_metrics: [],
@@ -118,19 +118,19 @@ module Api
           }, status: 500
         end
       end
-      
+
       def single_channel_index
         Rails.logger.info "[YT::SingleChannelAPI] Channel param: #{params[:channel]}"
-        
+
         # Determine if we're viewing a specific channel
         channel_param = params[:channel]
         specific_channel_id = nil
-        
-        if channel_param.present? && channel_param != 'all'
+
+        if channel_param.present? && channel_param != "all"
           specific_channel_id = channel_param.to_i
           Rails.logger.info "[YT::SingleChannelAPI] Filtering for specific channel: #{specific_channel_id}"
         end
-        
+
         Rails.logger.info "[YT::ChartAPI] Fetching real chart data for user #{current_user&.id}"
         begin
           days = 28
@@ -154,7 +154,7 @@ module Api
           needs_fallback = metrics_array.empty?
           if needs_fallback
             stats = DailyStat.joins(:subscription)
-                            .where(subscriptions: { user_id: current_user.id, platform: 'youtube', active: true })
+                            .where(subscriptions: { user_id: current_user.id, platform: "youtube", active: true })
                             .where(date: start_date..end_date)
                             .order(:date)
             unless stats.empty?
@@ -166,7 +166,7 @@ module Api
 
               total_views = metrics_array.sum { |m| m[:views] }
               prev_total_views = DailyStat.joins(:subscription)
-                                          .where(subscriptions: { user_id: current_user.id, platform: 'youtube', active: true })
+                                          .where(subscriptions: { user_id: current_user.id, platform: "youtube", active: true })
                                           .where(date: (start_date - days)..(start_date - 1))
                                           .sum(:views)
 
@@ -190,14 +190,14 @@ module Api
             metrics: metrics_array,
             summary: summary_hash
           }
-          
+
           # Add channel-specific data if viewing a single channel
           if specific_channel_id && channel_color
             response_data[:single_channel] = true
             response_data[:channel_id] = specific_channel_id
             response_data[:channel_color] = channel_color
           end
-          
+
           render json: response_data
         rescue => e
           Rails.logger.error "[YT::ChartAPI] Error: #{e.class} - #{e.message}"
@@ -213,10 +213,10 @@ module Api
         if params[:subscription_id].present?
           target_subscription = current_user.subscriptions.find_by(id: params[:subscription_id])
           unless target_subscription
-            render json: { success: false, error: 'Subscription not found or not accessible.' }, status: 404 and return
+            render json: { success: false, error: "Subscription not found or not accessible." }, status: 404 and return
           end
         end
-        
+
         # Rate limit: 2 refreshes per user per day (unlimited for admin)
         # For subscription-specific refreshes, use separate rate limiting
         cache_key = if target_subscription
@@ -224,7 +224,7 @@ module Api
                     else
                       "yt_refresh_count_#{current_user.id}_#{Date.current}"
                     end
-        
+
         if !current_user.admin?
           count = Rails.cache.read(cache_key).to_i
           limit = target_subscription ? 5 : 2  # Allow more refreshes for individual channels
@@ -234,101 +234,101 @@ module Api
             Rails.cache.write(cache_key, count + 1, expires_in: 24.hours)
           end
         end
-        
+
         begin
           if target_subscription
             # Subscription-specific refresh
             Rails.logger.info "[YT::Refresh] Starting subscription-specific refresh for subscription #{target_subscription.id} (#{target_subscription.account_name})"
-            
+
             # Clear estimates for this specific subscription only
             end_date = Date.yesterday
             start_date = end_date - 27.days
-            
+
             YoutubeDailyMetric.where(
               subscription_id: target_subscription.id,
               analytics_date: start_date..end_date,
-              api_status: 'estimated'
+              api_status: "estimated"
             ).delete_all
-            
+
             Rails.logger.info "[YT::Refresh] Cleared estimated metrics for subscription #{target_subscription.id}, date range #{start_date} to #{end_date}"
-            
+
             # Trigger subscription-specific background job
             ::FetchYoutubeAnalyticsJob.perform_async(current_user.id, nil, target_subscription.id)
-            
-            render json: { 
-              success: true, 
+
+            render json: {
+              success: true,
               message: "Started refreshing data for #{target_subscription.account_name}. This may take a few minutes.",
               subscription_id: target_subscription.id,
               subscription_name: target_subscription.account_name,
-              type: 'subscription_refresh'
+              type: "subscription_refresh"
             }
           else
             # Full user refresh (existing behavior)
             # Create job status record
             job_status = YoutubeAnalyticsRefreshJob.create_for_user(current_user)
             Rails.logger.info "[YT::Refresh] Created job status ##{job_status.id} for user ##{current_user.id}"
-            
+
             # Clear previous estimates to allow for fresh re-estimation
             Rails.logger.info "[YT::Refresh] Clearing previous estimates for user ##{current_user.id}"
             end_date = Date.yesterday
             start_date = end_date - 27.days
-            
+
             # Clear estimated metrics to force fresh calculation
             YoutubeDailyMetric.where(
               user_id: current_user.id,
               analytics_date: start_date..end_date,
-              api_status: 'estimated'
+              api_status: "estimated"
             ).delete_all
-            
+
             Rails.logger.info "[YT::Refresh] Cleared estimated metrics for date range #{start_date} to #{end_date}"
-            
+
             # Trigger background job with job status ID - this will refresh official data
             # and automatically trigger re-estimation for missing dates
             ::FetchYoutubeAnalyticsJob.perform_async(current_user.id, job_status.id)
-            
-            render json: { 
-              success: true, 
+
+            render json: {
+              success: true,
               job_id: job_status.id,
-              message: 'YouTube analytics refresh triggered! Clearing estimates and fetching fresh data...',
-              type: 'full_refresh'
+              message: "YouTube analytics refresh triggered! Clearing estimates and fetching fresh data...",
+              type: "full_refresh"
             }
           end
         rescue => e
           Rails.logger.error "Refresh error: #{e.message}"
-          render json: { 
-            success: false, 
-            error: 'Failed to trigger refresh. Please try again.' 
+          render json: {
+            success: false,
+            error: "Failed to trigger refresh. Please try again."
           }, status: 500
         end
       end
 
       def refresh_status
         job_status = YoutubeAnalyticsRefreshJob.find_by(id: params[:job_id], user: current_user)
-        
+
         unless job_status
-          render json: { success: false, error: 'Job not found' }, status: 404 and return
+          render json: { success: false, error: "Job not found" }, status: 404 and return
         end
-        
+
         # Compute readiness for refresh status
-        subscriptions = current_user.subscriptions.active.where(platform: 'youtube')
+        subscriptions = current_user.subscriptions.active.where(platform: "youtube")
         total_metrics = YoutubeDailyMetric.joins(:subscription)
                                          .where(subscriptions: { id: subscriptions.pluck(:id) })
-                                         .where('analytics_date >= ?', 28.days.ago)
+                                         .where("analytics_date >= ?", 28.days.ago)
                                          .count
         has_data = total_metrics > 0
         last_update = YoutubeDailyMetric.joins(:subscription)
                                         .where(subscriptions: { id: subscriptions.pluck(:id) })
                                         .maximum(:updated_at) || subscriptions.maximum(:last_synced_at)
-        
+
         critical_jobs_complete = job_status.completed?
-        
+
         readiness = compute_dashboard_readiness(
           has_data: has_data,
           last_update: last_update,
           critical_jobs_complete: critical_jobs_complete,
           freshness_minutes: 15
         )
-        
+
         render json: {
           success: true,
           status: job_status.status,
@@ -348,7 +348,7 @@ module Api
       def ensure_youtube_token_fresh
         # For API endpoints that might work on specific channels,
         # refresh all active YouTube subscriptions to be safe
-        current_user.subscriptions.active.where(platform: 'youtube').each do |sub|
+        current_user.subscriptions.active.where(platform: "youtube").each do |sub|
           YoutubeAuth.ensure_fresh_token_for(sub)
         end
       end
@@ -360,4 +360,4 @@ module Api
       end
     end
   end
-end 
+end
