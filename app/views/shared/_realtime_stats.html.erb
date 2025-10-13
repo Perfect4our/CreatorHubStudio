@@ -3,7 +3,7 @@
 <% @platform_stats ||= {} %>
 <% @chart_data ||= {} %>
 <% @chart_labels ||= [] %>
-<% if demo_mode? %>
+<% if false %>
   <%= javascript_tag do %>
     window.realtimeChartData = <%= @recent_views_48hr.to_json.html_safe %>;
     // Ensure we have valid chart data for 48h views
@@ -16,46 +16,58 @@
         data: <%= Array.new(48) { rand(100..800) }.to_json.html_safe %>
       };
     <% end %>
-    window.demoMode = true;
-    console.log('Demo mode initialized with 48h data:', window.hourlyViews48h);
   <% end %>
 <% end %>
 
 <div class="realtime-stats">
   <!-- Real-time Live Subscriber Counter -->
-  <div class="card mb-3" 
-       data-controller="realtime-subscribers" 
-       data-realtime-subscribers-user-id-value="<%= current_user.id %>"
-       data-realtime-subscribers-theme-value="<%= dashboard_page? ? (cookies[:theme] == 'dark' ? 'dark' : 'light') : 'light' %>"
-       data-realtime-subscribers-initial-count-value="<%= @kpi[:live_subscribers] || 0 %>">
+  <% 
+    # Get subscription for edit functionality
+    youtube_sub = current_user.subscriptions.active.where(platform: 'youtube').first
+    manually_set = youtube_sub&.manual_subscriber_override || false
+  %>
+  <div style="position: relative;">
+    <div class="card mb-3"
+         data-controller="realtime-subscribers subscriber-countdown"
+         data-realtime-subscribers-user-id-value="<%= current_user.id %>"
+         data-realtime-subscribers-theme-value="<%= dashboard_page? ? (cookies[:theme] == 'dark' ? 'dark' : 'light') : 'light' %>"
+         data-realtime-subscribers-initial-count-value="<%= @kpi&.dig(:live_subscribers) || 0 %>">
     <div class="card-header">
       <div class="d-flex justify-content-between align-items-center">
         <h6 class="mb-0 d-flex align-items-center">
           <span class="live-indicator me-2"></span>
           Live Subscribers
         </h6>
-        <small class="text-muted" data-realtime-subscribers-target="lastUpdate">
+        <small class="text-muted">
           <i class="fas fa-clock me-1"></i>
-          <% if @kpi[:last_update] %>
-            <%= time_ago_in_words(@kpi[:last_update]) %> ago
-          <% else %>
-            --:--
-          <% end %>
+          <span data-subscriber-countdown-target="timer">--:--</span>
         </small>
       </div>
     </div>
-    <div class="card-body text-center subscriber-counter realtime-loading-container">
-      <div class="realtime-content">
-        <h3 class="mb-0 counter-pulse" data-realtime-subscribers-target="count">
-          <% if demo_mode? %>
+    <div class="card-body text-center subscriber-counter d-flex flex-column justify-content-center" style="position: relative; min-height: 120px; padding: 1.25rem 1rem;">
+      
+      <!-- Full card loading overlay (visible by default on page load, matches views chart & KPI cards pattern) -->
+      <div data-realtime-subscribers-target="loading" 
+           class="position-absolute top-0 start-0 w-100 h-100 d-flex flex-column justify-content-center align-items-center rounded"
+           style="z-index: 10; background-color: <%= cookies[:theme] == 'dark' ? '#1a1a1c' : '#f8f9fa' %> !important;">
+        <div class="spinner-border text-primary mb-2" role="status" style="width: 2.5rem; height: 2.5rem; <%= cookies[:theme] == 'dark' ? 'color: #BD93F9 !important; border-width: 3px !important;' : '' %>">
+          <span class="visually-hidden">Loading...</span>
+        </div>
+        <p class="mb-0 fw-semibold" style="color: <%= cookies[:theme] == 'dark' ? '#94a3b8' : '#6c757d' %>;">Loading subscribers...</p>
+      </div>
+      
+      <!-- Real Content (subscriber counter) -->
+      <div class="realtime-content" style="margin: 0;">
+        <h3 class="mb-2 counter-pulse" data-realtime-subscribers-target="count">
+          <% if false %>
             <%= number_with_delimiter(@live_subscribers || 0) %>
           <% else %>
-            <%= number_with_delimiter(@kpi[:live_subscribers] || 0) %>
+            <%= number_with_delimiter(@kpi&.dig(:live_subscribers) || 0) %>
           <% end %>
         </h3>
-        <div class="d-flex justify-content-center align-items-center mt-2">
+        <div class="d-flex justify-content-center align-items-center mt-1">
           <span class="text-muted me-2" data-realtime-subscribers-target="velocity">
-            <% if @kpi[:hourly_velocity] && @kpi[:hourly_velocity] != 0 %>
+            <% if @kpi&.dig(:hourly_velocity) && @kpi[:hourly_velocity] != 0 %>
               <% velocity = @kpi[:hourly_velocity] %>
               <% if velocity > 0 %>
                 <i class="fas fa-trend-up me-1"></i><%= sprintf("%.1f", velocity) %>/hr
@@ -68,9 +80,9 @@
           </span>
           
           <span class="text-muted" data-realtime-subscribers-target="change">
-            <% if @kpi[:daily_subscriber_gain] && @kpi[:daily_subscriber_gain] > 0 %>
+            <% if @kpi&.dig(:daily_subscriber_gain) && @kpi[:daily_subscriber_gain] > 0 %>
               <i class="fas fa-arrow-up me-1"></i>+<%= @kpi[:daily_subscriber_gain] %> today
-            <% elsif @kpi[:daily_subscriber_loss] && @kpi[:daily_subscriber_loss] > 0 %>
+            <% elsif @kpi&.dig(:daily_subscriber_loss) && @kpi[:daily_subscriber_loss] > 0 %>
               <i class="fas fa-arrow-down me-1"></i>-<%= @kpi[:daily_subscriber_loss] %> today
             <% else %>
               <i class="fas fa-minus me-1"></i>0 today
@@ -79,18 +91,86 @@
         </div>
       </div>
     </div>
+    
+    <!-- Status Badge and Edit Button - OUTSIDE card, absolutely positioned on the right -->
+    <div style="position: absolute; top: 16px; right: 16px; z-index: 10; display: flex; align-items: center; gap: 8px;">
+      <!-- Status Badge -->
+      <% if manually_set %>
+        <span class="badge bg-warning text-dark" title="Manually set - awaiting API confirmation" style="font-size: 0.75rem; padding: 0.25rem 0.4rem; pointer-events: none;">
+          <i class="fas fa-pencil-alt"></i> Edited
+        </span>
+      <% else %>
+        <span class="badge bg-success" title="Confirmed by YouTube API" style="font-size: 0.75rem; padding: 0.25rem 0.4rem; pointer-events: none;">
+          <i class="fas fa-check"></i>
+        </span>
+      <% end %>
+      
+      <!-- Edit Button -->
+      <button type="button" 
+              id="editSubscriberBtn"
+              class="subscriber-edit-btn"
+              onclick="window.openSubModal(); return false;"
+              title="Edit subscriber count">
+        <i class="fas fa-pencil-alt"></i>
+      </button>
+    </div>
   </div>
   
-  <% if demo_mode? %>
-    <!-- YouTube Studio Style 48-Hour Views Chart (Light Mode) -->
-    <div class="card mb-3" style="background: #ffffff; border: 1px solid #e5e7eb; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
-      <div class="card-body" style="color: #1f2937; padding: 24px;">
+  <!-- Custom Subscriber Edit Modal - No Bootstrap -->
+  <div id="subscriberEditModal" class="custom-modal" role="dialog" aria-labelledby="modalTitle" aria-modal="true" style="display: none;">
+    <!-- Backdrop -->
+    <div class="custom-modal-backdrop" id="modalBackdrop"></div>
+    
+    <!-- Modal Content -->
+    <div class="custom-modal-dialog">
+      <div class="custom-modal-content">
+        <!-- Header -->
+        <div class="custom-modal-header">
+          <h5 id="modalTitle" class="custom-modal-title">
+            <i class="fas fa-users"></i>
+            Edit Subscriber Count
+          </h5>
+          <button type="button" class="custom-modal-close" id="modalCloseBtn" aria-label="Close">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+        
+        <!-- Body -->
+        <div class="custom-modal-body">
+          <p class="modal-description">
+            <i class="fas fa-info-circle"></i>
+            Enter your accurate subscriber count from YouTube Studio.
+          </p>
+          <div class="form-group">
+            <label for="subscriberCountInput" class="form-label">Subscriber Count</label>
+            <input type="number"
+                   id="subscriberCountInput"
+                   class="form-input"
+                   placeholder="e.g., 16,650">
+            <div id="validationMessage" class="validation-message"></div>
+          </div>
+        </div>
+        
+        <!-- Footer -->
+        <div class="custom-modal-footer">
+          <button type="button" class="btn-cancel" id="modalCancelBtn">Cancel</button>
+          <button type="button" class="btn-save" id="saveSubscriberCount">
+            <i class="fas fa-check"></i>
+            Save
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  </div><!-- End wrapper -->
+  
+  <% if false %>
         <!-- Large total views number (smaller than Live Subscribers for better hierarchy) -->
         <div class="text-center mb-3">
-          <div style="font-size: 1.8rem; font-weight: 500; line-height: 1; color: #111827;" id="total48hViewsDisplay">
+          <div class="display-5 fw-medium" id="total48hViewsDisplay">
             17677
           </div>
-          <div style="font-size: 0.85rem; color: #6b7280; margin-top: 4px;">
+          <div class="small text-muted mt-1">
             Views • Last 48 hours
           </div>
         </div>
@@ -193,10 +273,6 @@
             <p class="text-muted mb-0 small">Connect accounts to start tracking</p>
           </div>
         <% end %>
-      <% end %>
-    </div>
-  </div>
-  <% end %>  <!-- end demo_mode else block -->
   
   <% if defined?(@filtered_platform_stats) && @filtered_platform_stats.any? %>
     <!-- Platform Breakdown -->
@@ -234,7 +310,7 @@
                   <td><%= format_large_number(data&.dig(:views) || 0) %></td>
                   <td>
                     <% if platform == 'youtube' %>
-                      <%= format_large_number(@kpi[:live_subscribers] || 0) %>
+                      <%= format_large_number(@kpi&.dig(:live_subscribers) || 0) %>
                     <% else %>
                       <%= format_large_number(data&.dig(:followers) || 0) %>
                     <% end %>
@@ -249,8 +325,8 @@
   <% end %>
   
   <!-- Top Performing Videos with Real-time Updates -->
-  <div class="card" 
-       data-controller="realtime-videos" 
+  <div class="card"
+       data-controller="realtime-videos"
        data-realtime-videos-user-id-value="<%= current_user.id %>"
        data-realtime-videos-theme-value="<%= dashboard_page? ? (cookies[:theme] == 'dark' ? 'dark' : 'light') : 'light' %>">
     <div class="card-header d-flex justify-content-between align-items-center">
@@ -261,79 +337,87 @@
         </span>
       </div>
     </div>
-    <div class="card-body realtime-loading-container" data-realtime-videos-target="container" data-top-videos-container>
-      <% if defined?(@filtered_top_videos) && @filtered_top_videos&.any? %>
-        <% @filtered_top_videos.each_with_index do |video, index| %>
-          <div class="top-video-item mb-3 <%= 'border-bottom pb-3' if index < @filtered_top_videos.length - 1 %>">
-            <div class="d-flex">
-              <div class="video-thumbnail-small me-3 position-relative">
-                <% if video[:thumbnail_url].present? %>
-                  <img src="<%= video[:thumbnail_url] %>" alt="Video thumbnail" class="img-fluid rounded" style="width: 60px; height: 45px; object-fit: cover;">
-                <% else %>
-                  <div class="d-flex align-items-center justify-content-center bg-light rounded" style="width: 60px; height: 45px;">
-                    <i class="fab fa-youtube text-danger"></i>
+    <div class="card-body" style="position: relative; min-height: 300px; overflow: hidden;" data-top-videos-container>
+      
+      <!-- Full card loading overlay (visible by default on page load, matches views chart & KPI cards pattern) -->
+      <div data-realtime-videos-target="loading" 
+           class="position-absolute top-0 start-0 w-100 h-100 d-flex flex-column justify-content-center align-items-center rounded"
+           style="z-index: 10; background-color: <%= cookies[:theme] == 'dark' ? '#1a1a1c' : '#f8f9fa' %> !important;">
+        <div class="spinner-border text-primary mb-3" role="status" style="width: 3.5rem; height: 3.5rem; <%= cookies[:theme] == 'dark' ? 'color: #BD93F9 !important; border-width: 3px !important;' : '' %>">
+          <span class="visually-hidden">Loading...</span>
+        </div>
+        <p class="mb-0 fw-semibold" style="color: <%= cookies[:theme] == 'dark' ? '#94a3b8' : '#6c757d' %>;">Loading top videos...</p>
+      </div>
+      
+      <!-- Real Content (videos list) -->
+      <div data-realtime-videos-target="container">
+        <div data-realtime-videos-target="videosList">
+          <% if defined?(@filtered_top_videos) && @filtered_top_videos&.any? %>
+            <% @filtered_top_videos.each_with_index do |video, index| %>
+              <div class="top-video-item mb-3 <%= 'border-bottom pb-3' if index < @filtered_top_videos.length - 1 %>">
+                <div class="d-flex">
+                  <div class="video-thumbnail-small me-3 position-relative">
+                    <% if video[:thumbnail_url].present? %>
+                      <img src="<%= video[:thumbnail_url] %>" alt="Video thumbnail" class="img-fluid rounded" style="width: 60px; height: 45px; object-fit: cover;">
+                    <% else %>
+                      <div class="d-flex align-items-center justify-content-center bg-light rounded" style="width: 60px; height: 45px;">
+                        <i class="fab fa-youtube text-danger"></i>
+                      </div>
+                    <% end %>
                   </div>
-                <% end %>
-                <!-- Ranking badge -->
-                <span class="position-absolute top-0 start-0 translate-middle badge rounded-pill bg-primary" style="font-size: 0.7rem;">
-                  <%= index + 1 %>
-                </span>
-              </div>
-              <div class="video-info flex-grow-1">
-                <a href="<%= video[:link] %>" target="_blank" class="text-decoration-none">
-                  <h6 class="video-title-small mb-1 text-dark"><%= truncate(video[:title], length: 45) %></h6>
-                </a>
-                <div class="video-stats-small">
-                  <small class="text-muted d-flex flex-wrap gap-2">
-                    <span><i class="fas fa-eye"></i> +<%= number_with_delimiter(video[:view_gains_28d]) %></span>
-                  </small>
-                  <small class="text-muted d-block mt-1">
-                    <i class="fab fa-youtube"></i> 
-                    <%= video[:creator_name] %>
-                  </small>
+                  <div class="video-info flex-grow-1">
+                    <a href="<%= video[:link] %>" target="_blank" class="text-decoration-none">
+                      <h6 class="video-title-small mb-1 text-dark"><%= truncate(video[:title], length: 45) %></h6>
+                    </a>
+                    <div class="video-stats-small">
+                      <small class="text-muted d-flex flex-wrap gap-2">
+                        <span><i class="fas fa-eye"></i> +<%= number_with_delimiter(video[:view_gains_28d]) %></span>
+                      </small>
+                      <small class="text-muted d-block mt-1">
+                        <i class="fab fa-youtube"></i> 
+                        <%= video[:creator_name] %>
+                      </small>
+                    </div>
+                  </div>
                 </div>
               </div>
+            <% end %>
+            
+            <!-- View All Videos Link -->
+            <div class="text-center mt-3">
+              <% 
+                # Determine the correct videos link based on context
+                if defined?(@selected_platform) && @selected_platform.present?
+                  # User is viewing a specific platform dashboard
+                  videos_link = videos_path(platform: @selected_platform)
+                  link_text = "View All #{@selected_platform.capitalize} Videos"
+                else
+                  # User is viewing all platforms dashboard
+                  videos_link = videos_path
+                  link_text = "View All Videos"
+                end
+              %>
+              <a href="<%= videos_link %>" class="btn btn-outline-primary btn-sm">
+                <i class="fas fa-video me-1"></i>
+                <%= link_text %>
+              </a>
             </div>
-          </div>
-        <% end %>
+          <% end %>
+        </div>
         
-        <!-- View All Videos Link -->
-        <div class="text-center mt-3">
-          <% 
-            # Determine the correct videos link based on context
-            if defined?(@selected_platform) && @selected_platform.present?
-              # User is viewing a specific platform dashboard
-              videos_link = videos_path(platform: @selected_platform)
-              link_text = "View All #{@selected_platform.capitalize} Videos"
-            else
-              # User is viewing all platforms dashboard
-              videos_link = videos_path
-              link_text = "View All Videos"
-            end
-          %>
-          <a href="<%= videos_link %>" class="btn btn-outline-primary btn-sm">
-            <i class="fas fa-video me-1"></i>
-            <%= link_text %>
-          </a>
-        </div>
-      <% else %>
-        <!-- Empty state -->
-        <div class="text-center py-3" data-realtime-videos-target="emptyState">
-          <i class="fas fa-video text-muted mb-2" style="font-size: 2rem;"></i>
-          <p class="text-muted mb-1">No videos found</p>
-          <small class="text-muted">Videos will appear here once your accounts are synced</small>
-        </div>
-      <% end %>
-      
-      <!-- Videos list container -->
-      <div data-realtime-videos-target="videosList">
-        <% if defined?(@filtered_top_videos) && @filtered_top_videos&.any? %>
-          <!-- Initial video content goes here if available -->
+        <!-- Empty state (hidden by default if we have videos) -->
+        <% if !defined?(@filtered_top_videos) || @filtered_top_videos.nil? || @filtered_top_videos.empty? %>
+          <div class="text-center py-3" data-realtime-videos-target="emptyState">
+            <i class="fas fa-video text-muted mb-2" style="font-size: 2rem;"></i>
+            <p class="text-muted mb-1">No videos found</p>
+            <small class="text-muted">Videos will appear here once your accounts are synced</small>
+          </div>
         <% end %>
       </div>
     </div>
   </div>
 </div>
+<% end %>
 
 <!-- TikTok Real-time Stats Section -->
 <% if @platform_stats[:tiktok] %>
@@ -536,40 +620,6 @@
     </div>
   </div>
   
-  <!-- Initialize Preview Chart for Demo -->
-  <% if @tiktok_subscription&.auth_token&.include?('mock') %>
-    <script>
-      document.addEventListener('DOMContentLoaded', function() {
-        const ctx = document.getElementById('tiktokPreviewChart');
-        if (ctx) {
-          new Chart(ctx, {
-            type: 'line',
-            data: {
-              labels: Array.from({length: 48}, (_, i) => i + 1),
-              datasets: [{
-                label: 'Views',
-                data: Array.from({length: 48}, () => Math.random() * 10000 + 5000),
-                borderColor: '#ec4899',
-                backgroundColor: 'rgba(236, 72, 153, 0.1)',
-                tension: 0.4,
-                fill: true
-              }]
-            },
-            options: {
-              responsive: true,
-              maintainAspectRatio: false,
-              plugins: { legend: { display: false } },
-              scales: {
-                x: { display: false },
-                y: { display: false }
-              },
-              elements: { point: { radius: 0 } }
-            }
-          });
-        }
-      });
-    </script>
-  <% end %>
 <% end %>
 
 <!-- Simple styling for the chart area -->
@@ -579,4 +629,154 @@
     border-radius: 8px;
     padding: 15px;
   }
+  
+  .edit-subscriber-btn:hover {
+    color: #0d6efd !important;
+    transform: scale(1.1);
+  }
 </style>
+
+<script>
+  /**
+   * Custom Modal - Production-Ready Vanilla JavaScript
+   * No Bootstrap dependencies - full control over behavior and styling
+   */
+  (function() {
+    const subscriptionId = <%= youtube_sub&.id || 0 %>;
+    const currentCount = <%= youtube_sub&.current_subscriber_count || 0 %>;
+    
+    // Modal elements
+    const modal = document.getElementById('subscriberEditModal');
+    const modalBackdrop = document.getElementById('modalBackdrop');
+    const modalDialog = modal?.querySelector('.custom-modal-dialog');
+    const input = document.getElementById('subscriberCountInput');
+    const closeBtn = document.getElementById('modalCloseBtn');
+    const cancelBtn = document.getElementById('modalCancelBtn');
+    const saveBtn = document.getElementById('saveSubscriberCount');
+    
+    // Open modal function (called from edit button)
+    window.openSubModal = function() {
+      console.log('✅ Opening custom modal');
+      
+      if (!modal || !input) {
+        console.error('❌ Modal elements not found');
+        return;
+      }
+      
+      // Set input value
+      input.value = currentCount;
+      
+      // Show modal with animation
+      modal.style.display = 'flex';
+      document.body.style.overflow = 'hidden'; // Prevent body scroll
+      
+      // Trigger animations (small delay for CSS transition)
+      requestAnimationFrame(() => {
+        modal.classList.add('modal-open');
+        modalBackdrop.classList.add('show');
+        modalDialog.classList.add('show');
+      });
+      
+      // Focus input
+      setTimeout(() => {
+        input.focus();
+        input.select();
+      }, 300);
+      
+      console.log('✅ Modal opened successfully');
+    };
+    
+    // Close modal function
+    function closeModal() {
+      console.log('✅ Closing modal');
+      
+      // Remove show classes for fade-out animation
+      modal.classList.remove('modal-open');
+      modalBackdrop.classList.remove('show');
+      modalDialog.classList.remove('show');
+      
+      // Hide modal after animation completes
+      setTimeout(() => {
+        modal.style.display = 'none';
+        document.body.style.overflow = ''; // Restore body scroll
+      }, 300);
+    }
+    
+    // Event listeners
+    if (closeBtn) closeBtn.addEventListener('click', closeModal);
+    if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+    
+    // Click backdrop to close
+    if (modalBackdrop) {
+      modalBackdrop.addEventListener('click', closeModal);
+    }
+    
+    // ESC key to close
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && modal.style.display === 'flex') {
+        closeModal();
+      }
+    });
+    
+    // Save button handler
+    if (saveBtn && input) {
+      saveBtn.addEventListener('click', async () => {
+        const newCount = parseInt(input.value);
+        const validationMsg = document.getElementById('validationMessage');
+        
+        // Clear previous messages
+        validationMsg.textContent = '';
+        validationMsg.className = 'validation-message';
+        
+        if (!newCount || newCount < 0) {
+          validationMsg.textContent = 'Please enter a valid subscriber count';
+          validationMsg.className = 'validation-message error';
+          return;
+        }
+        
+        saveBtn.disabled = true;
+        saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+        
+        try {
+          const response = await fetch('/api/v1/dashboard/update_subscriber_count', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRF-Token': document.querySelector('[name="csrf-token"]').content
+            },
+            body: JSON.stringify({
+              subscription_id: subscriptionId,
+              subscriber_count: newCount
+            })
+          });
+          
+          const data = await response.json();
+          
+          if (response.ok && data.success) {
+            // Show success message in modal
+            validationMsg.textContent = '✓ Subscriber count updated successfully!';
+            validationMsg.className = 'validation-message success';
+            saveBtn.innerHTML = '<i class="fas fa-check"></i> Success!';
+            
+            // Wait 1.5 seconds, then close and reload
+            setTimeout(() => {
+              closeModal();
+              window.location.reload();
+            }, 1500);
+          } else {
+            throw new Error(data.error || 'Failed to update');
+          }
+        } catch (error) {
+          validationMsg.textContent = '✗ Error: ' + error.message;
+          validationMsg.className = 'validation-message error';
+          saveBtn.disabled = false;
+          saveBtn.innerHTML = '<i class="fas fa-check"></i> Save';
+        }
+      });
+    }
+    
+    console.log('✅ Custom modal initialized');
+  })();
+</script>
+
+<% end %>
