@@ -26,10 +26,10 @@ class Oauth::YoutubeController < ApplicationController
 
     session[:oauth_state_expires_at] = 5.minutes.from_now.to_i
     session[:oauth_state] = SecureRandom.base58(32)
-    verifier = PKCE.verifier
+    verifier = Pkce.verifier
     session[:pkce_verifier] = verifier
 
-    auth_url = build_auth_url(state: session[:oauth_state], code_challenge: PKCE.challenge(verifier))
+    auth_url = build_auth_url(state: session[:oauth_state], code_challenge: Pkce.challenge(verifier))
     redirect_to auth_url
   end
 

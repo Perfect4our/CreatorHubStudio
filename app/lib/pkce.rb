@@ -4,7 +4,7 @@ require "base64"
 require "digest"
 
 # PKCE helper for RFC 7636 Proof Key for Code Exchange
-module PKCE
+module Pkce
   module_function
 
   def verifier(length: 64)
