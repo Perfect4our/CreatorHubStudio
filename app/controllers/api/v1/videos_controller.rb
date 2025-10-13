@@ -7,7 +7,7 @@ module Api
         days = params[:days]&.to_i || 28
         start_date = days.days.ago.to_date
 
-        videos = Video.none # placeholder
+        videos = YoutubeVideo.none # placeholder
         platform = params[:platform]
         if platform == "youtube"
           # YouTube videos via subscriptions

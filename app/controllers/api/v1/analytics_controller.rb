@@ -488,20 +488,12 @@ module Api
         total_revenue = 0
 
         subscriptions.find_each do |subscription|
-          # Get latest tracking data
-          latest_tracking = subscription.daily_view_trackings.recent.first
-          if latest_tracking
-            total_views += latest_tracking.total_views || 0
-            total_followers += latest_tracking.total_subscribers || 0
-            total_revenue += latest_tracking.estimated_revenue&.to_f || 0
-          else
-            # Fallback to latest daily stat
-            latest_stat = subscription.daily_stats.recent.first
-            if latest_stat
-              total_views += latest_stat.views || 0
-              total_followers += latest_stat.followers || 0
-              total_revenue += latest_stat.revenue || 0
-            end
+          # Get latest daily stat
+          latest_stat = subscription.daily_stats.recent.first
+          if latest_stat
+            total_views += latest_stat.views || 0
+            total_followers += latest_stat.followers || 0
+            total_revenue += latest_stat.revenue || 0
           end
         end
 

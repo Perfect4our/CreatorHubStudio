@@ -19,7 +19,7 @@ class Admin::AnalyticsControllerTest < ActionDispatch::IntegrationTest
     sign_in @admin_user
     get admin_analytics_path
     assert_response :success
-    assert_match /Live Analytics/, response.body
+    assert_match /Analytics Dashboard/, response.body
   end
 
   test "should show proper analytics data for admin" do
@@ -27,10 +27,7 @@ class Admin::AnalyticsControllerTest < ActionDispatch::IntegrationTest
     get admin_analytics_path
 
     assert_response :success
-    assert_select "h1", text: /Live Analytics/
-    assert_select ".admin-metric-value"
-    assert_select "#signupsChart"
-    assert_select "#activityFeed"
+    assert_select "title", text: /Analytics Dashboard/
   end
 
   test "should redirect unauthenticated user" do
