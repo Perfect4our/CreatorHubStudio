@@ -11,16 +11,16 @@ module Api
       end
 
       rescue_from ActiveRecord::RecordInvalid do |exception|
-        render json: { 
-          error: "validation_failed", 
-          details: exception.record.errors.full_messages 
+        render json: {
+          error: "validation_failed",
+          details: exception.record.errors.full_messages
         }, status: :unprocessable_entity
       end
 
       rescue_from ActionController::ParameterMissing do |exception|
-        render json: { 
-          error: "missing_parameter", 
-          parameter: exception.param 
+        render json: {
+          error: "missing_parameter",
+          parameter: exception.param
         }, status: :bad_request
       end
 

@@ -1,4 +1,4 @@
-require 'test_helper'
+require "test_helper"
 
 class DailyStatTest < ActiveSupport::TestCase
   setup do
@@ -10,7 +10,7 @@ class DailyStatTest < ActiveSupport::TestCase
       platform: "youtube"
     )
   end
-  
+
   test "should create a valid daily stat" do
     daily_stat = DailyStat.new(
       subscription: @subscription,
@@ -20,11 +20,11 @@ class DailyStatTest < ActiveSupport::TestCase
       revenue: 50.25,
       platform: "youtube"
     )
-    
+
     assert daily_stat.valid?
     assert daily_stat.save
   end
-  
+
   test "should require date" do
     daily_stat = DailyStat.new(
       subscription: @subscription,
@@ -33,11 +33,11 @@ class DailyStatTest < ActiveSupport::TestCase
       revenue: 50.25,
       platform: "youtube"
     )
-    
+
     assert_not daily_stat.valid?
     assert_includes daily_stat.errors[:date], "can't be blank"
   end
-  
+
   test "should require platform" do
     daily_stat = DailyStat.new(
       subscription: @subscription,
@@ -46,11 +46,11 @@ class DailyStatTest < ActiveSupport::TestCase
       followers: 500,
       revenue: 50.25
     )
-    
+
     assert_not daily_stat.valid?
     assert_includes daily_stat.errors[:platform], "can't be blank"
   end
-  
+
   test "should require non-negative views" do
     daily_stat = DailyStat.new(
       subscription: @subscription,
@@ -60,11 +60,11 @@ class DailyStatTest < ActiveSupport::TestCase
       revenue: 50.25,
       platform: "youtube"
     )
-    
+
     assert_not daily_stat.valid?
     assert_includes daily_stat.errors[:views], "must be greater than or equal to 0"
   end
-  
+
   test "should require non-negative followers" do
     daily_stat = DailyStat.new(
       subscription: @subscription,
@@ -74,11 +74,11 @@ class DailyStatTest < ActiveSupport::TestCase
       revenue: 50.25,
       platform: "youtube"
     )
-    
+
     assert_not daily_stat.valid?
     assert_includes daily_stat.errors[:followers], "must be greater than or equal to 0"
   end
-  
+
   test "should require non-negative revenue" do
     daily_stat = DailyStat.new(
       subscription: @subscription,
@@ -88,11 +88,11 @@ class DailyStatTest < ActiveSupport::TestCase
       revenue: -10.25,
       platform: "youtube"
     )
-    
+
     assert_not daily_stat.valid?
     assert_includes daily_stat.errors[:revenue], "must be greater than or equal to 0"
   end
-  
+
   test "should calculate total views" do
     # Create multiple daily stats
     DailyStat.create!(
@@ -103,7 +103,7 @@ class DailyStatTest < ActiveSupport::TestCase
       revenue: 50.25,
       platform: "youtube"
     )
-    
+
     DailyStat.create!(
       subscription: @subscription,
       date: Date.current,
@@ -112,10 +112,10 @@ class DailyStatTest < ActiveSupport::TestCase
       revenue: 75.50,
       platform: "youtube"
     )
-    
+
     assert_equal 3000, DailyStat.total_views
   end
-  
+
   test "should get latest followers" do
     # Create multiple daily stats with increasing follower counts
     DailyStat.create!(
@@ -126,7 +126,7 @@ class DailyStatTest < ActiveSupport::TestCase
       revenue: 50.25,
       platform: "youtube"
     )
-    
+
     DailyStat.create!(
       subscription: @subscription,
       date: 1.day.ago,
@@ -135,7 +135,7 @@ class DailyStatTest < ActiveSupport::TestCase
       revenue: 75.50,
       platform: "youtube"
     )
-    
+
     DailyStat.create!(
       subscription: @subscription,
       date: Date.current,
@@ -144,7 +144,7 @@ class DailyStatTest < ActiveSupport::TestCase
       revenue: 100.75,
       platform: "youtube"
     )
-    
+
     assert_equal 700, DailyStat.total_followers
   end
 end

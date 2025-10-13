@@ -1,10 +1,10 @@
 # Be sure to restart your server when you modify this file.
 
 # ActionCable server configuration
-Rails.application.config.action_cable.mount_path = '/cable'
+Rails.application.config.action_cable.mount_path = "/cable"
 Rails.application.config.action_cable.allowed_request_origins = [
-  'http://localhost:3000', 'https://localhost:3000',
-  /http:\/\/localhost:.*/,
+  "http://localhost:3000", "https://localhost:3000",
+  /http:\/\/localhost:.*/
   # Add production domains here
 ]
 

@@ -1,7 +1,7 @@
 class AnalyticsController < ApplicationController
-  before_action :authenticate_user!, except: [:track_event]
-  skip_before_action :verify_authenticity_token, only: [:track_event]
-  
+  before_action :authenticate_user!, except: [ :track_event ]
+  skip_before_action :verify_authenticity_token, only: [ :track_event ]
+
   def index
     redirect_to dashboard_path
   end
@@ -9,27 +9,27 @@ class AnalyticsController < ApplicationController
   def demographics
     begin
       @subscriptions = current_user.subscriptions.active
-      @selected_platform = params[:platform] || 'all'
-      
+      @selected_platform = params[:platform] || "all"
+
       # Get available platforms for the user
       @available_platforms = @subscriptions.pluck(:platform).uniq
     rescue => e
       Rails.logger.error "Demographics error: #{e.message}"
       @subscriptions = Subscription.none
       @available_platforms = []
-      @selected_platform = 'all'
+      @selected_platform = "all"
     end
-    
+
     if @subscriptions.any?
       @platform_analytics = {}
-      
+
       @subscriptions.each do |subscription|
         platform = subscription.platform
-        
+
         # Try to get real analytics data
         begin
           case platform
-          when 'youtube'
+          when "youtube"
             youtube_service = YoutubeService.new(subscription)
             if youtube_service.analytics_api_available?
               # Get real YouTube Analytics demographics
@@ -42,21 +42,21 @@ class AnalyticsController < ApplicationController
             else
               @platform_analytics[platform] = {
                 has_real_data: false,
-                error: 'Analytics API not available. Enable YouTube Analytics API for detailed demographics.',
+                error: "Analytics API not available. Enable YouTube Analytics API for detailed demographics.",
                 placeholder: true
               }
             end
-          when 'tiktok'
+          when "tiktok"
             # TikTok doesn't provide demographics through basic API
             @platform_analytics[platform] = {
               has_real_data: false,
-              error: 'TikTok demographics require business account and approved API access.',
+              error: "TikTok demographics require business account and approved API access.",
               placeholder: true
             }
           else
             @platform_analytics[platform] = {
               has_real_data: false,
-              error: 'Analytics coming soon for this platform.',
+              error: "Analytics coming soon for this platform.",
               placeholder: true
             }
           end
@@ -69,7 +69,7 @@ class AnalyticsController < ApplicationController
           }
         end
       end
-      
+
       # Set default mock data for display purposes
       @mock_demographics = {
         age: {
@@ -110,12 +110,12 @@ class AnalyticsController < ApplicationController
     @available_platforms = []
     @platform_analytics = {}
     @mock_demographics = {}
-    @selected_platform = 'all'
+    @selected_platform = "all"
   end
-  
+
   def comparison
     @subscription = current_user.subscriptions.first
-    
+
     if @subscription
       # In a real application, this data would come from the TikTok API and competitor analysis
       @comparison_data = {
@@ -145,7 +145,7 @@ class AnalyticsController < ApplicationController
       # Safely extract parameters
       event_name = params[:event].to_s
       properties = params[:properties].is_a?(Hash) ? params[:properties] : {}
-      
+
       event_data = {
         event: event_name,
         properties: properties,
@@ -155,20 +155,20 @@ class AnalyticsController < ApplicationController
         user_agent: request.user_agent,
         timestamp: Time.current
       }
-      
+
       # Track user activity for real-time "online now" counter
       if current_user
         track_analytics_user_activity(current_user.id)
       end
-      
+
       # Log the event (in production you might send to a proper analytics service)
       Rails.logger.info "📊 Analytics Event: #{event_data.to_json}"
-      
+
       # In production, you could:
       # - Store in database for your own analytics
       # - Send to a different analytics service
       # - Forward to PostHog via server-side API (no CORS issues)
-      
+
       head :ok
     rescue => e
       Rails.logger.error "Analytics tracking error: #{e.message}"
@@ -182,7 +182,7 @@ class AnalyticsController < ApplicationController
     return head :unauthorized unless user_signed_in?
 
     user_id = params[:user_id]
-    
+
     # Validate that the user can only manage their own recordings (unless admin)
     unless current_user.admin? || current_user.id.to_s == user_id.to_s
       return head :forbidden
@@ -195,37 +195,37 @@ class AnalyticsController < ApplicationController
       # Track the management request
       PosthogService.track_recording_event(
         user_id: user_id,
-        event_type: 'management_requested',
+        event_type: "management_requested",
         recording_data: {
           requested_by: current_user.id,
-          trigger: 'homepage_visit'
+          trigger: "homepage_visit"
         }
       )
 
       Rails.logger.info "🎥 PostHog recording management scheduled for user #{user_id}"
 
-      render json: { 
-        status: 'success', 
-        message: 'Recording management scheduled',
+      render json: {
+        status: "success",
+        message: "Recording management scheduled",
         user_id: user_id
       }
     rescue => e
       Rails.logger.error "Failed to schedule recording management for user #{user_id}: #{e.message}"
-      render json: { 
-        status: 'error', 
-        message: 'Failed to schedule recording management' 
+      render json: {
+        status: "error",
+        message: "Failed to schedule recording management"
       }, status: :internal_server_error
     end
   end
 
   # TikTok Live Stats API for real-time counters
   def tiktok_live_stats
-    subscription = current_user.subscriptions.active.find_by(platform: 'tiktok')
-    
+    subscription = current_user.subscriptions.active.find_by(platform: "tiktok")
+
     if subscription
       tiktok_service = TiktokService.new(subscription)
       live_stats = tiktok_service.get_live_stats
-      
+
       render json: {
         success: true,
         data: live_stats,
@@ -234,26 +234,26 @@ class AnalyticsController < ApplicationController
     else
       render json: {
         success: false,
-        error: 'No active TikTok account found'
+        error: "No active TikTok account found"
       }, status: :not_found
     end
   rescue => e
     Rails.logger.error "TikTok live stats error: #{e.message}"
     render json: {
       success: false,
-      error: 'Failed to fetch live stats'
+      error: "Failed to fetch live stats"
     }, status: :internal_server_error
   end
-  
+
   # TikTok Chart Data API for 48-hour analytics
   def tiktok_chart_data
-    subscription = current_user.subscriptions.active.find_by(platform: 'tiktok')
+    subscription = current_user.subscriptions.active.find_by(platform: "tiktok")
     hours = params[:hours]&.to_i || 48
-    
+
     if subscription
       tiktok_service = TiktokService.new(subscription)
       chart_data = tiktok_service.get_chart_data(hours: hours)
-      
+
       render json: {
         success: true,
         data: chart_data,
@@ -263,29 +263,29 @@ class AnalyticsController < ApplicationController
     else
       render json: {
         success: false,
-        error: 'No active TikTok account found'
+        error: "No active TikTok account found"
       }, status: :not_found
     end
   rescue => e
     Rails.logger.error "TikTok chart data error: #{e.message}"
     render json: {
       success: false,
-      error: 'Failed to fetch chart data'
+      error: "Failed to fetch chart data"
     }, status: :internal_server_error
   end
-  
+
   # TikTok Analytics Overview API
   def tiktok_analytics
-    subscription = current_user.subscriptions.active.find_by(platform: 'tiktok')
-    
+    subscription = current_user.subscriptions.active.find_by(platform: "tiktok")
+
     if subscription
       tiktok_service = TiktokService.new(subscription)
-      
+
       # Get comprehensive analytics data
       public_stats = tiktok_service.get_public_stats
       analytics_48h = tiktok_service.generate_48_hour_analytics
       videos = tiktok_service.fetch_videos_with_analytics
-      
+
       render json: {
         success: true,
         data: {
@@ -304,14 +304,14 @@ class AnalyticsController < ApplicationController
     else
       render json: {
         success: false,
-        error: 'No active TikTok account found'
+        error: "No active TikTok account found"
       }, status: :not_found
     end
   rescue => e
     Rails.logger.error "TikTok analytics error: #{e.message}"
     render json: {
       success: false,
-      error: 'Failed to fetch analytics data'
+      error: "Failed to fetch analytics data"
     }, status: :internal_server_error
   end
 
@@ -322,14 +322,14 @@ class AnalyticsController < ApplicationController
     begin
       cache_key = "active_users"
       active_users = Rails.cache.read(cache_key) || {}
-      
+
       # Add/update user with current timestamp
       active_users[user_id] = Time.current
-      
+
       # Clean up users who haven't been active in the last 5 minutes
       cutoff_time = 5.minutes.ago
       active_users = active_users.select { |id, timestamp| timestamp > cutoff_time }
-      
+
       # Store back in cache with 6 minute expiry
       Rails.cache.write(cache_key, active_users, expires_in: 6.minutes)
     rescue => e

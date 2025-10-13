@@ -3,10 +3,10 @@ class YoutubeAnalyticsSnapshot < ApplicationRecord
 
   validates :platform, :analytics_date, presence: true
   validates :views, :watch_time_hours, :subscribers_gained, :estimated_revenue_usd, presence: true
-  validates :analytics_date, uniqueness: { scope: [:user_id, :platform] }
+  validates :analytics_date, uniqueness: { scope: [ :user_id, :platform ] }
 
   scope :for_user_and_range, ->(user_id, start_date, end_date) {
-    where(user_id: user_id, platform: 'youtube', analytics_date: start_date..end_date)
+    where(user_id: user_id, platform: "youtube", analytics_date: start_date..end_date)
       .order(:analytics_date)
   }
 
@@ -16,7 +16,7 @@ class YoutubeAnalyticsSnapshot < ApplicationRecord
     return [] unless user
 
     # Only proceed if the user has an active YouTube subscription
-    subscription = user.subscriptions.active.find_by(platform: 'youtube')
+    subscription = user.subscriptions.active.find_by(platform: "youtube")
     return [] unless subscription
 
     service = YoutubeService.new(subscription)
@@ -29,7 +29,7 @@ class YoutubeAnalyticsSnapshot < ApplicationRecord
 
     # Collect existing snapshots in range
     snapshots_by_date = YoutubeAnalyticsSnapshot
-                          .where(user_id: user.id, platform: 'youtube', analytics_date: start_date..end_date)
+                          .where(user_id: user.id, platform: "youtube", analytics_date: start_date..end_date)
                           .index_by(&:analytics_date)
 
     # Decide which dates are missing or stale (>24h old)
@@ -60,7 +60,7 @@ class YoutubeAnalyticsSnapshot < ApplicationRecord
 
     # Re-evaluate which dates are still missing after fetch (could be unavailable)
     refreshed = YoutubeAnalyticsSnapshot
-                  .where(user_id: user.id, platform: 'youtube', analytics_date: dates_to_refresh)
+                  .where(user_id: user.id, platform: "youtube", analytics_date: dates_to_refresh)
                   .pluck(:analytics_date)
 
     dates_to_refresh - refreshed # return unresolved dates
@@ -68,4 +68,4 @@ class YoutubeAnalyticsSnapshot < ApplicationRecord
     Rails.logger.error "Analytics refresh failed for user \\#{user.id}: \\#{e.message}"
     []
   end
-end 
+end

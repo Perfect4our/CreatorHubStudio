@@ -17,8 +17,8 @@ class CreateYoutubeAnalyticsCache < ActiveRecord::Migration[7.1]
       t.timestamps
 
       # Ensure one record per subscription per date
-      t.index [:subscription_id, :date], unique: true
-      t.index [:channel_id, :date]
+      t.index [ :subscription_id, :date ], unique: true
+      t.index [ :channel_id, :date ]
       t.index :date
       t.index :fetched_at
     end
@@ -29,4 +29,4 @@ class CreateYoutubeAnalyticsCache < ActiveRecord::Migration[7.1]
     add_column :subscriptions, :analytics_sync_error, :text
     add_index :subscriptions, :last_analytics_sync
   end
-end 
+end

@@ -6,8 +6,8 @@ class AiCacheEntry < ApplicationRecord
   validates :prompt_content_hash, presence: true
   validates :response_content, presence: true
 
-  scope :active, -> { where('expires_at IS NULL OR expires_at > ?', Time.current) }
-  scope :expired, -> { where('expires_at <= ?', Time.current) }
+  scope :active, -> { where("expires_at IS NULL OR expires_at > ?", Time.current) }
+  scope :expired, -> { where("expires_at <= ?", Time.current) }
   scope :by_prompt_type, ->(type) { where(prompt_type: type) }
   scope :recent, -> { order(last_accessed_at: :desc) }
 
@@ -15,7 +15,7 @@ class AiCacheEntry < ApplicationRecord
   class << self
     def find_cached_response(user, cache_key)
       entry = active.find_by(user: user, key_hash: cache_key)
-      
+
       if entry
         entry.increment_hit_count!
         Rails.logger.info "[AI Cache] 📖 Cache hit for key: #{cache_key.truncate(50)}"
@@ -27,7 +27,7 @@ class AiCacheEntry < ApplicationRecord
 
     def store_response(user, cache_key, prompt_type, content_hash, response, token_count = 0, cost_estimate = 0.0, expires_in = 4.hours)
       expires_at = expires_in ? Time.current + expires_in : nil
-      
+
       entry = find_or_initialize_by(user: user, key_hash: cache_key)
       entry.assign_attributes(
         prompt_type: prompt_type,
@@ -39,7 +39,7 @@ class AiCacheEntry < ApplicationRecord
         last_accessed_at: Time.current,
         hit_count: entry.persisted? ? entry.hit_count : 0
       )
-      
+
       if entry.save
         Rails.logger.info "[AI Cache] 💾 Stored response for key: #{cache_key.truncate(50)} (expires: #{expires_at})"
         true
@@ -58,8 +58,8 @@ class AiCacheEntry < ApplicationRecord
 
     def usage_stats(user, days = 7)
       start_date = days.days.ago
-      entries = where(user: user).where('created_at >= ?', start_date)
-      
+      entries = where(user: user).where("created_at >= ?", start_date)
+
       {
         total_entries: entries.count,
         total_hits: entries.sum(:hit_count),
@@ -97,10 +97,10 @@ class AiCacheEntry < ApplicationRecord
 
     def calculate_cache_efficiency(entries)
       return 0.0 if entries.empty?
-      
+
       total_possible_hits = entries.sum { |e| e.hit_count + 1 } # +1 for initial storage
       actual_hits = entries.sum(&:hit_count)
-      
+
       return 0.0 if total_possible_hits == 0
       (actual_hits.to_f / total_possible_hits * 100).round(2)
     end
@@ -109,7 +109,7 @@ class AiCacheEntry < ApplicationRecord
       # Simple keyword extraction and comparison
       # This is a simplified implementation
       return 0.0 if keywords1.empty? || content_hash2.blank?
-      
+
       # In a real implementation, you'd extract keywords from content_hash2
       # and compare them using proper similarity algorithms
       keywords1.any? { |keyword| content_hash2.downcase.include?(keyword.downcase) } ? 0.8 : 0.0
@@ -132,11 +132,11 @@ class AiCacheEntry < ApplicationRecord
 
   def efficiency_score
     return 0.0 if hit_count == 0
-    
+
     # Calculate efficiency based on hits vs age
     age_days = (Time.current - created_at) / 1.day
     return 0.0 if age_days == 0
-    
+
     (hit_count / age_days).round(2)
   end
 

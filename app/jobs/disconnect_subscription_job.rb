@@ -1,5 +1,5 @@
-require 'net/http'
-require 'uri'
+require "net/http"
+require "uri"
 class DisconnectSubscriptionJob
   include Sidekiq::Worker
   sidekiq_options queue: :default, retry: 2
@@ -63,13 +63,13 @@ class DisconnectSubscriptionJob
 
   def revoke_tokens_if_supported(subscription)
     case subscription.platform
-    when 'youtube'
+    when "youtube"
       # Attempt to revoke Google tokens via OAuth2 revoke endpoint
       # Revoke both refresh_token (preferred) and access_token as fallback
-      tokens = [subscription.refresh_token, subscription.auth_token].compact.uniq
+      tokens = [ subscription.refresh_token, subscription.auth_token ].compact.uniq
       tokens.each do |token|
         begin
-          uri = URI.parse('https://oauth2.googleapis.com/revoke')
+          uri = URI.parse("https://oauth2.googleapis.com/revoke")
           http = Net::HTTP.new(uri.host, uri.port)
           http.use_ssl = true
           req = Net::HTTP::Post.new(uri.request_uri)
@@ -86,14 +86,14 @@ class DisconnectSubscriptionJob
   end
 
   def clear_queued_jobs_for_subscription(subscription_id)
-    require 'sidekiq/api'
+    require "sidekiq/api"
 
-    targets = [Sidekiq::Queue.new('default'), Sidekiq::RetrySet.new, Sidekiq::ScheduledSet.new]
+    targets = [ Sidekiq::Queue.new("default"), Sidekiq::RetrySet.new, Sidekiq::ScheduledSet.new ]
     targets.each do |set|
       set.each do |job|
         begin
-          klass = job.respond_to?(:klass) ? job.klass : job.item['class']
-          args = job.respond_to?(:args) ? job.args : job.item['args']
+          klass = job.respond_to?(:klass) ? job.klass : job.item["class"]
+          args = job.respond_to?(:args) ? job.args : job.item["args"]
           next unless args.is_a?(Array) && args.first == subscription_id
 
           if %w[FetchYoutubeAnalyticsJob FetchYoutubeVideosJob YoutubeViewSnapshotJob GenerateDailyViewTrackingJob].include?(klass)
@@ -107,5 +107,3 @@ class DisconnectSubscriptionJob
     end
   end
 end
-
-

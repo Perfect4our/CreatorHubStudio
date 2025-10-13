@@ -5,7 +5,7 @@ class YoutubeAuth
   # Returns true if token is fresh (either still valid or refreshed successfully).
   # DEPRECATED: Use ensure_fresh_token_for(subscription) for multi-channel support
   def self.ensure_fresh_token(user)
-    sub = user.subscriptions.active.find_by(platform: 'youtube')
+    sub = user.subscriptions.active.find_by(platform: "youtube")
     return false unless sub
     ensure_fresh_token_for(sub)
   end
@@ -13,7 +13,7 @@ class YoutubeAuth
   # Ensure a specific subscription has a valid (non-expiring) token.
   # This is the preferred method for multi-channel/multi-account support.
   def self.ensure_fresh_token_for(subscription)
-    return false unless subscription&.platform == 'youtube'
+    return false unless subscription&.platform == "youtube"
     return false unless subscription.active?
 
     # If expires_at missing assume fresh (legacy subs)
@@ -56,4 +56,4 @@ class YoutubeAuth
       false
     end
   end
-end 
+end

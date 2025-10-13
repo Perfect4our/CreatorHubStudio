@@ -13,7 +13,7 @@ class CreateOrFixSyncSessions < ActiveRecord::Migration[7.1]
         t.datetime :finished_at
         t.timestamps
       end
-      add_index :sync_sessions, [:user_id, :status]
+      add_index :sync_sessions, [ :user_id, :status ]
     else
       add_reference :sync_sessions, :user, null: false, foreign_key: true unless column_exists?(:sync_sessions, :user_id)
       add_column :sync_sessions, :provider, :string, null: false, default: "google" unless column_exists?(:sync_sessions, :provider)
@@ -27,7 +27,7 @@ class CreateOrFixSyncSessions < ActiveRecord::Migration[7.1]
       add_column :sync_sessions, :started_at, :datetime unless column_exists?(:sync_sessions, :started_at)
       add_column :sync_sessions, :finished_at, :datetime unless column_exists?(:sync_sessions, :finished_at)
       add_timestamps :sync_sessions, null: true unless column_exists?(:sync_sessions, :created_at)
-      add_index :sync_sessions, [:user_id, :status] unless index_exists?(:sync_sessions, [:user_id, :status])
+      add_index :sync_sessions, [ :user_id, :status ] unless index_exists?(:sync_sessions, [ :user_id, :status ])
     end
   end
 end

@@ -36,19 +36,19 @@ class YoutubeQuotaTracking < ApplicationRecord
   validates :api_type, presence: true, inclusion: { in: %w[data_api analytics_api] }
   validates :quota_used, numericality: { greater_than_or_equal_to: 0 }
   validates :quota_limit, numericality: { greater_than: 0 }
-  
+
   # Ensure unique date + api_type combination
   validates :api_type, uniqueness: { scope: :date }
-  
+
   # Scopes
   scope :for_date, ->(date) { where(date: date) }
   scope :for_api_type, ->(api_type) { where(api_type: api_type) }
   scope :today, -> { where(date: Date.current) }
-  
+
   # ============================================================================
   # CLASS METHODS
   # ============================================================================
-  
+
   # Increment quota usage for a specific API type
   # Thread-safe using database-level increment
   #
@@ -66,29 +66,29 @@ class YoutubeQuotaTracking < ApplicationRecord
   def self.increment_usage(api_type, amount = 1, date = Date.current)
     return nil unless %w[data_api analytics_api].include?(api_type)
     return nil if amount <= 0
-    
+
     # Find or create today's tracking record
     tracking = find_or_create_by!(date: date, api_type: api_type) do |record|
       record.quota_used = 0
       record.quota_limit = 10_000
     end
-    
+
     # Atomically increment quota_used (thread-safe)
     tracking.increment!(:quota_used, amount)
     tracking.update_column(:last_updated_at, Time.current)
-    
+
     # Log warning if approaching limit
     if tracking.quota_used >= tracking.quota_limit * 0.8
       percentage = (tracking.quota_used.to_f / tracking.quota_limit * 100).round(1)
       Rails.logger.warn "[YouTube::Quota] ⚠️ #{api_type} at #{percentage}% (#{tracking.quota_used}/#{tracking.quota_limit})"
     end
-    
+
     tracking
   rescue ActiveRecord::RecordNotUnique
     # Race condition: retry once
     retry
   end
-  
+
   # Get current quota usage for a specific API type
   #
   # Args:
@@ -105,7 +105,7 @@ class YoutubeQuotaTracking < ApplicationRecord
     tracking = find_by(date: date, api_type: api_type)
     tracking&.quota_used || 0
   end
-  
+
   # Get remaining quota for a specific API type
   #
   # Args:
@@ -120,14 +120,14 @@ class YoutubeQuotaTracking < ApplicationRecord
   #   # => 9755
   def self.quota_remaining(api_type, date = Date.current)
     tracking = find_by(date: date, api_type: api_type)
-    
+
     if tracking
-      [tracking.quota_limit - tracking.quota_used, 0].max
+      [ tracking.quota_limit - tracking.quota_used, 0 ].max
     else
       10_000 # Default quota limit
     end
   end
-  
+
   # Check if enough quota is available for a request
   #
   # Args:
@@ -145,7 +145,7 @@ class YoutubeQuotaTracking < ApplicationRecord
   def self.quota_available?(api_type, required_quota, date = Date.current)
     quota_remaining(api_type, date) >= required_quota
   end
-  
+
   # Get quota usage percentage
   #
   # Args:
@@ -160,14 +160,14 @@ class YoutubeQuotaTracking < ApplicationRecord
   #   # => 24.5
   def self.usage_percentage(api_type, date = Date.current)
     tracking = find_by(date: date, api_type: api_type)
-    
+
     if tracking
       (tracking.quota_used.to_f / tracking.quota_limit * 100).round(2)
     else
       0.0
     end
   end
-  
+
   # Get summary of all quota usage for a date
   #
   # Args:
@@ -185,18 +185,18 @@ class YoutubeQuotaTracking < ApplicationRecord
   #   # }
   def self.daily_summary(date = Date.current)
     trackings = for_date(date).index_by(&:api_type)
-    
+
     summary = {}
     total_used = 0
-    
+
     %w[data_api analytics_api].each do |api_type|
       tracking = trackings[api_type]
-      
+
       if tracking
         summary[api_type.to_sym] = {
           used: tracking.quota_used,
           limit: tracking.quota_limit,
-          remaining: [tracking.quota_limit - tracking.quota_used, 0].max,
+          remaining: [ tracking.quota_limit - tracking.quota_used, 0 ].max,
           percentage: (tracking.quota_used.to_f / tracking.quota_limit * 100).round(2)
         }
         total_used += tracking.quota_used
@@ -209,18 +209,18 @@ class YoutubeQuotaTracking < ApplicationRecord
         }
       end
     end
-    
+
     # Add combined total (note: YouTube combines both APIs into single quota)
     summary[:total] = {
       used: total_used,
       limit: 10_000,
-      remaining: [10_000 - total_used, 0].max,
+      remaining: [ 10_000 - total_used, 0 ].max,
       percentage: (total_used.to_f / 10_000 * 100).round(2)
     }
-    
+
     summary
   end
-  
+
   # Clean up old tracking records (keep last 90 days only)
   #
   # Returns:
@@ -231,21 +231,21 @@ class YoutubeQuotaTracking < ApplicationRecord
   #   # => 45
   def self.cleanup_old_records(keep_days: 90)
     cutoff_date = keep_days.days.ago.to_date
-    old_records = where('date < ?', cutoff_date)
+    old_records = where("date < ?", cutoff_date)
     count = old_records.count
-    
+
     if count > 0
       Rails.logger.info "[YouTube::Quota] 🧹 Deleting #{count} quota tracking records older than #{keep_days} days"
       old_records.delete_all
     end
-    
+
     count
   end
-  
+
   # ============================================================================
   # INSTANCE METHODS
   # ============================================================================
-  
+
   # Check if quota limit is exceeded
   #
   # Returns:
@@ -256,7 +256,7 @@ class YoutubeQuotaTracking < ApplicationRecord
   def quota_exceeded?
     quota_used >= quota_limit
   end
-  
+
   # Get remaining quota for this tracking record
   #
   # Returns:
@@ -265,9 +265,9 @@ class YoutubeQuotaTracking < ApplicationRecord
   # Example:
   #   tracking.remaining # => 9755
   def remaining
-    [quota_limit - quota_used, 0].max
+    [ quota_limit - quota_used, 0 ].max
   end
-  
+
   # Get usage percentage for this tracking record
   #
   # Returns:
@@ -279,4 +279,3 @@ class YoutubeQuotaTracking < ApplicationRecord
     (quota_used.to_f / quota_limit * 100).round(2)
   end
 end
-

@@ -7,6 +7,6 @@ class CreateYoutubeViewSnapshots < ActiveRecord::Migration[7.0]
       t.string :source, null: false # 'data_api' or 'analytics_api'
       t.timestamps
     end
-    add_index :youtube_view_snapshots, [:user_id, :snapshot_date], unique: true
+    add_index :youtube_view_snapshots, [ :user_id, :snapshot_date ], unique: true
   end
-end 
+end

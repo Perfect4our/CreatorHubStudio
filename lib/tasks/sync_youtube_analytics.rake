@@ -5,4 +5,4 @@ namespace :sync do
     SyncYoutubeAnalyticsJob.perform_later
     puts "Enqueued SyncYoutubeAnalyticsJob"
   end
-end 
+end

@@ -3,4 +3,4 @@
 
 puts 'Manual refresh of YouTube tokens…'
 RefreshYoutubeTokensJob.new.perform
-puts 'Completed.' 
+puts 'Completed.'

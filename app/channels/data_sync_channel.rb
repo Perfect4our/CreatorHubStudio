@@ -36,20 +36,20 @@ class DataSyncChannel < ApplicationCable::Channel
   # =====================================================================
   # ESSENTIAL REAL-TIME FEATURES ONLY
   # =====================================================================
-  
+
   # ===== PHASE 4+: Dashboard Real-time Updates =====
   # Expected message schemas for dashboard updates (used by jobs when OAUTH_V2_PIPELINE is true):
   #
   # 1. KPI Update (from FetchYoutubeAnalyticsJob):
-  #    { type: "kpi_update", account_id: 123, data: { 
+  #    { type: "kpi_update", account_id: 123, data: {
   #        subscribers: 1234, views: 56789, watch_time: 890, revenue: 12.34,
   #        hourly_velocity: 2.5, daily_subscriber_gain: 10, daily_subscriber_loss: 2,
-  #        last_updated_at: "2025-10-03T12:00:00Z" 
+  #        last_updated_at: "2025-10-03T12:00:00Z"
   #    }}
   #
   # 2. Chart Update (from FetchYoutubeAnalyticsJob or FetchYoutubeVideosJob):
-  #    { type: "chart_update", account_id: 123, data: { 
-  #        series: [{ date: "2025-10-01", views: 1234, watch_time: 456 }, ...] 
+  #    { type: "chart_update", account_id: 123, data: {
+  #        series: [{ date: "2025-10-01", views: 1234, watch_time: 456 }, ...]
   #    }}
   #
   # These messages are broadcast to "data_sync_#{user_id}" and consumed by Stimulus controllers
@@ -58,11 +58,11 @@ class DataSyncChannel < ApplicationCable::Channel
   # Broadcast KPI updates (used by Phase 2+ jobs)
   def self.broadcast_kpi_update(user_id, account_id, kpi_data)
     return unless user_id && kpi_data.is_a?(Hash)
-    
+
     Rails.logger.info "[DataSyncChannel] Broadcasting KPI update - user: #{user_id}, account: #{account_id}"
-    
+
     ActionCable.server.broadcast("data_sync_#{user_id}", {
-      type: 'kpi_update',
+      type: "kpi_update",
       account_id: account_id,
       data: kpi_data.merge(last_updated_at: Time.current.iso8601),
       timestamp: Time.current.iso8601
@@ -72,11 +72,11 @@ class DataSyncChannel < ApplicationCable::Channel
   # Broadcast chart data updates (used by Phase 2+ jobs)
   def self.broadcast_chart_update(user_id, account_id, chart_data)
     return unless user_id && chart_data.is_a?(Hash)
-    
+
     Rails.logger.info "[DataSyncChannel] Broadcasting chart update - user: #{user_id}, account: #{account_id}"
-    
+
     ActionCable.server.broadcast("data_sync_#{user_id}", {
-      type: 'chart_update',
+      type: "chart_update",
       account_id: account_id,
       data: chart_data,
       timestamp: Time.current.iso8601
@@ -89,11 +89,11 @@ class DataSyncChannel < ApplicationCable::Channel
   # Used for real-time subscriber milestone notifications
   def self.broadcast_live_subscriber_update(user_id, count, change = nil)
     return unless user_id && count
-    
+
     Rails.logger.info "[DataSyncChannel] Broadcasting live subscriber update - user: #{user_id}, count: #{count}"
-    
+
     ActionCable.server.broadcast("data_sync_#{user_id}", {
-      type: 'live_subscriber_update',
+      type: "live_subscriber_update",
       count: count,
       change: change,
       timestamp: Time.current.iso8601
@@ -104,14 +104,14 @@ class DataSyncChannel < ApplicationCable::Channel
   # Critical for user authentication state
   def self.broadcast_token_expiration_warning(user_id, platform, expires_at)
     return unless user_id && platform && expires_at
-    
+
     Rails.logger.info "[DataSyncChannel] Broadcasting token expiration warning - user: #{user_id}, platform: #{platform}"
-    
+
     ActionCable.server.broadcast("data_sync_#{user_id}", {
-      type: 'token_expiration_warning',
+      type: "token_expiration_warning",
       platform: platform,
       expires_at: expires_at,
-      urgency: 'high',
+      urgency: "high",
       timestamp: Time.current.iso8601
     })
   end
@@ -120,15 +120,15 @@ class DataSyncChannel < ApplicationCable::Channel
   # For errors that require immediate user attention
   def self.broadcast_critical_error(user_id, error_type, message, platform = nil)
     return unless user_id && error_type && message
-    
+
     Rails.logger.error "[DataSyncChannel] Broadcasting critical error - user: #{user_id}, type: #{error_type}"
-    
+
     ActionCable.server.broadcast("data_sync_#{user_id}", {
-      type: 'critical_error',
+      type: "critical_error",
       error_type: error_type,
       message: message,
       platform: platform,
-      urgency: 'critical',
+      urgency: "critical",
       timestamp: Time.current.iso8601
     })
   end
@@ -137,11 +137,11 @@ class DataSyncChannel < ApplicationCable::Channel
   # For immediate connection/disconnection notifications
   def self.broadcast_platform_status(user_id, platform, status, data = {})
     return unless user_id && platform && status
-    
+
     Rails.logger.info "[DataSyncChannel] Broadcasting platform status - user: #{user_id}, platform: #{platform}, status: #{status}"
-    
+
     ActionCable.server.broadcast("data_sync_#{user_id}", {
-      type: 'platform_status_change',
+      type: "platform_status_change",
       platform: platform,
       status: status, # 'connected', 'disconnected', 'error'
       data: data,
@@ -153,17 +153,17 @@ class DataSyncChannel < ApplicationCable::Channel
   # Critical for API usage monitoring
   def self.broadcast_quota_warning(user_id, platform, quota_type, usage_percent)
     return unless user_id && platform && quota_type
-    
+
     Rails.logger.warn "[DataSyncChannel] Broadcasting quota warning - user: #{user_id}, platform: #{platform}, usage: #{usage_percent}%"
-    
+
     urgency = case usage_percent
-             when 90..Float::INFINITY then 'critical'
-             when 80..89 then 'high'
-             else 'medium'
-             end
-    
+    when 90..Float::INFINITY then "critical"
+    when 80..89 then "high"
+    else "medium"
+    end
+
     ActionCable.server.broadcast("data_sync_#{user_id}", {
-      type: 'quota_warning',
+      type: "quota_warning",
       platform: platform,
       quota_type: quota_type,
       usage_percent: usage_percent,
@@ -176,11 +176,11 @@ class DataSyncChannel < ApplicationCable::Channel
   # For celebrating user achievements as they happen
   def self.broadcast_milestone_achieved(user_id, milestone_type, value, platform = nil)
     return unless user_id && milestone_type && value
-    
+
     Rails.logger.info "[DataSyncChannel] Broadcasting milestone - user: #{user_id}, type: #{milestone_type}, value: #{value}"
-    
+
     ActionCable.server.broadcast("data_sync_#{user_id}", {
-      type: 'milestone_achieved',
+      type: "milestone_achieved",
       milestone_type: milestone_type, # 'subscribers', 'views', 'videos'
       value: value,
       platform: platform,
@@ -191,13 +191,13 @@ class DataSyncChannel < ApplicationCable::Channel
 
   # Class method to broadcast security alerts
   # For unauthorized access attempts or security issues
-  def self.broadcast_security_alert(user_id, alert_type, message, severity = 'high')
+  def self.broadcast_security_alert(user_id, alert_type, message, severity = "high")
     return unless user_id && alert_type && message
-    
+
     Rails.logger.warn "[DataSyncChannel] Broadcasting security alert - user: #{user_id}, type: #{alert_type}"
-    
+
     ActionCable.server.broadcast("data_sync_#{user_id}", {
-      type: 'security_alert',
+      type: "security_alert",
       alert_type: alert_type,
       message: message,
       severity: severity,
@@ -263,15 +263,15 @@ class DataSyncChannel < ApplicationCable::Channel
 
   # Legacy alias methods for backward compatibility
   def self.broadcast_platform_connected(user_id, platform, data = {})
-    broadcast_platform_status(user_id, platform, 'connected', data)
+    broadcast_platform_status(user_id, platform, "connected", data)
   end
 
   def self.broadcast_platform_disconnected(user_id, platform, data = {})
-    broadcast_platform_status(user_id, platform, 'disconnected', data)
+    broadcast_platform_status(user_id, platform, "disconnected", data)
   end
 
   def self.broadcast_platform_error(user_id, platform, error, data = {})
-    broadcast_critical_error(user_id, 'platform_error', error, platform)
+    broadcast_critical_error(user_id, "platform_error", error, platform)
   end
 
   def self.broadcast_token_expired(user_id, platform, data = {})

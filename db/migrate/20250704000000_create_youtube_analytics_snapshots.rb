@@ -14,7 +14,7 @@ class CreateYoutubeAnalyticsSnapshots < ActiveRecord::Migration[7.0]
       t.timestamps
     end
 
-    add_index :youtube_analytics_snapshots, [:user_id, :platform, :analytics_date], unique: true, name: 'index_youtube_snapshots_on_user_platform_date'
+    add_index :youtube_analytics_snapshots, [ :user_id, :platform, :analytics_date ], unique: true, name: 'index_youtube_snapshots_on_user_platform_date'
     add_index :youtube_analytics_snapshots, :analytics_date
   end
-end 
+end

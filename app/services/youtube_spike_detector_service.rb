@@ -12,7 +12,7 @@ class YoutubeSpikeDetectorService
     end_date = Date.yesterday
     start_date = end_date - WINDOW_DAYS.days + 1
     metrics = YoutubeDailyMetric
-                .where(user_id: @user.id, analytics_date: start_date..end_date, api_status: 'success')
+                .where(user_id: @user.id, analytics_date: start_date..end_date, api_status: "success")
                 .order(:analytics_date)
                 .pluck(:analytics_date, :views)
 
@@ -34,7 +34,7 @@ class YoutubeSpikeDetectorService
       change_ratio = (views - avg_prev) / avg_prev
 
       if change_ratio.abs >= THRESHOLD_RATIO
-        type = change_ratio.positive? ? 'up' : 'down'
+        type = change_ratio.positive? ? "up" : "down"
         spikes << { date: date, type: type, views: views, avg: avg_prev }
       end
     end
@@ -58,13 +58,13 @@ class YoutubeSpikeDetectorService
   # Matches videos published within 7 days before the spike date
   def find_video_for_spike(spike_date)
     # Get all YouTube subscriptions for this user
-    subscription_ids = @user.subscriptions.where(platform: 'youtube', active: true).pluck(:id)
+    subscription_ids = @user.subscriptions.where(platform: "youtube", active: true).pluck(:id)
     return nil if subscription_ids.empty?
-    
+
     # Look for videos published within 7 days before the spike
     # This catches new video releases that could cause view spikes
     date_range = (spike_date - 7.days)..spike_date
-    
+
     video = YoutubeVideo
               .where(subscription_id: subscription_ids)
               .where(published_at: date_range)
@@ -72,7 +72,7 @@ class YoutubeSpikeDetectorService
               .limit(1)
               .pluck(:video_id)
               .first
-    
+
     video
   end
 
@@ -87,7 +87,7 @@ class YoutubeSpikeDetectorService
         You are an analytics assistant.\nGiven that views #{sp[:type] == 'up' ? 'increased' : 'decreased'} sharply on #{sp[:date]}, write one concise sentence (under 25 words) explaining a likely reason, based on typical YouTube channel behaviour. Avoid speculative language like \"maybe\" or \"could\"; be confident yet concise.
       PROMPT
 
-      api_key = Rails.application.credentials.dig(:openai, :api_key) || ENV['OPENAI_API_KEY']
+      api_key = Rails.application.credentials.dig(:openai, :api_key) || ENV["OPENAI_API_KEY"]
       client = OpenAI::Client.new(access_token: api_key)
       response = client.chat.completions.create({
         model: "gpt-3.5-turbo",
@@ -96,10 +96,10 @@ class YoutubeSpikeDetectorService
         ]
       })
       insight = response.dig("choices", 0, "message", "content").to_s.strip
-      return insight.presence || "Spike insight unavailable"
+      insight.presence || "Spike insight unavailable"
     rescue => e
       Rails.logger.warn "Spike insight GPT error: #{e.message}\n#{e.backtrace.join("\n")}"
-      return "Spike detected, but AI explanation failed"
+      "Spike detected, but AI explanation failed"
     end
   end
-end 
+end

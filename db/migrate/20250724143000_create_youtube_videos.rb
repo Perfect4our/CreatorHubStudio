@@ -13,6 +13,6 @@ class CreateYoutubeVideos < ActiveRecord::Migration[7.0]
 
       t.timestamps
     end
-    add_index :youtube_videos, [:subscription_id, :video_id], unique: true
+    add_index :youtube_videos, [ :subscription_id, :video_id ], unique: true
   end
-end 
+end

@@ -38,4 +38,3 @@ module CircuitBreaker
   def fail_key(key) = "cb:fail:#{key}"
   def open_key(key) = "cb:open:#{key}"
 end
-

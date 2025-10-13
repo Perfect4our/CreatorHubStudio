@@ -5,7 +5,7 @@ module Api
     class SyncSessionsController < BaseController
       # POST /api/v1/sync_sessions
       # Creates a new sync session for the authenticated user
-      # 
+      #
       # Parameters:
       #   - provider (optional): The OAuth provider (default: "google")
       #   - external_account_id (optional): The external account identifier
@@ -25,7 +25,7 @@ module Api
           progress: 0,
           meta: {}
         )
-        
+
         render_success({ id: session.id }, :created)
       end
 
@@ -37,7 +37,7 @@ module Api
       #   - 404: Session not found or doesn't belong to current user
       def show
         session = current_user.sync_sessions.find(params[:id])
-        
+
         render_success({
           id: session.id,
           status: session.status,

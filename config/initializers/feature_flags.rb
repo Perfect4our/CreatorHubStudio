@@ -6,5 +6,3 @@
 OAUTH_V2_PIPELINE = ActiveModel::Type::Boolean.new.cast(
   ENV.fetch("OAUTH_V2_PIPELINE", false)
 )
-
-

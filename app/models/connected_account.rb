@@ -4,7 +4,7 @@
 # Purpose: Polymorphic foundation using STI for multi-platform support
 class ConnectedAccount < ApplicationRecord
   belongs_to :user
-  
+
   validates :platform, presence: true
   validates :user_id, presence: true
 
@@ -26,4 +26,3 @@ class ConnectedAccount < ApplicationRecord
     Time.current >= (expires_at - threshold)
   end
 end
-

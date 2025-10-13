@@ -16,11 +16,11 @@ class Admin::AnalyticsControllerTest < ActionDispatch::IntegrationTest
   test "should allow admin user to access analytics" do
     # Create an admin user for testing
     admin = User.create!(
-      email: 'perfect4ouryt@gmail.com',
-      password: 'password123',
-      password_confirmation: 'password123'
+      email: "perfect4ouryt@gmail.com",
+      password: "password123",
+      password_confirmation: "password123"
     )
-    
+
     sign_in admin
     get admin_analytics_path
     assert_response :success
@@ -29,23 +29,23 @@ class Admin::AnalyticsControllerTest < ActionDispatch::IntegrationTest
 
   test "should show proper analytics data for admin" do
     admin = User.create!(
-      email: 'perfect4ouryt@gmail.com',
-      password: 'password123',
-      password_confirmation: 'password123'
+      email: "perfect4ouryt@gmail.com",
+      password: "password123",
+      password_confirmation: "password123"
     )
-    
+
     sign_in admin
     get admin_analytics_path
-    
+
     assert_response :success
-    assert_select 'h1', text: /Live Analytics/
-    assert_select '.admin-metric-value'
-    assert_select '#signupsChart'
-    assert_select '#activityFeed'
+    assert_select "h1", text: /Live Analytics/
+    assert_select ".admin-metric-value"
+    assert_select "#signupsChart"
+    assert_select "#activityFeed"
   end
 
   test "should redirect unauthenticated user" do
     get admin_analytics_path
     assert_redirected_to new_user_session_path
   end
-end 
+end

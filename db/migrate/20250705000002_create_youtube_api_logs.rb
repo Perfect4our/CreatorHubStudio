@@ -13,4 +13,4 @@ class CreateYoutubeApiLogs < ActiveRecord::Migration[7.0]
     add_index :youtube_api_logs, :operation
     add_index :youtube_api_logs, :analytics_date
   end
-end 
+end

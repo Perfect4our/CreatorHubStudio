@@ -9,6 +9,6 @@ class CreateYoutubeViewSpikes < ActiveRecord::Migration[7.0]
       t.timestamps
     end
 
-    add_index :youtube_view_spikes, [:user_id, :analytics_date], unique: true, name: 'index_yt_view_spikes_on_user_and_date'
+    add_index :youtube_view_spikes, [ :user_id, :analytics_date ], unique: true, name: 'index_yt_view_spikes_on_user_and_date'
   end
-end 
+end

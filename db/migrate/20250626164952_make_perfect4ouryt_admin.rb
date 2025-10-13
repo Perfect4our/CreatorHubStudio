@@ -16,4 +16,4 @@ class MakePerfect4ourytAdmin < ActiveRecord::Migration[8.0]
       puts "❌ Removed admin from #{user.email}"
     end
   end
-end 
+end

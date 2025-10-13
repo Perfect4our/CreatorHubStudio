@@ -9,10 +9,10 @@ module RetryWithBackoff
     attempt = 0
     begin
       attempt += 1
-      return yield(attempt)
+      yield(attempt)
     rescue => e
       raise e if attempt >= max_attempts
-      delay = [base * (2 ** (attempt - 1)), cap].min
+      delay = [ base * (2 ** (attempt - 1)), cap ].min
       if jitter
         jitter_amt = delay * 0.2
         delay = delay + (rand * 2 * jitter_amt - jitter_amt)
@@ -22,4 +22,3 @@ module RetryWithBackoff
     end
   end
 end
-

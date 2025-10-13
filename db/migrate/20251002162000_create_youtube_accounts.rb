@@ -19,8 +19,6 @@ class CreateYoutubeAccounts < ActiveRecord::Migration[8.0]
       t.timestamps
     end
 
-    add_index :youtube_accounts, [:user_id, :google_uid]
+    add_index :youtube_accounts, [ :user_id, :google_uid ]
   end
 end
-
-

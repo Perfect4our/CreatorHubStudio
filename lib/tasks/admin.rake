@@ -1,8 +1,8 @@
 namespace :admin do
   desc "Make a user an admin"
-  task :create, [:email] => :environment do |task, args|
-    email = args[:email] || 'perfect4ouryt@gmail.com'
-    
+  task :create, [ :email ] => :environment do |task, args|
+    email = args[:email] || "perfect4ouryt@gmail.com"
+
     user = User.find_by(email: email)
     if user
       user.update!(admin: true)
@@ -14,4 +14,4 @@ namespace :admin do
       User.all.each { |u| puts "- #{u.email} (admin: #{u.admin?})" }
     end
   end
-end 
+end

@@ -3,7 +3,7 @@ require_relative "boot"
 require "rails/all"
 
 # Load environment variables from .env file
-require 'dotenv'
+require "dotenv"
 Dotenv.load
 
 # Require the gems listed in Gemfile, including any gems
@@ -18,8 +18,8 @@ module Tiktokstudio
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.
     # Common ones are `templates`, `generators`, or `middleware`, for example.
-    config.autoload_lib(ignore: %w(assets tasks))
-    
+    config.autoload_lib(ignore: %w[assets tasks])
+
     # Autoload presenters directory for DashboardPresenter and other presenter classes
     config.autoload_paths << Rails.root.join("app/presenters")
 
@@ -30,7 +30,7 @@ module Tiktokstudio
     #
     config.time_zone = "Pacific Time (US & Canada)"
     # config.eager_load_paths << Rails.root.join("extras")
-    
+
     # Use Sidekiq as the Active Job queue adapter
     config.active_job.queue_adapter = :sidekiq
   end

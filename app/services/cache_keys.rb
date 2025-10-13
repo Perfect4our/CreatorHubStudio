@@ -29,7 +29,7 @@ class CacheKeys
   # @param scope_hash [String] Scope hash from scope_hash method
   # @param metric [String] Chart metric (e.g., 'views', 'subscribers')
   # @return [String] Cache key for chart data
-  def self.chart(cache_version, scope_hash, metric = 'views')
+  def self.chart(cache_version, scope_hash, metric = "views")
     "chart:v#{cache_version}:#{metric}:#{scope_hash}"
   end
 

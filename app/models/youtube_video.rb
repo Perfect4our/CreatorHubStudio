@@ -11,6 +11,6 @@ class YoutubeVideo < ApplicationRecord
 
   def engagement_rate
     return 0 if view_count.nil? || view_count.zero?
-    (( (like_count.to_i + comment_count.to_i) / view_count.to_f ) * 100).round(1)
+    (((like_count.to_i + comment_count.to_i) / view_count.to_f) * 100).round(1)
   end
-end 
+end

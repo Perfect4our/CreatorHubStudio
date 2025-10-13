@@ -30,24 +30,24 @@ class YoutubeViewSnapshotJob
 
   def perform(user_id = nil)
     Rails.logger.info "[YouTube::Snapshot] 🚀 Job started at #{Time.current}"
-    
+
     # Check overall quota before starting
     quota_summary = YoutubeQuotaTracking.daily_summary
     total_used = quota_summary[:total][:used]
-    
+
     if total_used >= SAFETY_QUOTA_THRESHOLD
       Rails.logger.error "[YouTube::Snapshot] 🚫 Daily quota threshold reached (#{total_used}/#{SAFETY_QUOTA_THRESHOLD}), skipping job"
       return
     end
-    
+
     Rails.logger.info "[YouTube::Snapshot] 📊 Current quota usage: #{total_used}/#{DAILY_QUOTA_LIMIT} (#{quota_summary[:total][:percentage]}%)"
-    
+
     if user_id
       process_single_user(user_id)
     else
       process_all_users
     end
-    
+
     # Log final quota usage
     final_summary = YoutubeQuotaTracking.daily_summary
     Rails.logger.info "[YouTube::Snapshot] ✅ Job completed. Final quota: #{final_summary[:total][:used]}/#{DAILY_QUOTA_LIMIT} (#{final_summary[:total][:percentage]}%)"
@@ -67,7 +67,7 @@ class YoutubeViewSnapshotJob
     end
 
     Rails.logger.info "[YouTube::Snapshot] 🔄 Processing user ##{user_id}"
-    
+
     # Check API credentials
     unless youtube_credentials_available?
       Rails.logger.warn "[YouTube::Snapshot] ⚠️ Skipping - YouTube credentials not configured"
@@ -75,8 +75,8 @@ class YoutubeViewSnapshotJob
     end
 
     # Get user's active YouTube subscriptions
-    subscriptions = user.subscriptions.active.where(platform: 'youtube')
-    
+    subscriptions = user.subscriptions.active.where(platform: "youtube")
+
     unless subscriptions.any?
       Rails.logger.debug "[YouTube::Snapshot] ⏭️ User ##{user_id} has no active YouTube subscriptions"
       return
@@ -92,7 +92,7 @@ class YoutubeViewSnapshotJob
 
   def process_all_users
     Rails.logger.info "[YouTube::Snapshot] 🌍 Processing all users with YouTube subscriptions"
-    
+
     # Check API credentials
     unless youtube_credentials_available?
       Rails.logger.warn "[YouTube::Snapshot] ⚠️ Skipping - YouTube credentials not configured"
@@ -100,8 +100,8 @@ class YoutubeViewSnapshotJob
     end
 
     # Get all active YouTube subscriptions
-    all_subscriptions = Subscription.active.where(platform: 'youtube').includes(:user)
-    
+    all_subscriptions = Subscription.active.where(platform: "youtube").includes(:user)
+
     unless all_subscriptions.any?
       Rails.logger.info "[YouTube::Snapshot] 📭 No active YouTube subscriptions found"
       return
@@ -120,33 +120,33 @@ class YoutubeViewSnapshotJob
     # Process subscriptions in batches of 50
     all_subscriptions.in_batches(of: BATCH_SIZE) do |batch|
       # Check quota before processing next batch
-      current_quota = YoutubeQuotaTracking.current_usage('data_api')
+      current_quota = YoutubeQuotaTracking.current_usage("data_api")
       if current_quota >= SAFETY_QUOTA_THRESHOLD
         Rails.logger.warn "[YouTube::Snapshot] 🚫 Quota threshold reached (#{current_quota}/#{SAFETY_QUOTA_THRESHOLD}), stopping processing"
         break
       end
 
       # Check if we have enough quota for this batch (1 unit needed)
-      unless YoutubeQuotaTracking.quota_available?('data_api', 1)
+      unless YoutubeQuotaTracking.quota_available?("data_api", 1)
         Rails.logger.warn "[YouTube::Snapshot] 🚫 Insufficient quota for batch, stopping"
         break
       end
 
       Rails.logger.info "[YouTube::Snapshot] 📦 Processing batch of #{batch.size} subscriptions (#{processed_count + batch.size}/#{total_subscriptions})"
-      
+
       begin
         # Process this batch
         batch_result = process_subscription_batch(batch.to_a)
-        
+
         # Update counters
         processed_count += batch.size
         quota_used += batch_result[:quota_used]
         snapshots_created += batch_result[:snapshots_created]
         metrics_created += batch_result[:metrics_created]
         failed_count += batch_result[:failed_count]
-        
+
         Rails.logger.info "[YouTube::Snapshot] 📊 Batch complete: #{batch_result[:snapshots_created]} snapshots, #{batch_result[:metrics_created]} metrics, #{batch_result[:quota_used]} quota used"
-        
+
       rescue => e
         Rails.logger.error "[YouTube::Snapshot] ❌ Batch processing error: #{e.message}"
         Rails.logger.error "[YouTube::Snapshot] 🔍 Backtrace: #{e.backtrace.first(3).join('\n')}"
@@ -195,7 +195,7 @@ class YoutubeViewSnapshotJob
       begin
         # Check if we have a snapshot for this subscription
         snapshot = snapshots.find { |s| s.subscription_id == subscription.id }
-        
+
         unless snapshot
           Rails.logger.debug "[YouTube::Snapshot::Batch] ⏭️ No snapshot for subscription #{subscription.id}, skipping growth calculation"
           next
@@ -203,20 +203,20 @@ class YoutubeViewSnapshotJob
 
         # Calculate daily growth (no API call, uses existing snapshots)
         growth = ChannelSnapshotService.calculate_daily_growth(subscription)
-        
+
         unless growth
           Rails.logger.debug "[YouTube::Snapshot::Batch] ⏭️ No growth data for subscription #{subscription.id} (missing previous snapshot)"
           next
         end
-        
+
         # Create/update daily metric (no API call, database only)
         metric = ChannelSnapshotService.create_or_update_daily_metric(subscription, growth)
-        
+
         if metric
           result[:metrics_created] += 1
           Rails.logger.debug "[YouTube::Snapshot::Batch] ✅ Created metric for #{subscription.account_name}: +#{growth[:views_gained]} views"
         end
-        
+
       rescue => e
         result[:failed_count] += 1
         result[:failed_subscriptions] << subscription.id
@@ -234,8 +234,8 @@ class YoutubeViewSnapshotJob
   # ============================================================================
 
   def youtube_credentials_available?
-    api_key = ENV['YOUTUBE_API_KEY'] || Rails.application.credentials.dig(:youtube, :api_key)
-    
-    api_key.present? && !api_key.include?('placeholder')
+    api_key = ENV["YOUTUBE_API_KEY"] || Rails.application.credentials.dig(:youtube, :api_key)
+
+    api_key.present? && !api_key.include?("placeholder")
   end
-end 
+end

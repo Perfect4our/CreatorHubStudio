@@ -53,7 +53,7 @@ class Oauth::YoutubeController < ApplicationController
     # Use reconnect_account_id if present (reconnect flow), else find or create by google_uid
     reconnect_id = session.delete(:reconnect_account_id)
     account = if reconnect_id.present?
-      current_user.youtube_accounts.find_by(id: reconnect_id) || 
+      current_user.youtube_accounts.find_by(id: reconnect_id) ||
         YoutubeAccount.find_or_initialize_by(user_id: current_user.id, external_uid: extract_uid(tokens))
     else
       YoutubeAccount.find_or_initialize_by(user_id: current_user.id, external_uid: extract_uid(tokens))
@@ -66,7 +66,7 @@ class Oauth::YoutubeController < ApplicationController
     account.token_meta    = (tokens[:raw] || {}).except("access_token", "refresh_token")
     account.connection_state = "connecting"
     account.save!
-    
+
     Rails.logger.info("[OAuth::YouTube] Saved account_id=#{account.id} (reconnect=#{reconnect_id.present?})")
 
     bootstrap_uuid = SecureRandom.uuid

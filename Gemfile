@@ -26,7 +26,7 @@ gem "tzinfo-data", platforms: %i[ windows jruby ]
 # Use Redis for cache, queue, and cable in production
 # These solid gems are commented out for cloud deployment compatibility
 # gem "solid_cache"
-# gem "solid_queue" 
+# gem "solid_queue"
 # gem "solid_cable"
 
 # Reduces boot times through caching; required in config/boot.rb
@@ -53,7 +53,7 @@ group :development, :test do
 
   # Omakase Ruby styling [https://github.com/rails/rubocop-rails-omakase/]
   gem "rubocop-rails-omakase", require: false
-  
+
   # Performance monitoring and N+1 query detection
   gem "bullet"
   gem "rack-mini-profiler"
@@ -83,15 +83,15 @@ gem "rack-cors"
 # For AI-powered YouTube spike insights
 gem "openai", "~> 0.12.0"
 
-gem 'parallel'
+gem "parallel"
 
 # Google API client – YouTube Analytics v2
-gem 'google-apis-youtube_analytics_v2', '~> 0.18.0'
-gem 'google-api-client', '~> 0.53.0'
+gem "google-apis-youtube_analytics_v2", "~> 0.18.0"
+gem "google-api-client", "~> 0.53.0"
 
 # PDF generation
-gem 'wicked_pdf'
-gem 'wkhtmltopdf-binary'
+gem "wicked_pdf"
+gem "wkhtmltopdf-binary"
 
 # CSV export (part of Ruby standard library, but ensure it's available)
 # gem 'csv' - Not needed, part of Ruby standard library

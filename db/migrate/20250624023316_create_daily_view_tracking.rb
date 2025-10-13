@@ -10,15 +10,15 @@ class CreateDailyViewTracking < ActiveRecord::Migration[8.0]
       t.decimal :estimated_revenue, precision: 10, scale: 2, default: 0.0
       t.json :video_performance # Store top performing videos for the day
       t.json :platform_metadata # Store platform-specific data
-      
+
       t.timestamps
     end
-    
+
     # Ensure one record per subscription per day
-    add_index :daily_view_trackings, [:subscription_id, :tracked_date], unique: true, name: 'index_daily_tracking_unique'
-    
+    add_index :daily_view_trackings, [ :subscription_id, :tracked_date ], unique: true, name: 'index_daily_tracking_unique'
+
     # Index for fast date-range queries
     add_index :daily_view_trackings, :tracked_date
-    add_index :daily_view_trackings, [:subscription_id, :tracked_date], name: 'index_daily_tracking_lookup'
+    add_index :daily_view_trackings, [ :subscription_id, :tracked_date ], name: 'index_daily_tracking_lookup'
   end
 end

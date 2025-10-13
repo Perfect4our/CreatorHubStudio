@@ -1,5 +1,5 @@
-require 'net/http'
-require 'uri'
+require "net/http"
+require "uri"
 
 class EnhancedDisconnectJob
   include Sidekiq::Worker
@@ -8,7 +8,7 @@ class EnhancedDisconnectJob
   # Enhanced disconnection that handles multiple subscriptions and detects duplicates
   # Steps:
   # 1) Revoke provider tokens for all subscriptions
-  # 2) Mark all subscriptions inactive and clear credentials  
+  # 2) Mark all subscriptions inactive and clear credentials
   # 3) Clear queued Sidekiq jobs tied to these subscriptions
   # 4) Clean up related data (daily metrics, videos, etc.)
   # 5) Detect and report duplicate subscriptions
@@ -17,20 +17,20 @@ class EnhancedDisconnectJob
     return unless user
 
     subscription_ids = Array(subscription_ids) # Ensure it's an array
-    
+
     Rails.logger.info "[EnhancedDisconnect] Starting enhanced disconnect for user #{user_id}"
     Rails.logger.info "[EnhancedDisconnect] Processing #{subscription_ids.count} subscriptions: #{subscription_ids}"
 
     # Find all subscriptions
     subscriptions = Subscription.where(id: subscription_ids)
-    
+
     if subscriptions.empty?
       Rails.logger.warn "[EnhancedDisconnect] No subscriptions found for IDs: #{subscription_ids}"
       return
     end
 
     platform = subscriptions.first.platform
-    
+
     # Detect and report duplicates
     detect_and_report_duplicates(user, subscriptions)
 
@@ -48,7 +48,7 @@ class EnhancedDisconnectJob
           Rails.logger.warn "[EnhancedDisconnect] ⚠️ Skipping subscription #{subscription.id} - recently updated at #{subscription.updated_at} (possible reconnection race condition)"
           return
         end
-        
+
         subscription.update_columns(
           active: false,
           auth_token: nil,
@@ -78,11 +78,11 @@ class EnhancedDisconnectJob
     # Track disconnection
     begin
       PosthogService.track_platform_disconnection(
-        user: user, 
+        user: user,
         platform: platform,
-        metadata: { 
+        metadata: {
           subscriptions_cleaned: subscription_ids.count,
-          enhanced_cleanup: true 
+          enhanced_cleanup: true
         }
       )
     rescue => e
@@ -96,15 +96,15 @@ class EnhancedDisconnectJob
 
   def detect_and_report_duplicates(user, subscriptions)
     platform = subscriptions.first.platform
-    
+
     Rails.logger.info "[EnhancedDisconnect] 🔍 DUPLICATE DETECTION for #{platform}:"
-    
+
     case platform
-    when 'youtube'
+    when "youtube"
       # Group by channel_id and google_account_id
       by_channel = subscriptions.group_by(&:channel_id)
       by_google_account = subscriptions.group_by(&:google_account_id)
-      
+
       by_channel.each do |channel_id, subs|
         if subs.count > 1
           Rails.logger.warn "[EnhancedDisconnect] 🚨 Found #{subs.count} subscriptions for channel_id: #{channel_id}"
@@ -112,14 +112,14 @@ class EnhancedDisconnectJob
           Rails.logger.warn "[EnhancedDisconnect] 🚨   Created dates: #{subs.map(&:created_at)}"
         end
       end
-      
+
       by_google_account.each do |google_id, subs|
         if subs.count > 1 && google_id.present?
           Rails.logger.warn "[EnhancedDisconnect] 🚨 Found #{subs.count} subscriptions for google_account_id: #{google_id}"
         end
       end
     end
-    
+
     # Check for active subscriptions that should have been caught
     remaining_active = user.subscriptions.active.where(platform: platform)
     if remaining_active.any?
@@ -131,10 +131,10 @@ class EnhancedDisconnectJob
   def cleanup_remaining_duplicates(user, platform)
     # Final sweep: mark any remaining active subscriptions for this platform as inactive
     remaining = user.subscriptions.active.where(platform: platform)
-    
+
     if remaining.any?
       Rails.logger.info "[EnhancedDisconnect] 🧹 Final cleanup: found #{remaining.count} remaining active #{platform} subscriptions"
-      
+
       remaining.each do |sub|
         Rails.logger.info "[EnhancedDisconnect] 🧹 Cleaning up remaining subscription #{sub.id}: #{sub.account_name}"
         sub.update_columns(
@@ -150,15 +150,15 @@ class EnhancedDisconnectJob
 
   def cleanup_subscription_data(subscription)
     Rails.logger.info "[EnhancedDisconnect] 🗑️ Hard deleting data for subscription #{subscription.id}"
-    
+
     case subscription.platform
-    when 'youtube'
+    when "youtube"
       # Clean up YouTube-specific data
       YoutubeDailyMetric.where(subscription_id: subscription.id).delete_all
       YoutubeVideo.where(subscription_id: subscription.id).delete_all
       DailyViewTracking.where(subscription_id: subscription.id).delete_all
     end
-    
+
     # Delete the subscription record itself
     subscription.destroy!
     Rails.logger.info "[EnhancedDisconnect] 🗑️ Subscription #{subscription.id} completely removed"
@@ -166,12 +166,12 @@ class EnhancedDisconnectJob
 
   def revoke_tokens_if_supported(subscription)
     case subscription.platform
-    when 'youtube'
+    when "youtube"
       # Attempt to revoke Google tokens via OAuth2 revoke endpoint
-      tokens = [subscription.refresh_token, subscription.auth_token].compact.uniq
+      tokens = [ subscription.refresh_token, subscription.auth_token ].compact.uniq
       tokens.each do |token|
         begin
-          uri = URI.parse('https://oauth2.googleapis.com/revoke')
+          uri = URI.parse("https://oauth2.googleapis.com/revoke")
           http = Net::HTTP.new(uri.host, uri.port)
           http.use_ssl = true
           req = Net::HTTP::Post.new(uri.request_uri)
@@ -188,25 +188,25 @@ class EnhancedDisconnectJob
   end
 
   def clear_queued_jobs_for_subscription(subscription_id)
-    require 'sidekiq/api'
+    require "sidekiq/api"
 
     job_classes = %w[
-      FetchYoutubeAnalyticsJob 
-      FetchYoutubeVideosJob 
-      YoutubeViewSnapshotJob 
+      FetchYoutubeAnalyticsJob
+      FetchYoutubeVideosJob
+      YoutubeViewSnapshotJob
       GenerateDailyViewTrackingJob
       RefreshYoutubeTokensJob
     ]
 
-    targets = [Sidekiq::Queue.new('default'), Sidekiq::RetrySet.new, Sidekiq::ScheduledSet.new]
+    targets = [ Sidekiq::Queue.new("default"), Sidekiq::RetrySet.new, Sidekiq::ScheduledSet.new ]
     total_cleared = 0
-    
+
     targets.each do |set|
       set.each do |job|
         begin
-          klass = job.respond_to?(:klass) ? job.klass : job.item['class']
-          args = job.respond_to?(:args) ? job.args : job.item['args']
-          
+          klass = job.respond_to?(:klass) ? job.klass : job.item["class"]
+          args = job.respond_to?(:args) ? job.args : job.item["args"]
+
           # Check if this job is related to our subscription
           if args.is_a?(Array) && (args.first == subscription_id || args.include?(subscription_id))
             if job_classes.include?(klass)
@@ -220,7 +220,7 @@ class EnhancedDisconnectJob
         end
       end
     end
-    
+
     Rails.logger.info "[EnhancedDisconnect] Cleared #{total_cleared} queued jobs for subscription #{subscription_id}"
   end
 end

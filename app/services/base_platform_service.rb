@@ -1,14 +1,14 @@
 class BasePlatformService
   attr_reader :subscription
-  
+
   def initialize(subscription)
     @subscription = subscription
   end
-  
+
   def sync!
     raise NotImplementedError, "#{self.class} must implement #sync!"
   end
-  
+
   # Class method for testing API connection
   def self.test_connection
     begin
@@ -20,17 +20,17 @@ class BasePlatformService
       { success: false, message: "Failed to instantiate service: #{e.message}" }
     end
   end
-  
+
   protected
-  
+
   def fetch_profile_data
     raise NotImplementedError, "#{self.class} must implement #fetch_profile_data"
   end
-  
+
   def fetch_videos
     raise NotImplementedError, "#{self.class} must implement #fetch_videos"
   end
-  
+
   def create_daily_stat(data)
     subscription.daily_stats.create!(
       date: Date.current,

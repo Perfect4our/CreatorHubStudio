@@ -3,7 +3,7 @@ class YoutubeDailyMetricsService
 
   def initialize(user, subscription = nil)
     @user = user
-    @subscription = subscription || @user.subscriptions.active.find_by(platform: 'youtube')
+    @subscription = subscription || @user.subscriptions.active.find_by(platform: "youtube")
   end
 
   # Public: Ensure we have WINDOW_DAYS of metrics ending 2 days ago (accounting for YouTube API delay).
@@ -71,10 +71,10 @@ class YoutubeDailyMetricsService
     return [] unless user
 
     begin
-      # Use yesterday as end date to match YouTube Studio behavior  
+      # Use yesterday as end date to match YouTube Studio behavior
       end_date = Date.yesterday
       start_date = end_date - (WINDOW_DAYS - 1).days
-      
+
       metrics = YoutubeDailyMetric.where(user_id: user.id)
                                    .where(analytics_date: start_date..end_date)
                                    .order(:analytics_date)
@@ -111,7 +111,7 @@ class YoutubeDailyMetricsService
                      .where(user_id: user.id)
                      .where(snapshot_at: (start_date - 1).beginning_of_day..end_date.end_of_day)
                      .order(snapshot_at: :desc)
-    
+
     # Group by date and take most recent snapshot for each day
     snapshots = {}
     snapshot_data.each do |snapshot|
@@ -122,10 +122,10 @@ class YoutubeDailyMetricsService
     result = []
     dates.each do |date|
       metric = metrics[date]
-      if metric && metric.api_status == 'success' && !metric.views.nil?
+      if metric && metric.api_status == "success" && !metric.views.nil?
         # Official data from YouTube Analytics API
         result << { date: date, views: metric.views, estimated: false }
-      elsif metric && metric.api_status == 'estimated' && !metric.views.nil?
+      elsif metric && metric.api_status == "estimated" && !metric.views.nil?
         # Data exists but marked as estimated (from snapshot job)
         result << { date: date, views: metric.views, estimated: true }
       else
@@ -135,11 +135,11 @@ class YoutubeDailyMetricsService
         if prev && curr && curr.cumulative_views && prev.cumulative_views
           est_views = curr.cumulative_views - prev.cumulative_views
           est_views = 0 if est_views < 0 # handle resets
-          
+
           # 🛡️ SPIKE PROTECTION: Validate that the difference is realistic
           # Reject any daily view estimate over 10,000 views/day as likely corrupted data
           max_realistic_daily_views = 10_000
-          
+
           if est_views > max_realistic_daily_views
             Rails.logger.warn "[YT::SpikeProtection] 🚨 Rejecting unrealistic snapshot difference for #{date}: #{est_views} views (prev: #{prev.cumulative_views}, curr: #{curr.cumulative_views})"
             Rails.logger.warn "[YT::SpikeProtection] 🛡️ Using nil instead to prevent chart spikes"
@@ -162,25 +162,25 @@ class YoutubeDailyMetricsService
 
     # First get the multi-channel data to determine proper sorting and colors
     multi_data = get_multi_channel_data_with_estimates(user)
-    
+
     # Find the subscription and its position in the sorted list
-    subscription = user.subscriptions.active.find_by(id: subscription_id, platform: 'youtube')
+    subscription = user.subscriptions.active.find_by(id: subscription_id, platform: "youtube")
     return { metrics: [], color: nil, channel_name: nil } unless subscription
 
     channel_name = subscription.account_name || subscription.display_name
-    
+
     # Define the same color palette used in the API controller
     channel_colors = [
-      { name: 'Blue', primary: '#2563eb', light: '#3b82f6', estimated: '#60a5fa' },
-      { name: 'Green', primary: '#059669', light: '#10b981', estimated: '#34d399' },
-      { name: 'Purple', primary: '#7c3aed', light: '#8b5cf6', estimated: '#a78bfa' },
-      { name: 'Orange', primary: '#ea580c', light: '#f97316', estimated: '#fb923c' },
-      { name: 'Pink', primary: '#db2777', light: '#ec4899', estimated: '#f472b6' },
-      { name: 'Indigo', primary: '#4f46e5', light: '#6366f1', estimated: '#818cf8' },
-      { name: 'Teal', primary: '#0d9488', light: '#14b8a6', estimated: '#5eead4' },
-      { name: 'Red', primary: '#dc2626', light: '#ef4444', estimated: '#f87171' }
+      { name: "Blue", primary: "#2563eb", light: "#3b82f6", estimated: "#60a5fa" },
+      { name: "Green", primary: "#059669", light: "#10b981", estimated: "#34d399" },
+      { name: "Purple", primary: "#7c3aed", light: "#8b5cf6", estimated: "#a78bfa" },
+      { name: "Orange", primary: "#ea580c", light: "#f97316", estimated: "#fb923c" },
+      { name: "Pink", primary: "#db2777", light: "#ec4899", estimated: "#f472b6" },
+      { name: "Indigo", primary: "#4f46e5", light: "#6366f1", estimated: "#818cf8" },
+      { name: "Teal", primary: "#0d9488", light: "#14b8a6", estimated: "#5eead4" },
+      { name: "Red", primary: "#dc2626", light: "#ef4444", estimated: "#f87171" }
     ]
-    
+
     # Find the channel in the sorted multi-channel data to get its color index
     channel_index = 0
     multi_data[:channels].keys.each_with_index do |sorted_channel_name, index|
@@ -189,15 +189,15 @@ class YoutubeDailyMetricsService
         break
       end
     end
-    
+
     # Get the color for this channel (based on its position in view-sorted order)
     channel_color = channel_colors[channel_index % channel_colors.length]
-    
+
     # Get the metrics for this specific channel
     channel_metrics = multi_data[:channels][channel_name] || []
-    
+
     Rails.logger.info "[YT::SingleChannel] Channel: #{channel_name}, Index: #{channel_index}, Color: #{channel_color[:name]}"
-    
+
     {
       metrics: channel_metrics,
       color: channel_color,
@@ -225,8 +225,8 @@ class YoutubeDailyMetricsService
     dates = (start_date..end_date).to_a
 
     # Get all active YouTube subscriptions for the user
-    youtube_subscriptions = user.subscriptions.active.where(platform: 'youtube').includes(:youtube_daily_metrics)
-    
+    youtube_subscriptions = user.subscriptions.active.where(platform: "youtube").includes(:youtube_daily_metrics)
+
     return { channels: {}, aggregated: [] } if youtube_subscriptions.empty?
 
     Rails.logger.info "[YT::MultiChannel] Processing #{youtube_subscriptions.count} channels for user #{user.id}"
@@ -235,15 +235,15 @@ class YoutubeDailyMetricsService
     subscription_view_totals = {}
     youtube_subscriptions.each do |subscription|
       total_views = YoutubeDailyMetric.where(
-        subscription_id: subscription.id, 
+        subscription_id: subscription.id,
         analytics_date: start_date..end_date
       ).sum(:views) || 0
       subscription_view_totals[subscription.id] = total_views
     end
-    
+
     # Sort subscriptions by total views (descending)
     youtube_subscriptions = youtube_subscriptions.sort_by { |sub| -subscription_view_totals[sub.id] }
-    
+
     Rails.logger.info "[YT::MultiChannel] Channel sorting by views: #{youtube_subscriptions.map { |s| "#{s.display_name} (#{subscription_view_totals[s.id]} views)" }.join(', ')}"
 
     channels_data = {}
@@ -255,7 +255,7 @@ class YoutubeDailyMetricsService
 
       # Fetch metrics for this specific subscription
       metrics = YoutubeDailyMetric.where(
-        subscription_id: subscription.id, 
+        subscription_id: subscription.id,
         analytics_date: start_date..end_date
       ).index_by(&:analytics_date)
 
@@ -265,7 +265,7 @@ class YoutubeDailyMetricsService
                        .where(subscription_id: subscription.id)
                        .where(snapshot_at: (start_date - 1).beginning_of_day..end_date.end_of_day)
                        .order(snapshot_at: :desc)
-      
+
       # Group by date and take most recent snapshot for each day
       snapshots = {}
       snapshot_data.each do |snapshot|
@@ -276,12 +276,12 @@ class YoutubeDailyMetricsService
       channel_result = []
       dates.each do |date|
         metric = metrics[date]
-        
-        if metric && metric.api_status == 'success' && !metric.views.nil?
+
+        if metric && metric.api_status == "success" && !metric.views.nil?
           # Official data from YouTube Analytics API
           views = metric.views
           estimated = false
-        elsif metric && metric.api_status == 'estimated' && !metric.views.nil?
+        elsif metric && metric.api_status == "estimated" && !metric.views.nil?
           # Data exists but marked as estimated (from snapshot job)
           views = metric.views
           estimated = true
@@ -300,9 +300,9 @@ class YoutubeDailyMetricsService
           end
         end
 
-        channel_result << { 
-          date: date, 
-          views: views, 
+        channel_result << {
+          date: date,
+          views: views,
           estimated: estimated,
           subscription_id: subscription.id,
           channel_name: channel_name
@@ -337,7 +337,7 @@ class YoutubeDailyMetricsService
   rescue => e
     Rails.logger.error "[YT::MultiChannel] Error processing multi-channel data: #{e.message}"
     Rails.logger.error "[YT::MultiChannel] Backtrace: #{e.backtrace.first(5).join('\n')}"
-    
+
     # Return empty structure on error for graceful degradation
     { channels: {}, aggregated: [] }
   end
@@ -374,21 +374,21 @@ class YoutubeDailyMetricsService
 
       if cached
         views_value = cached.views
-        status = views_value.nil? ? 'missing' : 'success'
+        status = views_value.nil? ? "missing" : "success"
 
         # Attempt conservative estimation for missing data
         if %w[missing pending].include?(status)
           estimate = estimate_views_for_date(date)
           if estimate && estimate > 0
             views_value = estimate
-            status = 'estimated'
+            status = "estimated"
           end
         end
       end
 
       # Bulletproof fallback: ensure status is always valid
       allowed_statuses = %w[success estimated pending missing errored]
-      status = 'missing' unless allowed_statuses.include?(status)
+      status = "missing" unless allowed_statuses.include?(status)
 
       begin
         YoutubeDailyMetric.safe_upsert({
@@ -401,7 +401,7 @@ class YoutubeDailyMetricsService
           subscribers: cached&.net_subscribers,
           revenue: cached&.estimated_revenue.to_f,
           api_status: status,
-          error_message: (status == 'missing' ? 'Data not yet available' : nil),
+          error_message: (status == "missing" ? "Data not yet available" : nil),
           created_at: Time.current,
           updated_at: Time.current
         })
@@ -424,7 +424,7 @@ class YoutubeDailyMetricsService
       # Gather recent historical data (reduced window)
       historical_metrics = YoutubeDailyMetric
                             .where(user_id: @user.id, analytics_date: (date - 14.days)...date)
-                            .where(api_status: 'success')
+                            .where(api_status: "success")
                             .where.not(views: nil)
                             .order(:analytics_date)
 
@@ -438,15 +438,15 @@ class YoutubeDailyMetricsService
       conservative_estimate = (median_views * 0.5).round
 
       # Ensure minimum reasonable value
-      final_estimate = [conservative_estimate, 10].max
+      final_estimate = [ conservative_estimate, 10 ].max
 
       Rails.logger.info "🔮 [YT::Estimation] Conservative estimate for #{date}: #{final_estimate}"
-      
+
       final_estimate
-      
+
     rescue => e
       Rails.logger.warn "🔮 [YT::Estimation] Conservative estimation failed: #{e.message}"
-      
+
       # Ultimate fallback: very small number
       25
     end
@@ -457,29 +457,29 @@ class YoutubeDailyMetricsService
     historical_start = date - 30.days
     historical_metrics = YoutubeDailyMetric
                           .where(user_id: @user.id, analytics_date: historical_start...date)
-                          .where(api_status: 'success')
+                          .where(api_status: "success")
                           .where.not(views: nil)
                           .order(:analytics_date)
-    
+
     # Get recent videos (last 14 days from target date, reduced from 30)
     recent_videos = @subscription.youtube_videos
-                                 .where('published_at >= ? AND published_at <= ?', date - 14.days, date + 1.day)
+                                 .where("published_at >= ? AND published_at <= ?", date - 14.days, date + 1.day)
                                  .order(:published_at)
-    
+
     # Get channel snapshots for trend analysis (reduced window)
     # Use new YoutubeChannelSnapshot model with cumulative data
     snapshot_data = YoutubeChannelSnapshot
                      .where(subscription_id: @subscription.id)
                      .where(snapshot_at: (date - 7.days).beginning_of_day..date.end_of_day)
                      .order(snapshot_at: :desc)
-    
+
     # Group by date and take most recent snapshot for each day
     snapshots = {}
     snapshot_data.each do |snapshot|
       snap_date = snapshot.snapshot_at.to_date
       snapshots[snap_date] ||= snapshot
     end
-    
+
     {
       historical_metrics: historical_metrics,
       recent_videos: recent_videos,
@@ -490,46 +490,46 @@ class YoutubeDailyMetricsService
 
   def estimate_from_historical_patterns(date, historical_metrics)
     return nil if historical_metrics.count < 5
-    
+
     # Find similar dates (same day of week, similar timeframe)
     target_dow = date.wday
     similar_dates = historical_metrics.select { |m| m.analytics_date.wday == target_dow }
-    
+
     return nil if similar_dates.empty?
-    
+
     # Use median instead of weighted average for more conservative estimate
     similar_views = similar_dates.map(&:views).sort
     median_views = similar_views[similar_views.length / 2]
-    
+
     # Apply conservative factor (reduce by 10%)
     (median_views * 0.9).round
   end
 
   def estimate_from_day_of_week_patterns(date, historical_metrics)
     return nil if historical_metrics.count < 7
-    
+
     # Group historical data by day of week
     dow_groups = historical_metrics.group_by { |m| m.analytics_date.wday }
     target_dow = date.wday
-    
+
     return nil unless dow_groups[target_dow]&.any?
-    
+
     # Calculate conservative median for this day of week
     same_dow_views = dow_groups[target_dow].map(&:views).sort
     median_views = same_dow_views[same_dow_views.length / 2]
-    
+
     # Apply conservative factor (reduce by 15%)
     (median_views * 0.85).round
   end
 
   def estimate_from_moving_averages(date, historical_metrics)
     return nil if historical_metrics.count < 3
-    
+
     recent_views = historical_metrics.last(5).map(&:views).sort
-    
+
     # Use median of recent data instead of average for conservative estimate
     median_recent = recent_views[recent_views.length / 2]
-    
+
     # Apply very conservative factor (reduce by 20%)
     (median_recent * 0.8).round
   end
@@ -540,44 +540,44 @@ class YoutubeDailyMetricsService
       recent_views = data_sources[:historical_metrics].last(10).map(&:views).sort
       min_bound = recent_views.first # Minimum of recent days
       max_bound = recent_views.last # Maximum of recent days
-      
+
       # Further constrain to prevent outliers
-      estimate = [[estimate, min_bound].max, max_bound].min
+      estimate = [ [ estimate, min_bound ].max, max_bound ].min
     end
-    
+
     # Ensure very reasonable minimum values
-    estimate = [estimate, 10].max # At least 10 views per day
-    
+    estimate = [ estimate, 10 ].max # At least 10 views per day
+
     # Apply conservative day-of-week adjustments (smaller adjustments)
     target_date = data_sources[:target_date]
     case target_date.wday
     when 0, 6 # Sunday, Saturday
       estimate *= 0.9 # Small reduction for weekends
-    when 1, 2 # Monday, Tuesday  
+    when 1, 2 # Monday, Tuesday
       estimate *= 1.05 # Very small boost for strong weekdays
     end
-    
+
     estimate
   end
 
   def fallback_conservative_estimation(date)
     Rails.logger.info "🔮 [YT::Estimation] Using very conservative fallback estimation for #{date}"
-    
+
     # Simple fallback: use median of recent data
     recent_metrics = YoutubeDailyMetric
                       .where(user_id: @user.id)
-                      .where(api_status: 'success')
+                      .where(api_status: "success")
                       .where.not(views: nil)
                       .order(:analytics_date)
                       .last(7)
-    
+
     if recent_metrics.any?
       views_array = recent_metrics.map(&:views).sort
       median_views = views_array[views_array.length / 2]
       # Apply very conservative reduction (50% of median)
       return (median_views * 0.5).round
     end
-    
+
     # Ultimate conservative fallback: very small number
     50
   end
@@ -590,7 +590,7 @@ class YoutubeDailyMetricsService
 
   # Generic method for getting any period with estimates for a subscription
   def self.get_period_with_estimates_for_subscription(subscription, days_count)
-    return [] unless subscription&.platform == 'youtube'
+    return [] unless subscription&.platform == "youtube"
 
     end_date = Date.current
     start_date = end_date - (days_count - 1).days
@@ -599,7 +599,7 @@ class YoutubeDailyMetricsService
     # For longer periods, use caching to avoid repeated calculations
     # Include user_id to prevent cross-user cache contamination in multi-channel scenarios
     cache_key = "yt_estimates_v2_#{subscription.user_id}_#{subscription.id}_#{days_count}_#{end_date.strftime('%Y%m%d')}"
-    
+
     Rails.cache.fetch(cache_key, expires_in: 2.hours) do
       # Fetch analytics metrics for this specific subscription
       metrics = YoutubeDailyMetric.where(subscription_id: subscription.id, analytics_date: start_date..end_date)
@@ -609,24 +609,24 @@ class YoutubeDailyMetricsService
       # YoutubeDailyMetric contains daily deltas, YoutubeChannelSnapshot contains cumulative totals
 
       # Get all user's YouTube subscriptions for proportional distribution
-      user_youtube_subscriptions = subscription.user.subscriptions.active.where(platform: 'youtube')
+      user_youtube_subscriptions = subscription.user.subscriptions.active.where(platform: "youtube")
 
       result = []
       dates.each do |date|
         metric = metrics[date]
-        if metric && metric.api_status == 'success' && !metric.views.nil?
+        if metric && metric.api_status == "success" && !metric.views.nil?
           # Official data from YouTube Analytics API
           result << { date: date, views: metric.views, estimated: false, subscription_id: subscription.id }
-        elsif metric && metric.api_status == 'missing' && !metric.views.nil?
+        elsif metric && metric.api_status == "missing" && !metric.views.nil?
           # Data exists but marked as estimated/missing
           result << { date: date, views: metric.views, estimated: true, subscription_id: subscription.id }
         else
           # No data available - return 0 for missing dates
-          result << { 
-            date: date, 
-            views: 0, 
-            estimated: true, 
-            subscription_id: subscription.id 
+          result << {
+            date: date,
+            views: 0,
+            estimated: true,
+            subscription_id: subscription.id
           }
         end
       end
@@ -637,19 +637,19 @@ class YoutubeDailyMetricsService
   end
 
   # Get aggregated multi-channel data for any period (for charts)
-  def self.get_period_with_estimates(user, days_count, channel_mode = 'all')
+  def self.get_period_with_estimates(user, days_count, channel_mode = "all")
     return [] unless user
 
     end_date = Date.current
     start_date = end_date - (days_count - 1).days
-    
+
     # Use caching for longer periods to improve performance
     # Updated cache key to prevent cross-contamination in multi-channel scenarios
     cache_key = "yt_multi_estimates_v2_#{user.id}_#{days_count}_#{channel_mode}_#{end_date.strftime('%Y%m%d')}"
-    
+
     Rails.cache.fetch(cache_key, expires_in: 2.hours) do
-      youtube_subscriptions = user.subscriptions.active.where(platform: 'youtube')
-      
+      youtube_subscriptions = user.subscriptions.active.where(platform: "youtube")
+
       # Check if channel_mode is a specific channel ID
       if channel_mode.is_a?(Integer) || (channel_mode.is_a?(String) && channel_mode.match?(/^\d+$/))
         # Individual channel mode - return single channel data
@@ -664,7 +664,7 @@ class YoutubeDailyMetricsService
       elsif youtube_subscriptions.count == 1
         # Single channel - use existing method
         get_period_with_estimates_for_subscription(youtube_subscriptions.first, days_count)
-      elsif channel_mode == 'total'
+      elsif channel_mode == "total"
         # Total mode - combine all channels into single aggregated data
         Rails.logger.info "[YT::Service] Total mode: combining #{youtube_subscriptions.count} channels"
         build_total_aggregated_data(user, youtube_subscriptions, start_date, end_date)
@@ -689,11 +689,11 @@ class YoutubeDailyMetricsService
 
     # Define colors for each channel
     channel_colors = [
-      { primary: '#2563eb', light: '#93c5fd', estimated: '#fbbf24' }, # Blue
-      { primary: '#16a34a', light: '#86efac', estimated: '#f59e0b' }, # Green
-      { primary: '#dc2626', light: '#fca5a5', estimated: '#d97706' }, # Red
-      { primary: '#7c3aed', light: '#c4b5fd', estimated: '#ea580c' }, # Purple
-      { primary: '#0891b2', light: '#67e8f9', estimated: '#c2410c' }  # Cyan
+      { primary: "#2563eb", light: "#93c5fd", estimated: "#fbbf24" }, # Blue
+      { primary: "#16a34a", light: "#86efac", estimated: "#f59e0b" }, # Green
+      { primary: "#dc2626", light: "#fca5a5", estimated: "#d97706" }, # Red
+      { primary: "#7c3aed", light: "#c4b5fd", estimated: "#ea580c" }, # Purple
+      { primary: "#0891b2", light: "#67e8f9", estimated: "#c2410c" }  # Cyan
     ]
 
     # Sort channels by total views in the period (highest first)
@@ -704,14 +704,14 @@ class YoutubeDailyMetricsService
       total_views = channel_data.sum { |point| point[:views] || 0 }
       { subscription: subscription, total_views: total_views, data: channel_data }
     end.sort_by { |item| -item[:total_views] } # Sort descending (highest views first)
-    
+
     Rails.logger.info "[YT::MultiChannel] Channel ranking by views: #{subscription_totals.map { |item| "#{item[:subscription].account_name}: #{item[:total_views]} views" }.join(', ')}"
-    
+
     # Get data for each channel with proper formatting (now sorted by total views)
     subscription_totals.each_with_index do |item, index|
       subscription = item[:subscription]
       channel_data = item[:data] # Use pre-calculated data to avoid duplicate calls
-      
+
       # Format channel data for multi-channel chart
       channels[subscription.account_name] = {
         data: channel_data,
@@ -734,7 +734,7 @@ class YoutubeDailyMetricsService
 
     # Return in expected format for multi-channel charts
     {
-      type: 'multi_channel',
+      type: "multi_channel",
       channels: channels,
       aggregated: aggregated_by_date.values
     }
@@ -781,16 +781,16 @@ class YoutubeDailyMetricsService
 
     prev_snapshot = snapshots[date - 1]
     curr_snapshot = snapshots[date]
-    
+
     return nil unless curr_snapshot.total_views && prev_snapshot.total_views
 
     total_estimated_views = curr_snapshot.total_views - prev_snapshot.total_views
     return 0 if total_estimated_views <= 0
-    
+
     # 🛡️ SPIKE PROTECTION: Validate that the snapshot difference is realistic for the entire user
     # If the total difference is unrealistic, don't estimate for any channel
     max_realistic_total_daily_views = 50_000  # Conservative limit for total across all channels
-    
+
     if total_estimated_views > max_realistic_total_daily_views
       Rails.logger.warn "[YT::ChannelEstimation] 🚨 Rejecting unrealistic total snapshot difference for #{date}: #{total_estimated_views} views (prev: #{prev_snapshot.total_views}, curr: #{curr_snapshot.total_views})"
       Rails.logger.warn "[YT::ChannelEstimation] 🛡️ Returning nil to prevent channel-specific spikes"
@@ -806,7 +806,7 @@ class YoutubeDailyMetricsService
     all_channel_metrics = YoutubeDailyMetric.where(
       subscription_id: user_youtube_subscriptions.pluck(:id),
       analytics_date: historical_start..historical_end,
-      api_status: 'success'
+      api_status: "success"
     ).where.not(views: nil)
 
     # Calculate this channel's historical share
@@ -816,14 +816,14 @@ class YoutubeDailyMetricsService
     if total_all_channels_views > 0
       channel_ratio = this_channel_views.to_f / total_all_channels_views
       estimated_views = (total_estimated_views * channel_ratio).round
-      
+
       Rails.logger.debug "[YT::Estimation] Channel #{subscription.id} ratio: #{(channel_ratio * 100).round(1)}% (#{this_channel_views}/#{total_all_channels_views}) -> #{estimated_views} views"
-      
-      return estimated_views
+
+      estimated_views
     else
       # Fallback: equal distribution if no historical data
       channel_count = user_youtube_subscriptions.count
-      return (total_estimated_views / channel_count.to_f).round
+      (total_estimated_views / channel_count.to_f).round
     end
   end
 
@@ -834,11 +834,11 @@ class YoutubeDailyMetricsService
       "yt_estimates_v2_#{subscription.user_id}_#{subscription.id}_*",
       "yt_multi_estimates_v2_#{subscription.user_id}_*"
     ]
-    
+
     cache_patterns.each do |pattern|
       Rails.cache.delete_matched(pattern)
     end
-    
+
     Rails.logger.info "[YT::Cache] Cleared cache for subscription #{subscription.id} (#{subscription.account_name})"
   end
-end 
+end

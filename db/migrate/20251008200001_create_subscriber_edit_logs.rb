@@ -9,9 +9,8 @@ class CreateSubscriberEditLogs < ActiveRecord::Migration[8.0]
       t.text :notes
       t.timestamps
     end
-    
-    add_index :subscriber_edit_logs, [:subscription_id, :created_at]
-    add_index :subscriber_edit_logs, [:user_id, :created_at]
+
+    add_index :subscriber_edit_logs, [ :subscription_id, :created_at ]
+    add_index :subscriber_edit_logs, [ :user_id, :created_at ]
   end
 end
-

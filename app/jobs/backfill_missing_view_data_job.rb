@@ -4,7 +4,7 @@ class BackfillMissingViewDataJob
 
   # Runs weekly via scheduler (Sunday 3am)
   def perform
-    Subscription.active.where(platform: 'youtube').find_each(batch_size: 100) do |sub|
+    Subscription.active.where(platform: "youtube").find_each(batch_size: 100) do |sub|
       user = sub.user
       next unless YoutubeAuth.ensure_fresh_token_for(sub) # skip if token cannot be refreshed
 
@@ -29,4 +29,4 @@ class BackfillMissingViewDataJob
       end
     end
   end
-end 
+end

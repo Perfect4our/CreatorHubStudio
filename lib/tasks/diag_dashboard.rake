@@ -1,6 +1,6 @@
 namespace :diag do
   desc "Print dashboard readiness inputs for a user. Usage: rake diag:dashboard_status[user_id]"
-  task :dashboard_status, [:user_id] => :environment do |_, args|
+  task :dashboard_status, [ :user_id ] => :environment do |_, args|
     uid = args[:user_id]&.to_i
     abort "Provide user_id: rake diag:dashboard_status[123]" unless uid && uid > 0
 

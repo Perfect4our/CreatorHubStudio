@@ -16,7 +16,7 @@ Rails.application.configure do
       policy.img_src :self, :https, :data
             policy.font_src :self, :https, :data
       policy.object_src  :none
-      
+
       # Frame sources for embedded content (OAuth, YouTube embeds, etc.)
       policy.frame_src   :self, :https,
                         "https://*.youtube.com",
@@ -41,26 +41,26 @@ Rails.application.configure do
                             "https://oauth.googleusercontent.com",
                             "https://content.googleapis.com",
                             "https://www.googleapis.com"
-      
+
       # Media sources for video/audio
       policy.media_src   :self, :https, :data, :blob
-      
+
       # Worker sources for service workers
       policy.worker_src  :self, :blob
-      
+
       # Manifest source for PWA
       policy.manifest_src :self
-      
+
       # Violation reporting
       policy.report_uri "/csp-violation-report-endpoint"
     end
 
     # Disable nonce generation for now to allow PostHog inline scripts
-    # config.content_security_policy_nonce_generator = ->(request) { 
-    #   SecureRandom.base64(32) 
+    # config.content_security_policy_nonce_generator = ->(request) {
+    #   SecureRandom.base64(32)
     # }
     # config.content_security_policy_nonce_directives = %w(script-src style-src)
-    
+
     # CSP mode - Temporarily set to report-only for OAuth debugging
     config.content_security_policy_report_only = true
     Rails.logger.info "📊 CSP in report-only mode for OAuth compatibility"

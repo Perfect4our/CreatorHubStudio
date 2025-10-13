@@ -31,10 +31,10 @@ class ManagePosthogRecordingsJob
       # Track the management event
       PosthogService.track_recording_event(
         user_id: user_id,
-        event_type: 'management_started',
+        event_type: "management_started",
         recording_data: {
           max_recordings: max_recordings,
-          trigger: 'automatic_cleanup'
+          trigger: "automatic_cleanup"
         }
       )
 
@@ -45,7 +45,7 @@ class ManagePosthogRecordingsJob
       if recordings.length > max_recordings
         # Manage recordings (delete old ones)
         cleanup_performed = PosthogService.manage_user_recordings(
-          user_id: user_id, 
+          user_id: user_id,
           max_recordings: max_recordings
         )
 
@@ -57,7 +57,7 @@ class ManagePosthogRecordingsJob
           # Track successful cleanup
           PosthogService.track_recording_event(
             user_id: user_id,
-            event_type: 'cleanup_completed',
+            event_type: "cleanup_completed",
             recording_data: {
               initial_count: initial_count,
               final_count: final_count,
@@ -74,7 +74,7 @@ class ManagePosthogRecordingsJob
         # No cleanup needed
         PosthogService.track_recording_event(
           user_id: user_id,
-          event_type: 'no_cleanup_needed',
+          event_type: "no_cleanup_needed",
           recording_data: {
             current_count: initial_count,
             max_recordings: max_recordings
@@ -86,11 +86,11 @@ class ManagePosthogRecordingsJob
 
     rescue => e
       Rails.logger.error "🎥 PostHog recordings management failed for user #{user_id}: #{e.message}"
-      
+
       # Track the error
       PosthogService.track_recording_event(
         user_id: user_id,
-        event_type: 'management_failed',
+        event_type: "management_failed",
         recording_data: {
           error_message: e.message,
           error_class: e.class.name
@@ -110,4 +110,4 @@ class ManagePosthogRecordingsJob
       perform_async(user_id: user.id)
     end
   end
-end 
+end

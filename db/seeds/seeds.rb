@@ -40,7 +40,7 @@ user.save!
 puts "Regular user created or updated: #{user.email}"
 
 # Create subscriptions for different platforms
-platforms = ['tiktok', 'youtube', 'instagram', 'twitter', 'facebook', 'linkedin', 'twitch']
+platforms = [ 'tiktok', 'youtube', 'instagram', 'twitter', 'facebook', 'linkedin', 'twitch' ]
 
 platforms.each_with_index do |platform, index|
   subscription = Subscription.where(user: user, platform: platform).first_or_initialize
@@ -53,19 +53,19 @@ platforms.each_with_index do |platform, index|
   )
   subscription.save!
   puts "Subscription created or updated for platform: #{platform}"
-  
+
   # Create daily stats for the past 7 days
   7.downto(0) do |days_ago|
     date = days_ago.days.ago.to_date
-    
+
     # Generate random stats with an upward trend
     views_base = rand(1000..10000)
     followers_base = rand(100..5000)
     revenue_base = rand(10..500)
-    
+
     # Add some growth each day
     growth_factor = 1.0 + (7 - days_ago) * 0.03
-    
+
     daily_stat = DailyStat.where(subscription: subscription, date: date).first_or_initialize
     daily_stat.assign_attributes(
       views: (views_base * growth_factor).to_i,
@@ -76,12 +76,12 @@ platforms.each_with_index do |platform, index|
     daily_stat.save!
     puts "Daily stat created or updated for #{platform} on #{date}"
   end
-  
+
   # For TikTok, create some videos
   if platform == 'tiktok'
     10.times do |i|
       created_at = rand(1..30).days.ago
-      
+
       video = TikTokVideo.where(subscription: subscription, video_id: "video_#{i}_#{Time.now.to_i}").first_or_initialize
       video.assign_attributes(
         title: "TikTok Video ##{i}",

@@ -7,9 +7,9 @@ class Users::SessionsController < Devise::SessionsController
       begin
         json_body = JSON.parse(request.body.read)
         # Expect user credentials under 'user' key
-        params[:user] = json_body['user'] || json_body
+        params[:user] = json_body["user"] || json_body
       rescue JSON::ParserError
-        return render json: { success: false, error: 'Invalid JSON payload' }, status: :unprocessable_entity
+        return render json: { success: false, error: "Invalid JSON payload" }, status: :unprocessable_entity
       end
     end
     self.resource = warden.authenticate!(auth_options)
@@ -23,7 +23,7 @@ class Users::SessionsController < Devise::SessionsController
   rescue ::StandardError => e
     respond_to do |format|
       format.html { super }
-      format.json { render json: { success: false, error: 'Invalid email or password.' }, status: :unprocessable_entity }
+      format.json { render json: { success: false, error: "Invalid email or password." }, status: :unprocessable_entity }
     end
   end
-end 
+end

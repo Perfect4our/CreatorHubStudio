@@ -3,22 +3,22 @@
 class DropRedundantYoutubeAnalyticsTables < ActiveRecord::Migration[8.0]
   def up
     # Drop tables that are now redundant after consolidation
-    
+
     # daily_view_trackings - functionality moved to youtube_daily_metrics
     drop_table :daily_view_trackings if table_exists?(:daily_view_trackings)
-    
-    # youtube_view_snapshots - functionality moved to youtube_daily_metrics  
+
+    # youtube_view_snapshots - functionality moved to youtube_daily_metrics
     drop_table :youtube_view_snapshots if table_exists?(:youtube_view_snapshots)
-    
+
     # youtube_analytics_data - raw JSON data, keeping comprehensive analytics instead
     drop_table :youtube_analytics_data if table_exists?(:youtube_analytics_data)
-    
+
     puts "✅ Dropped redundant YouTube analytics tables"
   end
 
   def down
     # Recreate the dropped tables (data will be lost)
-    
+
     create_table :daily_view_trackings, force: :cascade do |t|
       t.bigint :subscription_id, null: false
       t.date :tracked_date, null: false
@@ -33,10 +33,10 @@ class DropRedundantYoutubeAnalyticsTables < ActiveRecord::Migration[8.0]
       t.datetime :updated_at, null: false
       t.date :date
       t.string :platform
-      
-      t.index [:subscription_id, :tracked_date], name: "index_daily_tracking_unique", unique: true
-      t.index [:subscription_id], name: "index_daily_view_trackings_on_subscription_id"
-      t.index [:tracked_date], name: "index_daily_view_trackings_on_tracked_date"
+
+      t.index [ :subscription_id, :tracked_date ], name: "index_daily_tracking_unique", unique: true
+      t.index [ :subscription_id ], name: "index_daily_view_trackings_on_subscription_id"
+      t.index [ :tracked_date ], name: "index_daily_view_trackings_on_tracked_date"
     end
 
     create_table :youtube_view_snapshots, force: :cascade do |t|
@@ -46,9 +46,9 @@ class DropRedundantYoutubeAnalyticsTables < ActiveRecord::Migration[8.0]
       t.string :source, null: false
       t.datetime :created_at, null: false
       t.datetime :updated_at, null: false
-      
-      t.index [:user_id, :snapshot_date], name: "index_youtube_view_snapshots_on_user_id_and_snapshot_date", unique: true
-      t.index [:user_id], name: "index_youtube_view_snapshots_on_user_id"
+
+      t.index [ :user_id, :snapshot_date ], name: "index_youtube_view_snapshots_on_user_id_and_snapshot_date", unique: true
+      t.index [ :user_id ], name: "index_youtube_view_snapshots_on_user_id"
     end
 
     create_table :youtube_analytics_data, force: :cascade do |t|
@@ -70,18 +70,18 @@ class DropRedundantYoutubeAnalyticsTables < ActiveRecord::Migration[8.0]
       t.text :access_token
       t.text :refresh_token
       t.datetime :expires_at
-      
-      t.index [:subscription_id, :date], name: "index_youtube_analytics_data_on_subscription_id_and_date", unique: true
-      t.index [:subscription_id], name: "index_youtube_analytics_data_on_subscription_id"
-      t.index [:channel_id, :date], name: "index_youtube_analytics_data_on_channel_id_and_date"
-      t.index [:date], name: "index_youtube_analytics_data_on_date"
+
+      t.index [ :subscription_id, :date ], name: "index_youtube_analytics_data_on_subscription_id_and_date", unique: true
+      t.index [ :subscription_id ], name: "index_youtube_analytics_data_on_subscription_id"
+      t.index [ :channel_id, :date ], name: "index_youtube_analytics_data_on_channel_id_and_date"
+      t.index [ :date ], name: "index_youtube_analytics_data_on_date"
     end
 
     # Add foreign keys
     add_foreign_key :daily_view_trackings, :subscriptions
     add_foreign_key :youtube_view_snapshots, :users
     add_foreign_key :youtube_analytics_data, :subscriptions
-    
+
     puts "⚠️ Recreated tables but data was lost during consolidation"
   end
 end

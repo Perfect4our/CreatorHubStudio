@@ -2,10 +2,10 @@ require "active_support/core_ext/integer/time"
 
 Rails.application.configure do
   # Settings specified here will take precedence over those in config/application.rb.
-  
+
   # Explicitly set secret_key_base for production deployment
   # Try environment variable first, then fallback to a generated key
-  config.secret_key_base = ENV['SECRET_KEY_BASE'] || 'ef6572c2e7298dd1777b74dc58a19afe93cb8763a57ec22dd0d334912c87bd5c4ea40ce1d9d4da3ee01e062e3a0755691857134e92e6aff22864ecfb98567807'
+  config.secret_key_base = ENV["SECRET_KEY_BASE"] || "ef6572c2e7298dd1777b74dc58a19afe93cb8763a57ec22dd0d334912c87bd5c4ea40ce1d9d4da3ee01e062e3a0755691857134e92e6aff22864ecfb98567807"
 
   # Code is not reloaded between requests.
   config.enable_reloading = false
@@ -20,11 +20,11 @@ Rails.application.configure do
   config.action_controller.perform_caching = true
 
   # Cache assets for far-future expiry since they are all digest stamped.
-  config.public_file_server.headers = { 
+  config.public_file_server.headers = {
     "cache-control" => "public, max-age=#{1.year.to_i}",
     "expires" => 1.year.from_now.to_formatted_s(:rfc822)
   }
-  
+
   # Enable compression for better performance
   config.middleware.use Rack::Deflater
 
@@ -38,7 +38,7 @@ Rails.application.configure do
   config.assume_ssl = true
 
   # Force all access to the app over SSL, use Strict-Transport-Security, and use secure cookies.
-  config.force_ssl = ENV.fetch('RAILS_FORCE_SSL', 'true') == 'true'
+  config.force_ssl = ENV.fetch("RAILS_FORCE_SSL", "true") == "true"
 
   # Skip http-to-https redirect for the default health check endpoint.
   # config.ssl_options = { redirect: { exclude: ->(request) { request.path == "/up" } } }
@@ -67,21 +67,21 @@ Rails.application.configure do
   # config.action_mailer.raise_delivery_errors = false
 
   # Set host to be used by links generated in mailer templates.
-  config.action_mailer.default_url_options = { 
-    host: ENV['CUSTOM_DOMAIN'] == 'true' ? 'creatorhubstudio.com' : ENV.fetch('HEROKU_APP_NAME', 'creatorhub-studio') + '.herokuapp.com',
-    protocol: 'https'
+  config.action_mailer.default_url_options = {
+    host: ENV["CUSTOM_DOMAIN"] == "true" ? "creatorhubstudio.com" : ENV.fetch("HEROKU_APP_NAME", "creatorhub-studio") + ".herokuapp.com",
+    protocol: "https"
   }
 
   # Specify outgoing SMTP server. Remember to add smtp/* credentials via rails credentials:edit.
-  if ENV['SMTP_ADDRESS'].present?
+  if ENV["SMTP_ADDRESS"].present?
     config.action_mailer.delivery_method = :smtp
     config.action_mailer.smtp_settings = {
-      address: ENV['SMTP_ADDRESS'],
+      address: ENV["SMTP_ADDRESS"],
       port: 587,
-      domain: ENV.fetch('HEROKU_APP_NAME', 'creatorhub-studio') + '.herokuapp.com',
-      user_name: ENV['SMTP_USERNAME'],
-      password: ENV['SMTP_PASSWORD'],
-      authentication: 'plain',
+      domain: ENV.fetch("HEROKU_APP_NAME", "creatorhub-studio") + ".herokuapp.com",
+      user_name: ENV["SMTP_USERNAME"],
+      password: ENV["SMTP_PASSWORD"],
+      authentication: "plain",
       enable_starttls_auto: true
     }
   end
@@ -99,8 +99,8 @@ Rails.application.configure do
   # Enable DNS rebinding protection and other `Host` header attacks.
   # Allow Heroku domain
   config.hosts << /.*\.herokuapp\.com/
-  config.hosts << "creatorhubstudio.com" if ENV['CUSTOM_DOMAIN']
-  config.hosts << "www.creatorhubstudio.com" if ENV['CUSTOM_DOMAIN']
+  config.hosts << "creatorhubstudio.com" if ENV["CUSTOM_DOMAIN"]
+  config.hosts << "www.creatorhubstudio.com" if ENV["CUSTOM_DOMAIN"]
 
   # Asset pipeline configuration
   config.assets.compile = false
@@ -110,13 +110,13 @@ Rails.application.configure do
   # Action Cable configuration for production
   config.action_cable.allowed_request_origins = [
     /https:\/\/.*\.herokuapp\.com/,
-    'https://creatorhubstudio.com',
-    'https://www.creatorhubstudio.com'
+    "https://creatorhubstudio.com",
+    "https://www.creatorhubstudio.com"
   ]
 
   # Action Cable configuration for Rails 8
   config.action_cable.cable = {
     adapter: "redis",
-    url: ENV.fetch('REDIS_URL', 'redis://localhost:6379/1')
+    url: ENV.fetch("REDIS_URL", "redis://localhost:6379/1")
   }
 end

@@ -22,4 +22,4 @@ metrics = YoutubeDailyMetricsService.new(user).call
 puts "[YT::Dev] Daily Metrics Summary:"
 metrics.each do |m|
   puts "  #{m.analytics_date}: views=#{m.views.inspect}, status=#{m.api_status}"
-end 
+end

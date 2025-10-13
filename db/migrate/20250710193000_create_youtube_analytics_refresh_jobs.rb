@@ -12,4 +12,4 @@ class CreateYoutubeAnalyticsRefreshJobs < ActiveRecord::Migration[7.0]
     add_index :youtube_analytics_refresh_jobs, :job_id
     add_index :youtube_analytics_refresh_jobs, :created_at
   end
-end 
+end

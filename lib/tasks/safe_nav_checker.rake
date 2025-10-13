@@ -3,7 +3,7 @@ namespace :check do
     task unsafe_erb: :environment do
       pattern = /(\w+)\s*\[\s*[:'"]\w+['"]\s*\]/
       risky_lines = []
-  
+
       Dir.glob("app/views/**/*.erb").each do |file|
         File.readlines(file).each_with_index do |line, index|
           if pattern.match?(line)
@@ -11,7 +11,7 @@ namespace :check do
           end
         end
       end
-  
+
       if risky_lines.any?
         puts "\n⚠️  Potential unsafe hash access found:\n\n"
         risky_lines.each { |line| puts "  #{line}" }
@@ -21,4 +21,3 @@ namespace :check do
       end
     end
   end
-  

@@ -15,7 +15,7 @@ class SyncSession < ApplicationRecord
   end
 
   def mark_progress!(pct)
-    pct_i = [[pct.to_i, 0].max, 100].min
+    pct_i = [ [ pct.to_i, 0 ].max, 100 ].min
     update!(progress: pct_i)
   end
 

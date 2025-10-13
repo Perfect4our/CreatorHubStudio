@@ -23,5 +23,3 @@ class YoutubeAccount < ConnectedAccount
     self.platform = "youtube"
   end
 end
-
-

@@ -15,8 +15,8 @@ class CreateAiCacheEntries < ActiveRecord::Migration[7.1]
       t.timestamps
     end
 
-    add_index :ai_cache_entries, [:user_id, :cache_key], unique: true
-    add_index :ai_cache_entries, [:user_id, :prompt_type]
+    add_index :ai_cache_entries, [ :user_id, :cache_key ], unique: true
+    add_index :ai_cache_entries, [ :user_id, :prompt_type ]
     add_index :ai_cache_entries, :expires_at
     add_index :ai_cache_entries, :last_accessed_at
   end

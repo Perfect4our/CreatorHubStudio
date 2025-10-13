@@ -13,6 +13,6 @@ class CreateYoutubeDailyMetrics < ActiveRecord::Migration[7.0]
       t.timestamps
     end
 
-    add_index :youtube_daily_metrics, [:user_id, :analytics_date], unique: true, name: 'index_yt_daily_metrics_on_user_and_date'
+    add_index :youtube_daily_metrics, [ :user_id, :analytics_date ], unique: true, name: 'index_yt_daily_metrics_on_user_and_date'
   end
-end 
+end

@@ -7,7 +7,7 @@ class YoutubeConnectionLogger
     # Log OAuth flow start
     def log_oauth_start(user_id, analytics_enabled: false)
       Rails.logger.info build_log_message(
-        event: 'oauth_start',
+        event: "oauth_start",
         user_id: user_id,
         details: {
           analytics_enabled: analytics_enabled,
@@ -15,11 +15,11 @@ class YoutubeConnectionLogger
         }
       )
     end
-    
+
     # Log OAuth callback processing
     def log_oauth_callback_start(user_id, has_code: false, has_error: false, error_type: nil)
       Rails.logger.info build_log_message(
-        event: 'oauth_callback_start',
+        event: "oauth_callback_start",
         user_id: user_id,
         details: {
           has_code: has_code,
@@ -29,12 +29,12 @@ class YoutubeConnectionLogger
         }
       )
     end
-    
+
     # Log token exchange process
     def log_token_exchange(user_id, success: true, duration: nil, error: nil, retry_count: 0)
       level = success ? :info : :error
       Rails.logger.send(level, build_log_message(
-        event: 'token_exchange',
+        event: "token_exchange",
         user_id: user_id,
         success: success,
         details: {
@@ -45,12 +45,12 @@ class YoutubeConnectionLogger
         }
       ))
     end
-    
+
     # Log channel discovery process
     def log_channel_discovery(user_id, channels_found: 0, duration: nil, error: nil)
       level = error ? :error : :info
       Rails.logger.send(level, build_log_message(
-        event: 'channel_discovery',
+        event: "channel_discovery",
         user_id: user_id,
         success: error.nil?,
         details: {
@@ -61,12 +61,12 @@ class YoutubeConnectionLogger
         }
       ))
     end
-    
+
     # Log subscription creation/update
-    def log_subscription_processing(user_id, subscription_id, action: 'create', channel_name: nil, error: nil)
+    def log_subscription_processing(user_id, subscription_id, action: "create", channel_name: nil, error: nil)
       level = error ? :error : :info
       Rails.logger.send(level, build_log_message(
-        event: 'subscription_processing',
+        event: "subscription_processing",
         user_id: user_id,
         subscription_id: subscription_id,
         success: error.nil?,
@@ -78,12 +78,12 @@ class YoutubeConnectionLogger
         }
       ))
     end
-    
+
     # Log OAuth completion
     def log_oauth_completion(user_id, success: true, channels_connected: 0, duration: nil, error: nil)
       level = success ? :info : :error
       Rails.logger.send(level, build_log_message(
-        event: 'oauth_completion',
+        event: "oauth_completion",
         user_id: user_id,
         success: success,
         details: {
@@ -94,12 +94,12 @@ class YoutubeConnectionLogger
         }
       ))
     end
-    
+
     # Log connection health checks
-    def log_connection_health_check(subscription_id, status: 'healthy', issues: [])
-      level = status == 'healthy' ? :info : :warn
+    def log_connection_health_check(subscription_id, status: "healthy", issues: [])
+      level = status == "healthy" ? :info : :warn
       Rails.logger.send(level, build_log_message(
-        event: 'connection_health_check',
+        event: "connection_health_check",
         subscription_id: subscription_id,
         details: {
           status: status,
@@ -108,11 +108,11 @@ class YoutubeConnectionLogger
         }
       ))
     end
-    
+
     # Log job enqueueing
     def log_job_enqueue(user_id, job_class, subscription_ids: [], delay: nil)
       Rails.logger.info build_log_message(
-        event: 'job_enqueue',
+        event: "job_enqueue",
         user_id: user_id,
         details: {
           job_class: job_class,
@@ -122,11 +122,11 @@ class YoutubeConnectionLogger
         }
       )
     end
-    
+
     # Log performance metrics
     def log_performance_metric(event_name, duration, user_id: nil, subscription_id: nil, metadata: {})
       Rails.logger.info build_log_message(
-        event: 'performance_metric',
+        event: "performance_metric",
         user_id: user_id,
         subscription_id: subscription_id,
         details: {
@@ -137,18 +137,18 @@ class YoutubeConnectionLogger
         }
       )
     end
-    
+
     private
-    
+
     def build_log_message(event:, user_id: nil, subscription_id: nil, success: nil, details: {})
       base = {
-        service: 'youtube_connection',
+        service: "youtube_connection",
         event: event,
         user_id: user_id,
         subscription_id: subscription_id,
         success: success
       }.compact
-      
+
       "[YouTube::Connection] #{base.merge(details).to_json}"
     end
   end

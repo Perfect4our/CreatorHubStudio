@@ -17,10 +17,9 @@ class CreateConnectedAccounts < ActiveRecord::Migration[7.1]
       t.timestamps
     end
 
-    add_index :connected_accounts, [:user_id, :platform, :external_uid], 
-              unique: true, 
+    add_index :connected_accounts, [ :user_id, :platform, :external_uid ],
+              unique: true,
               name: "idx_connected_accounts_user_platform_uid"
     add_index :connected_accounts, :type
   end
 end
-

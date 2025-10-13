@@ -6,7 +6,7 @@ module Admin
     def fetch
       user = User.find_by(id: params[:user_id])
       unless user
-        render json: { error: 'User not found' }, status: :not_found and return
+        render json: { error: "User not found" }, status: :not_found and return
       end
 
       YoutubeTokenRefresherService.refresh!(user)
@@ -20,4 +20,4 @@ module Admin
       head :forbidden unless current_user&.admin?
     end
   end
-end 
+end

@@ -3,234 +3,234 @@ namespace :tiktok_studio do
   task debug: :environment do
     puts "\n🔍 CreatorHub Studio - Comprehensive Debug Report"
     puts "=" * 60
-    
+
     debug_results = []
-    
+
     # 1. Environment Setup
     puts "\n📋 Environment Setup"
     puts "-" * 20
-    
+
     env_result = check_environment
     debug_results << env_result
     print_check_result("Rails Environment", env_result[:status], env_result[:details])
-    
+
     ruby_result = check_ruby_version
     debug_results << ruby_result
     print_check_result("Ruby Version", ruby_result[:status], ruby_result[:details])
-    
+
     # 2. Credentials & Security
     puts "\n🔐 Credentials & Security"
     puts "-" * 20
-    
+
     credentials_result = check_credentials_setup
     debug_results << credentials_result
     print_check_result("Rails Credentials", credentials_result[:status], credentials_result[:details])
-    
+
     master_key_result = check_master_key
     debug_results << master_key_result
     print_check_result("Master Key", master_key_result[:status], master_key_result[:details])
-    
+
     env_vars_result = check_required_env_vars
     debug_results << env_vars_result
     print_check_result("Environment Variables", env_vars_result[:status], env_vars_result[:details])
-    
+
     # 3. Stripe Integration
     puts "\n💳 Stripe Integration"
     puts "-" * 20
-    
+
     stripe_result = check_stripe_integration
     debug_results << stripe_result
     print_check_result("Stripe Configuration", stripe_result[:status], stripe_result[:details])
-    
+
     stripe_connection_result = check_stripe_connection
     debug_results << stripe_connection_result
     print_check_result("Stripe Connection", stripe_connection_result[:status], stripe_connection_result[:details])
-    
+
     # 4. Database Health
     puts "\n💾 Database Health"
     puts "-" * 20
-    
+
     db_result = check_database_health
     debug_results << db_result
     print_check_result("Database Connection", db_result[:status], db_result[:details])
-    
+
     migrations_result = check_migrations
     debug_results << migrations_result
     print_check_result("Database Migrations", migrations_result[:status], migrations_result[:details])
-    
+
     subscriptions_result = check_subscriptions
     debug_results << subscriptions_result
     print_check_result("Subscriptions Data", subscriptions_result[:status], subscriptions_result[:details])
-    
+
     daily_stats_result = check_daily_stats
     debug_results << daily_stats_result
     print_check_result("Daily Stats", daily_stats_result[:status], daily_stats_result[:details])
-    
+
     # 5. Background Jobs
     puts "\n⚙️  Background Jobs"
     puts "-" * 20
-    
+
     sidekiq_result = check_sidekiq_status
     debug_results << sidekiq_result
     print_check_result("Sidekiq Status", sidekiq_result[:status], sidekiq_result[:details])
-    
+
     jobs_result = check_failed_jobs
     debug_results << jobs_result
     print_check_result("Failed Jobs", jobs_result[:status], jobs_result[:details])
-    
+
     redis_result = check_redis_connection
     debug_results << redis_result
     print_check_result("Redis Connection", redis_result[:status], redis_result[:details])
-    
+
     # 6. API Connections
     puts "\n🌐 API Connections"
     puts "-" * 20
-    
+
     api_results = check_api_connections
     api_results.each do |result|
       debug_results << result
       print_check_result("#{result[:platform]} API", result[:status], result[:details])
     end
-    
+
     # 7. OAuth & Authentication
     puts "\n🔑 OAuth & Authentication"
     puts "-" * 20
-    
+
     devise_result = check_devise_setup
     debug_results << devise_result
     print_check_result("Devise Configuration", devise_result[:status], devise_result[:details])
-    
+
     oauth_result = check_oauth_configuration
     debug_results << oauth_result
     print_check_result("OAuth Setup", oauth_result[:status], oauth_result[:details])
-    
+
     # 8. View Health
     puts "\n👁️  View Health"
     puts "-" * 20
-    
+
     views_result = check_view_health
     debug_results << views_result
     print_check_result("View Variables", views_result[:status], views_result[:details])
-    
+
     # 9. Routing & Assets
     puts "\n🛣️  Routes & Assets"
     puts "-" * 20
-    
+
     routes_result = check_routes
     debug_results << routes_result
     print_check_result("Critical Routes", routes_result[:status], routes_result[:details])
-    
+
     partials_result = check_partials
     debug_results << partials_result
     print_check_result("Required Partials", partials_result[:status], partials_result[:details])
-    
+
     assets_result = check_assets
     debug_results << assets_result
     print_check_result("Asset Files", assets_result[:status], assets_result[:details])
-    
+
     # 10. JavaScript Health
     puts "\n🟨 JavaScript Health"
     puts "-" * 20
-    
+
     js_syntax_result = check_javascript_syntax
     debug_results << js_syntax_result
     print_check_result("JavaScript Syntax", js_syntax_result[:status], js_syntax_result[:details])
-    
+
     js_errors_result = check_common_js_errors
     debug_results << js_errors_result
     print_check_result("Common JS Issues", js_errors_result[:status], js_errors_result[:details])
-    
+
     # 11. PostHog & Analytics
     puts "\n📊 PostHog & Analytics"
     puts "-" * 20
-    
+
     posthog_result = check_posthog_integration
     debug_results << posthog_result
     print_check_result("PostHog Integration", posthog_result[:status], posthog_result[:details])
-    
+
     analytics_result = check_analytics_tracking
     debug_results << analytics_result
     print_check_result("Analytics Tracking", analytics_result[:status], analytics_result[:details])
-    
+
     # 12. Content Security Policy
     puts "\n🔒 Security Configuration"
     puts "-" * 20
-    
+
     csp_result = check_csp_configuration
     debug_results << csp_result
     print_check_result("CSP Configuration", csp_result[:status], csp_result[:details])
-    
+
     cors_result = check_cors_issues
     debug_results << cors_result
     print_check_result("CORS Configuration", cors_result[:status], cors_result[:details])
-    
+
     # 13. Performance & Errors
     puts "\n⚡ Performance & Errors"
     puts "-" * 20
-    
+
     performance_result = check_performance_issues
     debug_results << performance_result
     print_check_result("Performance Issues", performance_result[:status], performance_result[:details])
-    
+
     error_handling_result = check_error_handling
     debug_results << error_handling_result
     print_check_result("Error Handling", error_handling_result[:status], error_handling_result[:details])
-    
+
     # 14. Deployment Readiness
     puts "\n🚀 Deployment Readiness"
     puts "-" * 20
-    
+
     deployment_result = check_deployment_readiness
     debug_results << deployment_result
     print_check_result("Deployment Config", deployment_result[:status], deployment_result[:details])
-    
+
     heroku_result = check_heroku_config
     debug_results << heroku_result
     print_check_result("Heroku Setup", heroku_result[:status], heroku_result[:details])
-    
+
     # 15. File System & Permissions
     puts "\n📁 File System & Permissions"
     puts "-" * 20
-    
+
     file_permissions_result = check_file_permissions
     debug_results << file_permissions_result
     print_check_result("File Permissions", file_permissions_result[:status], file_permissions_result[:details])
-    
+
     log_files_result = check_log_files
     debug_results << log_files_result
     print_check_result("Log Files", log_files_result[:status], log_files_result[:details])
-    
+
     # 16. Summary
     print_summary(debug_results)
-    
+
     # 17. Recommendations
     print_recommendations(debug_results)
   end
-  
+
   desc "Grant permanent subscription to a user by email"
-  task :grant_permanent_subscription, [:email] => :environment do |task, args|
+  task :grant_permanent_subscription, [ :email ] => :environment do |task, args|
     email = args[:email]
-    
+
     if email.blank?
       puts "❌ Please provide an email address"
       puts "Usage: rake grant_permanent_subscription[user@example.com]"
       exit 1
     end
-    
+
     user = User.find_by(email: email.downcase)
-    
+
     if user.nil?
       puts "❌ User with email '#{email}' not found"
       exit 1
     end
-    
+
     if user.permanent_subscription?
       puts "✅ User '#{email}' already has permanent subscription"
     else
       user.update!(permanent_subscription: true)
       puts "✅ Granted permanent subscription to '#{email}'"
     end
-    
+
     puts "\nUser details:"
     puts "  Email: #{user.email}"
     puts "  Name: #{user.name}"
@@ -238,20 +238,20 @@ namespace :tiktok_studio do
     puts "  Has Permanent Access: #{user.has_permanent_subscription? ? '✅ Yes' : '❌ No'}"
     puts "  Active Subscriptions: #{user.subscriptions.where(active: true).count}"
   end
-  
+
   desc "List users with permanent subscription access"
-  task :list_permanent_users => :environment do
+  task list_permanent_users: :environment do
     puts "🔍 Users with permanent subscription access:\n\n"
-    
+
     # Users with permanent_subscription flag
     permanent_flag_users = User.where(permanent_subscription: true)
-    
+
     # Users in the permanent emails list
-    permanent_email_users = User.where('LOWER(email) IN (?)', User::PERMANENT_SUBSCRIPTION_EMAILS.map(&:downcase))
-    
+    permanent_email_users = User.where("LOWER(email) IN (?)", User::PERMANENT_SUBSCRIPTION_EMAILS.map(&:downcase))
+
     # Combine and deduplicate
     all_permanent_users = (permanent_flag_users.to_a + permanent_email_users.to_a).uniq
-    
+
     if all_permanent_users.empty?
       puts "❌ No users found with permanent subscription access"
     else
@@ -264,46 +264,46 @@ namespace :tiktok_studio do
       end
     end
   end
-  
+
   private
-  
+
   def check_javascript_syntax
     begin
       js_erb_files = [
-        'app/views/pages/dashboard.html.erb',
-        'app/views/shared/_realtime_stats.html.erb'
+        "app/views/pages/dashboard.html.erb",
+        "app/views/shared/_realtime_stats.html.erb"
       ]
-      
+
       issues = []
-      
+
       js_erb_files.each do |file|
         next unless File.exist?(file)
-        
+
         content = File.read(file)
         lines = content.split("\n")
-        
+
         # Check for common JavaScript syntax issues
         lines.each_with_index do |line, index|
           line_num = index + 1
-          
+
           # Look for JavaScript variable declarations in ERB files
           if line.match?(/\s*(let|const|var)\s+\w+/)
             # Check for redeclaration patterns
             var_name = line.match(/\s*(let|const|var)\s+(\w+)/)[2]
-            
+
             # Count occurrences of this variable declaration
             occurrences = lines.count { |l| l.match?(/\s*(let|const|var)\s+#{Regexp.escape(var_name)}/) }
-            
+
             if occurrences > 1
               issues << "#{file}:#{line_num} - Variable '#{var_name}' declared multiple times (use window.#{var_name} for global scope)"
             end
           end
-          
+
           # Check for common syntax errors
           if line.include?("replaceWith'") && line.include?("'Element'")
             issues << "#{file}:#{line_num} - Possible replaceWith syntax error"
           end
-          
+
           # Check for unclosed script tags
           if line.include?("<script") && !line.include?(">")
             next_lines = lines[(index + 1)..(index + 5)]
@@ -311,18 +311,18 @@ namespace :tiktok_studio do
               issues << "#{file}:#{line_num} - Unclosed script tag"
             end
           end
-          
+
           # Check for Turbo-specific issues
           if line.include?("dashboardInitialized") && !line.include?("window.")
             issues << "#{file}:#{line_num} - Using dashboardInitialized without window scope (may cause redeclaration)"
           end
-          
+
           if line.include?("dropdownInitialized") && !line.include?("window.")
             issues << "#{file}:#{line_num} - Using dropdownInitialized without window scope (may cause redeclaration)"
           end
         end
       end
-      
+
       if issues.empty?
         { status: :pass, details: "No JavaScript syntax issues detected", platform: "JavaScript" }
       else
@@ -332,41 +332,41 @@ namespace :tiktok_studio do
       { status: :fail, details: "Error checking JavaScript syntax: #{e.message}", platform: "JavaScript" }
     end
   end
-  
+
   def check_common_js_errors
     begin
-      erb_files = Dir.glob(['app/views/**/*.html.erb', 'app/views/**/*.js.erb'])
+      erb_files = Dir.glob([ "app/views/**/*.html.erb", "app/views/**/*.js.erb" ])
       issues = []
-      
+
       erb_files.each do |file|
         content = File.read(file)
-        
+
         # Check for Bootstrap dropdown issues
-        if content.include?('bootstrap.Dropdown') && !content.include?('dispose()')
+        if content.include?("bootstrap.Dropdown") && !content.include?("dispose()")
           issues << "#{file} - Bootstrap dropdown without proper cleanup (may get stuck)"
         end
-        
+
         # Check for missing error handling
-        if content.include?('new Chart(') && !content.include?('try') && !content.include?('catch')
+        if content.include?("new Chart(") && !content.include?("try") && !content.include?("catch")
           issues << "#{file} - Chart.js initialization without error handling"
         end
-        
+
         # Check for Turbo-related issues
         if content.include?("addEventListener('turbo:") && !content.include?("addEventListener('turbo:before-")
           issues << "#{file} - Turbo event listeners without cleanup handling"
         end
-        
+
         # Check for potential memory leaks
-        if content.match?(/setInterval\s*\(/) && !content.include?('clearInterval')
+        if content.match?(/setInterval\s*\(/) && !content.include?("clearInterval")
           issues << "#{file} - setInterval without clearInterval (potential memory leak)"
         end
-        
+
         # Check for jQuery conflicts with Turbo
-        if content.include?('$(document).ready') && content.include?('turbo:')
+        if content.include?("$(document).ready") && content.include?("turbo:")
           issues << "#{file} - Mixing jQuery document.ready with Turbo events (may cause conflicts)"
         end
       end
-      
+
       if issues.empty?
         { status: :pass, details: "No common JavaScript issues detected", platform: "JavaScript" }
       else
@@ -390,27 +390,27 @@ namespace :tiktok_studio do
       { status: :fail, details: "Error checking environment: #{e.message}", platform: "Environment" }
     end
   end
-  
+
   def check_required_env_vars
     required_vars = [
-      'TIKTOK_CLIENT_KEY',
-      'TIKTOK_CLIENT_SECRET', 
-      'YOUTUBE_API_KEY',
-      'INSTAGRAM_APP_ID',
-      'INSTAGRAM_APP_SECRET',
-      'TWITTER_API_KEY',
-      'TWITTER_API_SECRET',
-      'FACEBOOK_APP_ID',
-      'FACEBOOK_APP_SECRET',
-      'LINKEDIN_CLIENT_ID',
-      'LINKEDIN_CLIENT_SECRET',
-      'TWITCH_CLIENT_ID',
-      'TWITCH_CLIENT_SECRET'
+      "TIKTOK_CLIENT_KEY",
+      "TIKTOK_CLIENT_SECRET",
+      "YOUTUBE_API_KEY",
+      "INSTAGRAM_APP_ID",
+      "INSTAGRAM_APP_SECRET",
+      "TWITTER_API_KEY",
+      "TWITTER_API_SECRET",
+      "FACEBOOK_APP_ID",
+      "FACEBOOK_APP_SECRET",
+      "LINKEDIN_CLIENT_ID",
+      "LINKEDIN_CLIENT_SECRET",
+      "TWITCH_CLIENT_ID",
+      "TWITCH_CLIENT_SECRET"
     ]
-    
+
     missing_vars = []
     present_vars = []
-    
+
     required_vars.each do |var|
       if ENV[var].present?
         present_vars << var
@@ -418,7 +418,7 @@ namespace :tiktok_studio do
         missing_vars << var
       end
     end
-    
+
     if missing_vars.empty?
       { status: :pass, details: "All #{present_vars.count} environment variables present", platform: "Environment" }
     elsif missing_vars.count < required_vars.count / 2
@@ -429,7 +429,7 @@ namespace :tiktok_studio do
   rescue => e
     { status: :fail, details: "Error checking environment variables: #{e.message}", platform: "Environment" }
   end
-  
+
   def check_database_health
     begin
       ActiveRecord::Base.connection.execute("SELECT 1")
@@ -438,22 +438,22 @@ namespace :tiktok_studio do
       { status: :fail, details: "Database connection failed: #{e.message}", platform: "Database" }
     end
   end
-  
+
   def check_subscriptions
     begin
       total_subs = Subscription.count
       active_subs = Subscription.where(active: true).count
-      
+
       # Check for required fields
-      missing_platform = Subscription.where(platform: [nil, '']).count
+      missing_platform = Subscription.where(platform: [ nil, "" ]).count
       missing_user = Subscription.where(user_id: nil).count
-      missing_auth = Subscription.where(auth_token: [nil, '']).count
-      
+      missing_auth = Subscription.where(auth_token: [ nil, "" ]).count
+
       issues = []
       issues << "#{missing_platform} missing platform" if missing_platform > 0
-      issues << "#{missing_user} orphaned (no user)" if missing_user > 0  
+      issues << "#{missing_user} orphaned (no user)" if missing_user > 0
       issues << "#{missing_auth} missing auth_token" if missing_auth > 0
-      
+
       if issues.empty?
         { status: :pass, details: "#{total_subs} total, #{active_subs} active subscriptions", platform: "Database" }
       else
@@ -463,12 +463,12 @@ namespace :tiktok_studio do
       { status: :fail, details: "Error checking subscriptions: #{e.message}", platform: "Database" }
     end
   end
-  
+
   def check_daily_stats
     begin
       today_stats = DailyStat.where(date: Date.current).count
       total_stats = DailyStat.count
-      
+
       if today_stats > 0
         { status: :pass, details: "#{today_stats} stats for today, #{total_stats} total", platform: "Database" }
       elsif total_stats > 0
@@ -480,10 +480,10 @@ namespace :tiktok_studio do
       { status: :fail, details: "Error checking daily stats: #{e.message}", platform: "Database" }
     end
   end
-  
+
   def check_sidekiq_status
     begin
-      if defined?(Sidekiq) && Object.const_defined?('Sidekiq::Stats')
+      if defined?(Sidekiq) && Object.const_defined?("Sidekiq::Stats")
         # Try to get Sidekiq stats
         stats = Sidekiq::Stats.new
         { status: :pass, details: "Sidekiq running - #{stats.processed} processed, #{stats.failed} failed", platform: "Jobs" }
@@ -500,13 +500,13 @@ namespace :tiktok_studio do
       { status: :warn, details: "Cannot check Sidekiq status: #{e.message}", platform: "Jobs" }
     end
   end
-  
+
   def check_failed_jobs
     begin
-      if defined?(Sidekiq) && Object.const_defined?('Sidekiq::RetrySet') && Object.const_defined?('Sidekiq::DeadSet')
+      if defined?(Sidekiq) && Object.const_defined?("Sidekiq::RetrySet") && Object.const_defined?("Sidekiq::DeadSet")
         retry_set = Sidekiq::RetrySet.new
         dead_set = Sidekiq::DeadSet.new
-        
+
         if retry_set.size == 0 && dead_set.size == 0
           { status: :pass, details: "No failed jobs", platform: "Jobs" }
         else
@@ -523,28 +523,28 @@ namespace :tiktok_studio do
       { status: :warn, details: "Cannot check failed jobs: #{e.message}", platform: "Jobs" }
     end
   end
-  
+
   def check_api_connections
     results = []
-    
+
     # Define service classes and their test methods
     services = {
-      'TikTok' => 'TiktokService',
-      'YouTube' => 'YoutubeService', 
-      'Instagram' => 'InstagramService',
-      'Twitter' => 'TwitterService',
-      'Facebook' => 'FacebookService',
-      'LinkedIn' => 'LinkedinService',
-      'Twitch' => 'TwitchService'
+      "TikTok" => "TiktokService",
+      "YouTube" => "YoutubeService",
+      "Instagram" => "InstagramService",
+      "Twitter" => "TwitterService",
+      "Facebook" => "FacebookService",
+      "LinkedIn" => "LinkedinService",
+      "Twitch" => "TwitchService"
     }
-    
+
     services.each do |platform, service_class|
       begin
         if Object.const_defined?(service_class)
           service = service_class.constantize
-          
+
           # Special handling for YouTube to check Analytics API
-          if platform == 'YouTube'
+          if platform == "YouTube"
             results.concat(check_youtube_api_detailed)
           elsif service.respond_to?(:test_connection)
             test_result = service.test_connection
@@ -561,30 +561,30 @@ namespace :tiktok_studio do
         results << { status: :fail, details: "API test failed: #{e.message}", platform: platform }
       end
     end
-    
+
     results
   end
-  
+
   def check_youtube_api_detailed
     results = []
-    
+
     # Check YouTube Data API v3
     begin
-      api_key = Rails.application.credentials.youtube&.api_key || ENV['YOUTUBE_API_KEY']
-      client_id = Rails.application.credentials.youtube&.client_id || ENV['YOUTUBE_CLIENT_ID']
-      client_secret = Rails.application.credentials.youtube&.client_secret || ENV['YOUTUBE_CLIENT_SECRET']
-      
+      api_key = Rails.application.credentials.youtube&.api_key || ENV["YOUTUBE_API_KEY"]
+      client_id = Rails.application.credentials.youtube&.client_id || ENV["YOUTUBE_CLIENT_ID"]
+      client_secret = Rails.application.credentials.youtube&.client_secret || ENV["YOUTUBE_CLIENT_SECRET"]
+
       if api_key.present? && client_id.present? && client_secret.present?
         # Test Data API v3 connection
-        uri = URI('https://www.googleapis.com/youtube/v3/channels')
-        params = { part: 'snippet', forUsername: 'YouTube', key: api_key }
+        uri = URI("https://www.googleapis.com/youtube/v3/channels")
+        params = { part: "snippet", forUsername: "YouTube", key: api_key }
         uri.query = URI.encode_www_form(params)
-        
+
         http = Net::HTTP.new(uri.host, uri.port)
         http.use_ssl = true
         response = http.get(uri)
-        
-        if response.code == '200'
+
+        if response.code == "200"
           results << { status: :pass, details: "YouTube Data API v3 working", platform: "YouTube Data" }
         else
           results << { status: :fail, details: "YouTube Data API v3 failed (#{response.code})", platform: "YouTube Data" }
@@ -599,21 +599,21 @@ namespace :tiktok_studio do
     rescue => e
       results << { status: :fail, details: "YouTube Data API error: #{e.message}", platform: "YouTube Data" }
     end
-    
+
     # Check YouTube Analytics API status
     begin
-      youtube_subs = Subscription.where(platform: 'youtube', active: true)
-      
+      youtube_subs = Subscription.where(platform: "youtube", active: true)
+
       if youtube_subs.any?
         analytics_enabled = 0
         analytics_available = 0
-        
+
         youtube_subs.each do |sub|
           youtube_service = YoutubeService.new(sub)
           begin
             if youtube_service.respond_to?(:analytics_api_available?) && youtube_service.analytics_api_available?
               analytics_enabled += 1
-              
+
               # Test Analytics API call
               begin
                 analytics_data = youtube_service.get_analytics_data(7.days.ago, Date.current)
@@ -626,7 +626,7 @@ namespace :tiktok_studio do
             Rails.logger.warn "Error checking analytics for subscription #{sub.id}: #{e.message}"
           end
         end
-        
+
         if analytics_enabled > 0
           if analytics_available == analytics_enabled
             results << { status: :pass, details: "Analytics API: #{analytics_enabled}/#{youtube_subs.count} accounts enabled and working", platform: "YouTube Analytics" }
@@ -642,20 +642,20 @@ namespace :tiktok_studio do
     rescue => e
       results << { status: :fail, details: "Analytics API check error: #{e.message}", platform: "YouTube Analytics" }
     end
-    
+
     results
   end
-  
+
   def check_view_health
     begin
-      critical_variables = ['@stats', '@chart_data', '@platform_stats', '@subscriptions']
+      critical_variables = [ "@stats", "@chart_data", "@platform_stats", "@subscriptions" ]
       view_files = [
-        'app/views/pages/dashboard.html.erb',
-        'app/views/shared/_realtime_stats.html.erb'
+        "app/views/pages/dashboard.html.erb",
+        "app/views/shared/_realtime_stats.html.erb"
       ]
-      
+
       issues = []
-      
+
       view_files.each do |file|
         if File.exist?(file)
           content = File.read(file)
@@ -668,25 +668,25 @@ namespace :tiktok_studio do
           issues << "Missing view file: #{file}"
         end
       end
-      
+
       if issues.empty?
         { status: :pass, details: "View files look healthy", platform: "Views" }
       else
-        { status: :warn, details: issues.join('; '), platform: "Views" }
+        { status: :warn, details: issues.join("; "), platform: "Views" }
       end
     rescue => e
       { status: :fail, details: "Error checking views: #{e.message}", platform: "Views" }
     end
   end
-  
+
   def check_routes
     begin
       routes = Rails.application.routes.routes
       route_names = routes.map(&:name).compact
-      
-      required_routes = ['dashboard', 'subscriptions']
+
+      required_routes = [ "dashboard", "subscriptions" ]
       missing_routes = required_routes - route_names
-      
+
       if missing_routes.empty?
         { status: :pass, details: "All critical routes present", platform: "Routes" }
       else
@@ -696,18 +696,18 @@ namespace :tiktok_studio do
       { status: :fail, details: "Error checking routes: #{e.message}", platform: "Routes" }
     end
   end
-  
+
   def check_partials
     begin
       required_partials = [
-        'app/views/shared/_main_data.html.erb',
-        'app/views/shared/_realtime_stats.html.erb', 
-        'app/views/shared/_navbar.html.erb',
-        'app/views/shared/_footer.html.erb'
+        "app/views/shared/_main_data.html.erb",
+        "app/views/shared/_realtime_stats.html.erb",
+        "app/views/shared/_navbar.html.erb",
+        "app/views/shared/_footer.html.erb"
       ]
-      
+
       missing_partials = required_partials.reject { |file| File.exist?(file) }
-      
+
       if missing_partials.empty?
         { status: :pass, details: "All required partials present", platform: "Assets" }
       else
@@ -717,81 +717,81 @@ namespace :tiktok_studio do
       { status: :fail, details: "Error checking partials: #{e.message}", platform: "Assets" }
     end
   end
-  
+
   def check_assets
     begin
       css_files = [
-        'app/assets/stylesheets/application.css',
-        'app/assets/stylesheets/custom.css',
-        'app/assets/stylesheets/multi_platform.css'
+        "app/assets/stylesheets/application.css",
+        "app/assets/stylesheets/custom.css",
+        "app/assets/stylesheets/multi_platform.css"
       ]
-      
+
       js_files = [
-        'app/javascript/application.js',
-        'app/javascript/controllers/application.js',
-        'app/javascript/controllers/index.js',
-        'app/javascript/controllers/hello_controller.js',
-        'app/javascript/controllers/notification_controller.js',
-        'app/javascript/controllers/theme_controller.js',
-        'app/javascript/controllers/platform_controller.js',
-        'app/javascript/controllers/video_controller.js',
-        'app/javascript/controllers/demographics_controller.js'
+        "app/javascript/application.js",
+        "app/javascript/controllers/application.js",
+        "app/javascript/controllers/index.js",
+        "app/javascript/controllers/hello_controller.js",
+        "app/javascript/controllers/notification_controller.js",
+        "app/javascript/controllers/theme_controller.js",
+        "app/javascript/controllers/platform_controller.js",
+        "app/javascript/controllers/video_controller.js",
+        "app/javascript/controllers/demographics_controller.js"
       ]
-      
+
       missing_css = css_files.reject { |file| File.exist?(file) }
       missing_js = js_files.reject { |file| File.exist?(file) }
-      
+
       details = []
       if missing_css.empty?
         details << "All CSS files present"
       else
         details << "Missing CSS: #{missing_css.join(', ')}"
       end
-      
+
       if missing_js.empty?
         details << "All JS controllers present"
       else
         details << "Missing JS: #{missing_js.join(', ')}"
       end
-      
+
       if missing_css.empty? && missing_js.empty?
-        { status: :pass, details: details.join('; '), platform: "Assets" }
+        { status: :pass, details: details.join("; "), platform: "Assets" }
       else
-        { status: :warn, details: details.join('; '), platform: "Assets" }
+        { status: :warn, details: details.join("; "), platform: "Assets" }
       end
     rescue => e
       { status: :fail, details: "Error checking assets: #{e.message}", platform: "Assets" }
     end
   end
-  
+
   def print_check_result(name, status, details)
     status_icon = case status
-                  when :pass then "✅"
-                  when :warn then "⚠️ "
-                  when :fail then "❌"
-                  when :skip then "⏭️ "
-                  else "❓"
-                  end
-    
+    when :pass then "✅"
+    when :warn then "⚠️ "
+    when :fail then "❌"
+    when :skip then "⏭️ "
+    else "❓"
+    end
+
     puts "#{status_icon} #{name}: #{details}"
   end
-  
+
   def print_summary(results)
     puts "\n📊 Summary"
     puts "=" * 50
-    
+
     passed = results.count { |r| r[:status] == :pass }
     warnings = results.count { |r| r[:status] == :warn }
     failed = results.count { |r| r[:status] == :fail }
     skipped = results.count { |r| r[:status] == :skip }
-    
+
     puts "✅ Passed: #{passed}"
     puts "⚠️  Warnings: #{warnings}" if warnings > 0
     puts "❌ Failed: #{failed}" if failed > 0
     puts "⏭️  Skipped: #{skipped}" if skipped > 0
-    
+
     puts "\n" + "=" * 50
-    
+
     if failed > 0
       puts "🚨 CRITICAL ISSUES FOUND - Application may not function properly"
       puts "\nFailed checks:"
@@ -803,7 +803,7 @@ namespace :tiktok_studio do
     else
       puts "🎉 All checks passed - Application appears healthy!"
     end
-    
+
     puts "\nRun 'rails tiktok_studio:debug' again after fixing issues."
     puts ""
   end
@@ -812,16 +812,16 @@ namespace :tiktok_studio do
     begin
       # Check PostHog configuration
       issues = []
-      
+
       # Check if PostHog is properly configured
-      layout_content = File.read('app/views/layouts/application.html.erb')
-      
-      if layout_content.include?('window.posthog')
-        if layout_content.include?('/analytics/track')
+      layout_content = File.read("app/views/layouts/application.html.erb")
+
+      if layout_content.include?("window.posthog")
+        if layout_content.include?("/analytics/track")
           { status: :pass, details: "PostHog configured with local analytics endpoint (CORS-safe)", platform: "PostHog" }
         else
           issues << "PostHog may have CORS issues - consider using local analytics endpoint"
-          { status: :warn, details: issues.join('; '), platform: "PostHog" }
+          { status: :warn, details: issues.join("; "), platform: "PostHog" }
         end
       else
         { status: :warn, details: "PostHog not found in layout - analytics may not be working", platform: "PostHog" }
@@ -835,33 +835,33 @@ namespace :tiktok_studio do
     begin
       # Check analytics controller and routes
       issues = []
-      
+
       # Check if analytics controller has track_event action
-      controller_content = File.read('app/controllers/analytics_controller.rb')
-      unless controller_content.include?('def track_event')
+      controller_content = File.read("app/controllers/analytics_controller.rb")
+      unless controller_content.include?("def track_event")
         issues << "Missing track_event action in AnalyticsController"
       end
-      
+
       # Check routes
-      routes_content = File.read('config/routes.rb')
+      routes_content = File.read("config/routes.rb")
       unless routes_content.include?('post "/analytics/track"') || routes_content.include?("post '/analytics/track'")
         issues << "Missing analytics tracking route"
       end
-      
+
       # Check analytics JavaScript controller
-      if File.exist?('app/javascript/controllers/analytics_controller.js')
-        js_content = File.read('app/javascript/controllers/analytics_controller.js')
-        unless js_content.include?('trackEvent')
+      if File.exist?("app/javascript/controllers/analytics_controller.js")
+        js_content = File.read("app/javascript/controllers/analytics_controller.js")
+        unless js_content.include?("trackEvent")
           issues << "Analytics controller missing trackEvent method"
         end
       else
         issues << "Missing analytics JavaScript controller"
       end
-      
+
       if issues.empty?
         { status: :pass, details: "Analytics tracking properly configured", platform: "Analytics" }
       else
-        { status: :warn, details: issues.join('; '), platform: "Analytics" }
+        { status: :warn, details: issues.join("; "), platform: "Analytics" }
       end
     rescue => e
       { status: :fail, details: "Error checking analytics: #{e.message}", platform: "Analytics" }
@@ -870,11 +870,11 @@ namespace :tiktok_studio do
 
   def check_csp_configuration
     begin
-      csp_content = File.read('config/initializers/content_security_policy.rb')
-      
-      if csp_content.include?('Rails.env.development?')
+      csp_content = File.read("config/initializers/content_security_policy.rb")
+
+      if csp_content.include?("Rails.env.development?")
         { status: :pass, details: "CSP properly configured for development/production", platform: "CSP" }
-      elsif csp_content.include?('policy.script_src')
+      elsif csp_content.include?("policy.script_src")
         { status: :warn, details: "CSP configured but may be too restrictive", platform: "CSP" }
       else
         { status: :skip, details: "CSP not configured", platform: "CSP" }
@@ -887,28 +887,28 @@ namespace :tiktok_studio do
   def check_cors_issues
     begin
       issues = []
-      
+
       # Check for external PostHog domains in application layout
-      layout_content = File.read('app/views/layouts/application.html.erb')
-      
-      external_domains = ['i.posthog.com', 'us-assets.i.posthog.com', 'app.posthog.com']
+      layout_content = File.read("app/views/layouts/application.html.erb")
+
+      external_domains = [ "i.posthog.com", "us-assets.i.posthog.com", "app.posthog.com" ]
       cors_risks = external_domains.select { |domain| layout_content.include?(domain) }
-      
+
       if cors_risks.any?
         issues << "External domains detected: #{cors_risks.join(', ')} (potential CORS issues)"
       end
-      
+
       # Check if using local analytics endpoint
-      if layout_content.include?('/analytics/track')
+      if layout_content.include?("/analytics/track")
         issues << "Using local analytics endpoint (good for avoiding CORS)"
       end
-      
+
       if issues.empty?
         { status: :pass, details: "No obvious CORS issues detected", platform: "CORS" }
-      elsif issues.any? { |i| i.include?('potential CORS') }
-        { status: :warn, details: issues.join('; '), platform: "CORS" }
+      elsif issues.any? { |i| i.include?("potential CORS") }
+        { status: :warn, details: issues.join("; "), platform: "CORS" }
       else
-        { status: :pass, details: issues.join('; '), platform: "CORS" }
+        { status: :pass, details: issues.join("; "), platform: "CORS" }
       end
     rescue => e
       { status: :fail, details: "Error checking CORS: #{e.message}", platform: "CORS" }
@@ -918,33 +918,33 @@ namespace :tiktok_studio do
   def check_performance_issues
     begin
       issues = []
-      
+
       # Check for potential infinite loops in JavaScript
       js_files = [
-        'app/javascript/controllers/analytics_controller.js',
-        'app/javascript/controllers/request_manager_controller.js'
+        "app/javascript/controllers/analytics_controller.js",
+        "app/javascript/controllers/request_manager_controller.js"
       ]
-      
+
       js_files.each do |file|
         if File.exist?(file)
           content = File.read(file)
-          
+
           # Check for recursion guards
-          unless content.include?('recursionGuard') || content.include?('recursion_guard')
+          unless content.include?("recursionGuard") || content.include?("recursion_guard")
             issues << "#{file} may lack recursion protection"
           end
-          
+
           # Check for rate limiting
-          unless content.include?('setTimeout') || content.include?('throttle') || content.include?('debounce')
+          unless content.include?("setTimeout") || content.include?("throttle") || content.include?("debounce")
             issues << "#{file} may lack rate limiting"
           end
         end
       end
-      
+
       if issues.empty?
         { status: :pass, details: "No obvious performance issues detected", platform: "Performance" }
       else
-        { status: :warn, details: issues.join('; '), platform: "Performance" }
+        { status: :warn, details: issues.join("; "), platform: "Performance" }
       end
     rescue => e
       { status: :fail, details: "Error checking performance: #{e.message}", platform: "Performance" }
@@ -954,17 +954,17 @@ namespace :tiktok_studio do
   def check_error_handling
     begin
       issues = []
-      
+
       # Check dashboard for JavaScript error handling
-      dashboard_content = File.read('app/views/pages/dashboard.html.erb')
-      
+      dashboard_content = File.read("app/views/pages/dashboard.html.erb")
+
       # Look for try-catch blocks
       try_catch_count = dashboard_content.scan(/try\s*{/).length
       error_handling_count = dashboard_content.scan(/catch\s*\(/).length
-      
+
       if try_catch_count > 0 && error_handling_count > 0
         { status: :pass, details: "Error handling present in dashboard", platform: "Error Handling" }
-      elsif dashboard_content.include?('console.error') || dashboard_content.include?('console.warn')
+      elsif dashboard_content.include?("console.error") || dashboard_content.include?("console.warn")
         { status: :warn, details: "Some error logging present but limited try-catch", platform: "Error Handling" }
       else
         { status: :warn, details: "Limited error handling in dashboard", platform: "Error Handling" }
@@ -978,7 +978,7 @@ namespace :tiktok_studio do
     begin
       ruby_version = RUBY_VERSION
       details = "Current Ruby version: #{ruby_version}"
-      if Gem::Version.new(ruby_version) >= Gem::Version.new('3.2.0')
+      if Gem::Version.new(ruby_version) >= Gem::Version.new("3.2.0")
         { status: :pass, details: details, platform: "Environment" }
       else
         { status: :warn, details: "#{details} (Ruby version is outdated)", platform: "Environment" }
@@ -991,13 +991,13 @@ namespace :tiktok_studio do
   def check_credentials_setup
     begin
       issues = []
-      
+
       # Check if credentials are set up
       credentials_files = [
-        'config/credentials.yml.enc',
-        'config/master.key'
+        "config/credentials.yml.enc",
+        "config/master.key"
       ]
-      
+
       credentials_files.each do |file|
         if File.exist?(file)
           issues << "Credentials file found: #{file}"
@@ -1005,11 +1005,11 @@ namespace :tiktok_studio do
           issues << "Credentials file missing: #{file}"
         end
       end
-      
+
       if issues.empty?
         { status: :pass, details: "All credentials files present", platform: "Environment" }
       else
-        { status: :warn, details: issues.join('; '), platform: "Environment" }
+        { status: :warn, details: issues.join("; "), platform: "Environment" }
       end
     rescue => e
       { status: :fail, details: "Error checking credentials setup: #{e.message}", platform: "Environment" }
@@ -1019,7 +1019,7 @@ namespace :tiktok_studio do
   def check_master_key
     begin
       # Check if master key file exists and credentials can be read
-      master_key_file = Rails.root.join('config', 'master.key')
+      master_key_file = Rails.root.join("config", "master.key")
       if File.exist?(master_key_file)
         # Try to access credentials to verify master key works
         Rails.application.credentials.secret_key_base
@@ -1035,19 +1035,19 @@ namespace :tiktok_studio do
   def check_stripe_integration
     begin
       issues = []
-      
+
       # Check if Stripe is properly configured
-      stripe_config_file = 'config/initializers/stripe.rb'
+      stripe_config_file = "config/initializers/stripe.rb"
       if File.exist?(stripe_config_file)
         issues << "Stripe configuration file found: #{stripe_config_file}"
       else
         issues << "Stripe configuration file missing: #{stripe_config_file}"
       end
-      
+
       if issues.empty?
         { status: :pass, details: "Stripe integration properly configured", platform: "Stripe" }
       else
-        { status: :warn, details: issues.join('; '), platform: "Stripe" }
+        { status: :warn, details: issues.join("; "), platform: "Stripe" }
       end
     rescue => e
       { status: :fail, details: "Error checking Stripe integration: #{e.message}", platform: "Stripe" }
@@ -1058,18 +1058,18 @@ namespace :tiktok_studio do
     begin
       # Check Stripe connection
       issues = []
-      
+
       # Check if Stripe is connected
       if Stripe.api_key.present?
         issues << "Stripe connected"
       else
         issues << "Stripe not connected"
       end
-      
+
       if issues.empty?
         { status: :pass, details: "Stripe connection successful", platform: "Stripe" }
       else
-        { status: :warn, details: issues.join('; '), platform: "Stripe" }
+        { status: :warn, details: issues.join("; "), platform: "Stripe" }
       end
     rescue => e
       { status: :fail, details: "Error checking Stripe connection: #{e.message}", platform: "Stripe" }
@@ -1080,18 +1080,18 @@ namespace :tiktok_studio do
     begin
       # Check if migrations are up to date
       issues = []
-      
+
       # Check for pending migrations using Rails migration status
       pending_migrations = ActiveRecord::Migrator.open(ActiveRecord::Base.connection.migration_context.migrations_paths).pending_migrations
-      
+
       if pending_migrations.any?
         issues << "#{pending_migrations.count} pending migrations"
       end
-      
+
       if issues.empty?
         { status: :pass, details: "All migrations up to date", platform: "Database" }
       else
-        { status: :warn, details: issues.join('; '), platform: "Database" }
+        { status: :warn, details: issues.join("; "), platform: "Database" }
       end
     rescue => e
       # Simple fallback - just check if database is accessible
@@ -1126,19 +1126,19 @@ namespace :tiktok_studio do
   def check_devise_setup
     begin
       issues = []
-      
+
       # Check if Devise is properly configured
-      devise_config_file = 'config/initializers/devise.rb'
+      devise_config_file = "config/initializers/devise.rb"
       if File.exist?(devise_config_file)
         issues << "Devise configuration file found: #{devise_config_file}"
       else
         issues << "Devise configuration file missing: #{devise_config_file}"
       end
-      
+
       if issues.empty?
         { status: :pass, details: "Devise integration properly configured", platform: "Devise" }
       else
-        { status: :warn, details: issues.join('; '), platform: "Devise" }
+        { status: :warn, details: issues.join("; "), platform: "Devise" }
       end
     rescue => e
       { status: :fail, details: "Error checking Devise setup: #{e.message}", platform: "Devise" }
@@ -1148,19 +1148,19 @@ namespace :tiktok_studio do
   def check_oauth_configuration
     begin
       issues = []
-      
+
       # Check if OAuth is properly configured
-      oauth_config_file = 'config/initializers/oauth.rb'
+      oauth_config_file = "config/initializers/oauth.rb"
       if File.exist?(oauth_config_file)
         issues << "OAuth configuration file found: #{oauth_config_file}"
       else
         issues << "OAuth configuration file missing: #{oauth_config_file}"
       end
-      
+
       if issues.empty?
         { status: :pass, details: "OAuth integration properly configured", platform: "OAuth" }
       else
-        { status: :warn, details: issues.join('; '), platform: "OAuth" }
+        { status: :warn, details: issues.join("; "), platform: "OAuth" }
       end
     rescue => e
       { status: :fail, details: "Error checking OAuth setup: #{e.message}", platform: "OAuth" }
@@ -1170,19 +1170,19 @@ namespace :tiktok_studio do
   def check_deployment_readiness
     begin
       issues = []
-      
+
       # Check if deployment is ready
-      deployment_config_file = 'config/deploy.rb'
+      deployment_config_file = "config/deploy.rb"
       if File.exist?(deployment_config_file)
         issues << "Deployment configuration file found: #{deployment_config_file}"
       else
         issues << "Deployment configuration file missing: #{deployment_config_file}"
       end
-      
+
       if issues.empty?
         { status: :pass, details: "Deployment ready", platform: "Deployment" }
       else
-        { status: :warn, details: issues.join('; '), platform: "Deployment" }
+        { status: :warn, details: issues.join("; "), platform: "Deployment" }
       end
     rescue => e
       { status: :fail, details: "Error checking deployment readiness: #{e.message}", platform: "Deployment" }
@@ -1192,19 +1192,19 @@ namespace :tiktok_studio do
   def check_heroku_config
     begin
       issues = []
-      
+
       # Check if Heroku is properly configured
-      heroku_config_file = 'config/heroku.rb'
+      heroku_config_file = "config/heroku.rb"
       if File.exist?(heroku_config_file)
         issues << "Heroku configuration file found: #{heroku_config_file}"
       else
         issues << "Heroku configuration file missing: #{heroku_config_file}"
       end
-      
+
       if issues.empty?
         { status: :pass, details: "Heroku integration properly configured", platform: "Heroku" }
       else
-        { status: :warn, details: issues.join('; '), platform: "Heroku" }
+        { status: :warn, details: issues.join("; "), platform: "Heroku" }
       end
     rescue => e
       { status: :fail, details: "Error checking Heroku setup: #{e.message}", platform: "Heroku" }
@@ -1214,29 +1214,29 @@ namespace :tiktok_studio do
   def check_file_permissions
     begin
       issues = []
-      
+
       # Check file permissions
       file_permissions = {
-        'app/views' => { mode: 0o755 },
-        'app/controllers' => { mode: 0o755 },
-        'app/models' => { mode: 0o755 },
-        'app/helpers' => { mode: 0o755 },
-        'app/assets' => { mode: 0o755 },
-        'app/javascript' => { mode: 0o755 },
-        'config' => { mode: 0o755 },
-        'lib' => { mode: 0o755 },
-        'public' => { mode: 0o755 },
-        'storage' => { mode: 0o755 }
+        "app/views" => { mode: 0o755 },
+        "app/controllers" => { mode: 0o755 },
+        "app/models" => { mode: 0o755 },
+        "app/helpers" => { mode: 0o755 },
+        "app/assets" => { mode: 0o755 },
+        "app/javascript" => { mode: 0o755 },
+        "config" => { mode: 0o755 },
+        "lib" => { mode: 0o755 },
+        "public" => { mode: 0o755 },
+        "storage" => { mode: 0o755 }
       }
-      
+
       file_permissions.each do |directory, permissions|
         issues << "#{directory} - Incorrect file permissions" unless File.stat(directory).mode.to_s(8)[-4..-1] == permissions[:mode].to_s(8)[-4..-1]
       end
-      
+
       if issues.empty?
         { status: :pass, details: "All file permissions correct", platform: "File System" }
       else
-        { status: :warn, details: issues.join('; '), platform: "File System" }
+        { status: :warn, details: issues.join("; "), platform: "File System" }
       end
     rescue => e
       { status: :fail, details: "Error checking file permissions: #{e.message}", platform: "File System" }
@@ -1246,17 +1246,17 @@ namespace :tiktok_studio do
   def check_log_files
     begin
       issues = []
-      
+
       # Check log file permissions
-      log_files = Dir.glob('log/*.log')
+      log_files = Dir.glob("log/*.log")
       log_files.each do |file|
-        issues << "#{file} - Incorrect file permissions" unless File.stat(file).mode.to_s(8)[-4..-1] == '644'
+        issues << "#{file} - Incorrect file permissions" unless File.stat(file).mode.to_s(8)[-4..-1] == "644"
       end
-      
+
       if issues.empty?
         { status: :pass, details: "All log files have correct permissions", platform: "File System" }
       else
-        { status: :warn, details: issues.join('; '), platform: "File System" }
+        { status: :warn, details: issues.join("; "), platform: "File System" }
       end
     rescue => e
       { status: :fail, details: "Error checking log file permissions: #{e.message}", platform: "File System" }
@@ -1266,9 +1266,9 @@ namespace :tiktok_studio do
   def print_recommendations(results)
     puts "\n🚀 Recommendations"
     puts "=" * 50
-    
+
     # Add your recommendations logic here
-    
+
     puts "\n" + "=" * 50
   end
-end 
+end

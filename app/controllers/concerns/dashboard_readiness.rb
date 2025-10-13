@@ -37,4 +37,3 @@ module DashboardReadiness
     }
   end
 end
-

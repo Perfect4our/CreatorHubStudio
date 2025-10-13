@@ -36,57 +36,57 @@ class YoutubeChannelSnapshot < ApplicationRecord
   # ============================================================================
   # ASSOCIATIONS
   # ============================================================================
-  
+
   belongs_to :user
   belongs_to :subscription
-  
+
   # ============================================================================
   # VALIDATIONS
   # ============================================================================
-  
+
   validates :user, presence: true
   validates :subscription, presence: true
   validates :channel_id, presence: true
   validates :cumulative_views, presence: true, numericality: { greater_than_or_equal_to: 0 }
   validates :snapshot_at, presence: true
-  
+
   # Optional: Validate that cumulative values are non-negative when present
   validates :cumulative_subscribers, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
   validates :video_count, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
-  
+
   # Optional: Validate source is one of expected values
   validates :source, inclusion: { in: %w[data_api analytics_api], allow_blank: true }
-  
+
   # ============================================================================
   # SCOPES
   # ============================================================================
-  
+
   # Order snapshots by most recent first
   # Usage: YoutubeChannelSnapshot.recent
   scope :recent, -> { order(snapshot_at: :desc) }
-  
+
   # Get snapshots for a specific subscription
   # Usage: YoutubeChannelSnapshot.for_subscription(123)
   scope :for_subscription, ->(subscription_id) { where(subscription_id: subscription_id) }
-  
+
   # Get snapshots within a date range (inclusive)
   # Usage: YoutubeChannelSnapshot.for_date_range(7.days.ago, Date.current)
   scope :for_date_range, ->(start_date, end_date) {
     where(snapshot_at: start_date.beginning_of_day..end_date.end_of_day)
   }
-  
+
   # Get snapshots from the public Data API (not Analytics API)
   # Usage: YoutubeChannelSnapshot.from_data_api
-  scope :from_data_api, -> { where(source: 'data_api') }
-  
+  scope :from_data_api, -> { where(source: "data_api") }
+
   # Get snapshots from a specific channel ID
   # Usage: YoutubeChannelSnapshot.for_channel('UCxxxxx')
   scope :for_channel, ->(channel_id) { where(channel_id: channel_id) }
-  
+
   # ============================================================================
   # CLASS METHODS
   # ============================================================================
-  
+
   # Get the most recent snapshot for a subscription
   # Returns: YoutubeChannelSnapshot or nil
   #
@@ -96,7 +96,7 @@ class YoutubeChannelSnapshot < ApplicationRecord
   def self.latest_for_subscription(subscription_id)
     for_subscription(subscription_id).recent.first
   end
-  
+
   # Get snapshots for a specific day (any time during that day)
   # Returns: ActiveRecord::Relation
   #
@@ -105,25 +105,25 @@ class YoutubeChannelSnapshot < ApplicationRecord
   def self.for_day(date)
     where(snapshot_at: date.beginning_of_day..date.end_of_day)
   end
-  
+
   # Get the most recent snapshot before a specific time
   # Returns: YoutubeChannelSnapshot or nil
   #
   # Example:
   #   snapshot = YoutubeChannelSnapshot.latest_before(1.day.ago, subscription_id: 123)
   def self.latest_before(time, subscription_id: nil)
-    scope = where('snapshot_at < ?', time).recent
+    scope = where("snapshot_at < ?", time).recent
     scope = scope.for_subscription(subscription_id) if subscription_id
     scope.first
   end
-  
+
   # Get daily snapshots for a date range (one per day, most recent for each day)
   # Returns: Hash with Date keys and YoutubeChannelSnapshot values
   #
   # Example:
   #   daily = YoutubeChannelSnapshot.daily_snapshots_for_range(
-  #     7.days.ago.to_date, 
-  #     Date.current, 
+  #     7.days.ago.to_date,
+  #     Date.current,
   #     subscription_id: 123
   #   )
   #   # => { Date.current => #<YoutubeChannelSnapshot>, ... }
@@ -131,21 +131,21 @@ class YoutubeChannelSnapshot < ApplicationRecord
     snapshots = for_subscription(subscription_id)
                 .for_date_range(start_date, end_date)
                 .order(snapshot_at: :desc)
-    
+
     # Group by date and take the most recent snapshot for each day
     snapshots_by_date = {}
     snapshots.each do |snapshot|
       date = snapshot.snapshot_at.to_date
       snapshots_by_date[date] ||= snapshot
     end
-    
+
     snapshots_by_date
   end
-  
+
   # ============================================================================
   # INSTANCE METHODS
   # ============================================================================
-  
+
   # Calculate daily growth metrics compared to a previous snapshot
   # Returns: Hash with growth metrics
   #
@@ -166,7 +166,7 @@ class YoutubeChannelSnapshot < ApplicationRecord
   #   today = YoutubeChannelSnapshot.latest_for_subscription(123)
   #   yesterday = YoutubeChannelSnapshot.latest_before(1.day.ago, subscription_id: 123)
   #   growth = today.calculate_daily_growth_from(yesterday)
-  #   
+  #
   #   if growth[:valid]
   #     puts "Views gained: #{growth[:views_gained]}"
   #     puts "Subscribers gained: #{growth[:subscribers_gained]}"
@@ -182,10 +182,10 @@ class YoutubeChannelSnapshot < ApplicationRecord
         days_between: nil,
         daily_view_rate: nil,
         valid: false,
-        error: 'Invalid previous snapshot'
+        error: "Invalid previous snapshot"
       }
     end
-    
+
     # Ensure previous snapshot is actually earlier
     if previous_snapshot.snapshot_at >= snapshot_at
       return {
@@ -195,37 +195,37 @@ class YoutubeChannelSnapshot < ApplicationRecord
         days_between: nil,
         daily_view_rate: nil,
         valid: false,
-        error: 'Previous snapshot must be earlier than current snapshot'
+        error: "Previous snapshot must be earlier than current snapshot"
       }
     end
-    
+
     # Calculate time difference in days (with decimal precision)
     days_between = (snapshot_at - previous_snapshot.snapshot_at) / 1.day
-    
+
     # Calculate view growth
     views_gained = cumulative_views - previous_snapshot.cumulative_views
-    
+
     # Calculate subscriber growth (handle nil values)
     subscribers_gained = if cumulative_subscribers && previous_snapshot.cumulative_subscribers
                           cumulative_subscribers - previous_snapshot.cumulative_subscribers
-                        else
+    else
                           nil
-                        end
-    
+    end
+
     # Calculate video count change (handle nil values)
     videos_added = if video_count && previous_snapshot.video_count
                     video_count - previous_snapshot.video_count
-                  else
+    else
                     nil
-                  end
-    
+    end
+
     # Calculate daily view rate (views per day)
     daily_view_rate = if days_between > 0
                        (views_gained.to_f / days_between).round(2)
-                     else
+    else
                        0.0
-                     end
-    
+    end
+
     {
       views_gained: views_gained,
       subscribers_gained: subscribers_gained,
@@ -235,7 +235,7 @@ class YoutubeChannelSnapshot < ApplicationRecord
       valid: true
     }
   end
-  
+
   # Check if this snapshot is fresh (taken recently)
   # Returns: Boolean
   #
@@ -248,7 +248,7 @@ class YoutubeChannelSnapshot < ApplicationRecord
   def fresh?(threshold: 6.hours)
     snapshot_at > threshold.ago
   end
-  
+
   # Get a human-readable summary of this snapshot
   # Returns: String
   #
@@ -256,22 +256,22 @@ class YoutubeChannelSnapshot < ApplicationRecord
   #   snapshot.summary
   #   # => "1,234,567 views | 12,345 subscribers | 123 videos (captured 2 hours ago)"
   def summary
-    parts = ["#{cumulative_views.to_s.reverse.gsub(/(\d{3})(?=\d)/, '\\1,').reverse} views"]
+    parts = [ "#{cumulative_views.to_s.reverse.gsub(/(\d{3})(?=\d)/, '\\1,').reverse} views" ]
     parts << "#{cumulative_subscribers.to_s.reverse.gsub(/(\d{3})(?=\d)/, '\\1,').reverse} subscribers" if cumulative_subscribers
     parts << "#{video_count} videos" if video_count
-    
+
     time_ago = Time.current - snapshot_at
     time_ago_text = if time_ago < 1.hour
                      "#{(time_ago / 60).round} minutes ago"
-                   elsif time_ago < 1.day
+    elsif time_ago < 1.day
                      "#{(time_ago / 1.hour).round} hours ago"
-                   else
+    else
                      "#{(time_ago / 1.day).round} days ago"
-                   end
-    
+    end
+
     "#{parts.join(' | ')} (captured #{time_ago_text})"
   end
-  
+
   # Check if this snapshot belongs to the same channel as another
   # Returns: Boolean
   #
@@ -282,4 +282,3 @@ class YoutubeChannelSnapshot < ApplicationRecord
     channel_id == other_snapshot.channel_id
   end
 end
-

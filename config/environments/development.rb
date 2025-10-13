@@ -21,7 +21,7 @@ Rails.application.configure do
     config.action_controller.perform_caching = true
     config.action_controller.enable_fragment_cache_logging = true
     config.public_file_server.headers = { "cache-control" => "public, max-age=#{2.days.to_i}" }
-    
+
     # Use Redis for development caching when enabled for better performance testing
     config.cache_store = :redis_cache_store, {
       url: ENV["REDIS_URL"] || "redis://localhost:6379/1",
@@ -92,7 +92,7 @@ Rails.application.configure do
   config.hosts << /.*\.ngrok\.io/
   config.hosts << "localhost"
   config.hosts << "127.0.0.1"
-  
+
   # For development, disable host authorization completely to allow any tunnel/proxy
   config.hosts.clear
 
