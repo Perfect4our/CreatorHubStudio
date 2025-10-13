@@ -37,16 +37,41 @@ if ! heroku apps:info $APP_NAME &> /dev/null; then
     heroku addons:create heroku-redis:essential-0 --app $APP_NAME
     
     echo "⚙️  Setting environment variables..."
+    
+    # Check if master.key exists
+    if [ ! -f "config/master.key" ]; then
+        echo "❌ config/master.key not found. Cannot deploy without it."
+        exit 1
+    fi
+    
+    # Check if required ENV vars are set
+    if [ -z "$SECRET_KEY_BASE" ]; then
+        echo "⚠️  SECRET_KEY_BASE not set. Generating one..."
+        SECRET_KEY_BASE=$(rails secret)
+    fi
+    
+    MASTER_KEY=$(cat config/master.key)
+    
     heroku config:set \
         RAILS_ENV=production \
         RACK_ENV=production \
-        RAILS_MASTER_KEY=ad5ab364558fc7e7ad801d64cbbe3aed \
-        SECRET_KEY_BASE=ef6572c2e7298dd1777b74dc58a19afe93cb8763a57ec22dd0d334912c87bd5c4ea40ce1d9d4da3ee01e062e3a0755691857134e92e6aff22864ecfb98567807 \
-                  YOUTUBE_API_KEY=YOUR_YOUTUBE_API_KEY_HERE \
-        YOUTUBE_CLIENT_ID=YOUR_YOUTUBE_CLIENT_ID_HERE \
-YOUTUBE_CLIENT_SECRET=YOUR_YOUTUBE_CLIENT_SECRET_HERE \
+        RAILS_MASTER_KEY="$MASTER_KEY" \
+        SECRET_KEY_BASE="$SECRET_KEY_BASE" \
         HEROKU_APP_NAME=$APP_NAME \
         --app $APP_NAME
+    
+    echo "✅ Base environment variables set"
+    echo "⚠️  IMPORTANT: Set these additional variables manually in Heroku dashboard:"
+    echo "   - YOUTUBE_API_KEY"
+    echo "   - YOUTUBE_CLIENT_ID"
+    echo "   - YOUTUBE_CLIENT_SECRET"
+    echo "   - GOOGLE_CLIENT_ID"
+    echo "   - GOOGLE_CLIENT_SECRET"
+    echo "   - STRIPE_SECRET_KEY"
+    echo "   - STRIPE_PUBLISHABLE_KEY"
+    echo "   - OPENAI_API_KEY"
+    echo ""
+    read -p "Press Enter once you've set these variables in Heroku dashboard..."
 else
     echo "📱 Using existing Heroku app '$APP_NAME'"
 fi

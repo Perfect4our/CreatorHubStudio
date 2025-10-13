@@ -13,8 +13,9 @@ if ENV['RAILS_ENV'] == 'production' && (ARGV.include?('db:prepare') || ARGV.incl
   
   if missing_vars.any?
     puts "⚠️  Missing required environment variables: #{missing_vars.join(', ')}"
-    puts "Setting fallback values..."
-    ENV['SECRET_KEY_BASE'] ||= 'ef6572c2e7298dd1777b74dc58a19afe93cb8763a57ec22dd0d334912c87bd5c4ea40ce1d9d4da3ee01e062e3a0755691857134e92e6aff22864ecfb98567807'
+    puts "⚠️  Please set SECRET_KEY_BASE in Heroku config vars"
+    puts "   Generate one with: rails secret"
+    exit 1
   end
 end
 
