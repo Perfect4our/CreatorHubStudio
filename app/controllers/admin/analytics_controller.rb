@@ -43,7 +43,7 @@ class Admin::AnalyticsController < ApplicationController
     @total_users = User.count
     @recent_signups = User.where(created_at: @start_date..@end_date).count
     @active_subscriptions = User.where.not(stripe_customer_id: nil).count
-    @total_videos = TikTokVideo.count
+    @total_videos = YoutubeVideo.count
     @total_subscriptions = Subscription.count
     @recent_activity = recent_activity_feed
     @signup_growth = calculate_signup_growth
