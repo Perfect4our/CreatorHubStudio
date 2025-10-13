@@ -1,4 +1,4 @@
-if defined?(Bullet)
+if defined?(Bullet) && Rails.env.development?
   Bullet.enable = true
   Bullet.alert = false  # Disable browser alert popups
   Bullet.bullet_logger = true
