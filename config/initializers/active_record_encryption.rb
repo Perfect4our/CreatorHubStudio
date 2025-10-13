@@ -5,14 +5,21 @@
 # This file intentionally does not set keys. Rails will read from credentials/ENV.
 
 Rails.application.config.to_prepare do
-  creds = Rails.application.credentials
-  configured = creds.dig(:active_record_encryption, :primary_key).present? &&
-               creds.dig(:active_record_encryption, :deterministic_key).present? &&
-               creds.dig(:active_record_encryption, :key_derivation_salt).present?
+  # Skip encryption check in test environment
+  next if Rails.env.test?
 
-  if configured
-    Rails.logger.info("[AR Encryption] ActiveRecord::Encryption configured")
-  else
-    Rails.logger.info("[AR Encryption] No encryption keys configured; encrypted attributes will not function in prod until set")
+  begin
+    creds = Rails.application.credentials
+    configured = creds.dig(:active_record_encryption, :primary_key).present? &&
+                 creds.dig(:active_record_encryption, :deterministic_key).present? &&
+                 creds.dig(:active_record_encryption, :key_derivation_salt).present?
+
+    if configured
+      Rails.logger.info("[AR Encryption] ActiveRecord::Encryption configured")
+    else
+      Rails.logger.info("[AR Encryption] No encryption keys configured; encrypted attributes will not function in prod until set")
+    end
+  rescue => e
+    Rails.logger.warn("[AR Encryption] Could not check encryption configuration: #{e.message}")
   end
 end
