@@ -26,8 +26,12 @@ if Rails.env.production?
   
   # Also ensure secret_key_base is always available
   unless Rails.application.config.secret_key_base.present?
-    Rails.application.config.secret_key_base = ENV['SECRET_KEY_BASE'] || 
-      'ef6572c2e7298dd1777b74dc58a19afe93cb8763a57ec22dd0d334912c87bd5c4ea40ce1d9d4da3ee01e062e3a0755691857134e92e6aff22864ecfb98567807'
+    if ENV['SECRET_KEY_BASE'].present?
+      Rails.application.config.secret_key_base = ENV['SECRET_KEY_BASE']
+    else
+      Rails.logger.error "🚨 SECRET_KEY_BASE not configured! Set it in Heroku config vars."
+      raise "SECRET_KEY_BASE environment variable is required for production"
+    end
   end
   
   Rails.logger.info "🔐 Credentials safety initialized for production deployment"

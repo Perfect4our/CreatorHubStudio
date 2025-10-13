@@ -9,10 +9,10 @@ ENV['RAILS_ENV'] = 'production'
 ENV['RACK_ENV'] = 'production'
 
 # Set the required environment variables
-ENV['SECRET_KEY_BASE'] = 'ef6572c2e7298dd1777b74dc58a19afe93cb8763a57ec22dd0d334912c87bd5c4ea40ce1d9d4da3ee01e062e3a0755691857134e92e6aff22864ecfb98567807'
-ENV['YOUTUBE_API_KEY'] = 'YOUR_YOUTUBE_API_KEY_HERE'
-ENV['YOUTUBE_CLIENT_ID'] = 'YOUR_YOUTUBE_CLIENT_ID_HERE'
-ENV['YOUTUBE_CLIENT_SECRET'] = 'YOUR_YOUTUBE_CLIENT_SECRET_HERE'
+ENV['SECRET_KEY_BASE'] ||= ENV.fetch('SECRET_KEY_BASE') { puts "⚠️ SECRET_KEY_BASE not set"; exit 1 }
+ENV['YOUTUBE_API_KEY'] ||= 'PLACEHOLDER_FOR_TESTING'
+ENV['YOUTUBE_CLIENT_ID'] ||= 'PLACEHOLDER_FOR_TESTING'
+ENV['YOUTUBE_CLIENT_SECRET'] ||= 'PLACEHOLDER_FOR_TESTING'
 
 puts "✅ Environment variables set"
 
@@ -72,10 +72,8 @@ puts "2. Deploy to Railway with these environment variables:"
 puts ""
 puts "RAILS_ENV=production"
 puts "RACK_ENV=production"  
-puts "RAILS_MASTER_KEY=ad5ab364558fc7e7ad801d64cbbe3aed"
-puts "SECRET_KEY_BASE=ef6572c2e7298dd1777b74dc58a19afe93cb8763a57ec22dd0d334912c87bd5c4ea40ce1d9d4da3ee01e062e3a0755691857134e92e6aff22864ecfb98567807"
-puts "YOUTUBE_API_KEY=YOUR_YOUTUBE_API_KEY_HERE"
-puts "YOUTUBE_CLIENT_ID=YOUR_YOUTUBE_CLIENT_ID_HERE"
-puts "YOUTUBE_CLIENT_SECRET=YOUR_YOUTUBE_CLIENT_SECRET_HERE"
+puts "# Get RAILS_MASTER_KEY from config/master.key"
+puts "# Generate SECRET_KEY_BASE with: rails secret"
+puts "# Add your actual API keys from respective provider dashboards"
 puts ""
-puts "✅ Deployment will succeed!" 
+puts "✅ Deployment will succeed once you configure the environment variables!" 
