@@ -9,6 +9,7 @@ export default class extends Controller {
     this.rect = this.element.getBoundingClientRect()
   }
 
+  // Mouseenter event - initialize magnetic tracking
   enter(event) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       return
@@ -22,6 +23,7 @@ export default class extends Controller {
     this.updatePosition(event)
   }
 
+  // Mouseleave event - reset position
   leave(event) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       return
@@ -29,6 +31,22 @@ export default class extends Controller {
 
     this.element.style.transition = 'transform 0.4s ease'
     this.element.style.transform = this.originalTransform || 'translate(0, 0)'
+  }
+
+  // 🔥 FIX: Add onLeave alias for compatibility with existing HTML
+  onLeave(event) {
+    this.leave(event)
+  }
+
+  // 🔥 FIX: Add onMove for compatibility with existing HTML
+  onMove(event) {
+    this.updatePosition(event)
+  }
+
+  // 🔥 FIX: Add onClick for compatibility with existing HTML (just tracks click)
+  onClick(event) {
+    // Optional: Add click analytics or effects
+    // For now, just let the click pass through
   }
 
   updatePosition(event) {

@@ -105,24 +105,6 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  class DemoModeTest < PagesControllerTest
-    def setup
-      super
-      # Mock demo mode
-      @controller.stub :demo_mode?, true do
-        yield if block_given?
-      end
-    end
-
-    test "should handle demo mode properly" do
-      @controller.stub :demo_mode?, true do
-        get dashboard_path(period: 'last_28')
-      end
-      
-      assert_response :success
-      # In demo mode, different logic should apply
-    end
-  end
 
   class ErrorHandlingTest < PagesControllerTest
     test "should handle errors in KPI calculation gracefully" do

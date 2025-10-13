@@ -81,10 +81,71 @@
   border-radius: 12px;
 }
 
-/* KPI Cards Skeleton (if needed) */
+/* KPI Cards Skeleton - Shimmer Animation */
 .kpi-skeleton {
-  min-height: 120px;
-  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+/* Skeleton Elements */
+.kpi-skeleton .skeleton-label {
+  height: 12px;
+  width: 60%;
+  background: linear-gradient(90deg, #e0e0e0 25%, #f0f0f0 50%, #e0e0e0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: 4px;
+}
+
+.kpi-skeleton .skeleton-value {
+  height: 32px;
+  width: 80%;
+  background: linear-gradient(90deg, #e0e0e0 25%, #f0f0f0 50%, #e0e0e0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: 4px;
+  margin: 4px 0;
+}
+
+.kpi-skeleton .skeleton-change {
+  height: 16px;
+  width: 40%;
+  background: linear-gradient(90deg, #e0e0e0 25%, #f0f0f0 50%, #e0e0e0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: 4px;
+  margin-top: 4px;
+}
+
+.kpi-skeleton .skeleton-status {
+  height: 16px;
+  width: 50%;
+  background: linear-gradient(90deg, #e0e0e0 25%, #f0f0f0 50%, #e0e0e0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: 4px;
+  margin-top: 4px;
+}
+
+/* Dark theme skeleton */
+[data-theme="dark"] .kpi-skeleton .skeleton-label,
+[data-theme="dark"] .kpi-skeleton .skeleton-value,
+[data-theme="dark"] .kpi-skeleton .skeleton-change,
+[data-theme="dark"] .kpi-skeleton .skeleton-status {
+  background: linear-gradient(90deg, #2a2a3e 25%, #3a3a4e 50%, #2a2a3e 75%);
+  background-size: 200% 100%;
+}
+
+/* Shimmer animation */
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
 }
 
 /* ================================

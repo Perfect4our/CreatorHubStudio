@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Admin Feedback Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="<%= form_authenticity_token %>">
+  <%= csrf_meta_tags %>
+  <%= csp_meta_tag %>
+  
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      margin: 0;
+      padding: 20px;
+      background: #f8fafc;
+      color: #1e293b;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    .header {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      text-align: center;
+    }
+    .stat-value {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #3b82f6;
+    }
+    .stat-label {
+      color: #64748b;
+      font-size: 0.875rem;
+      margin-top: 4px;
+    }
+    .filters {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    .filter-group {
+      display: flex;
+      gap: 15px;
+      flex-wrap: wrap;
+    }
+    .filter-btn {
+      padding: 8px 16px;
+      border: 1px solid #d1d5db;
+      background: white;
+      border-radius: 8px;
+      text-decoration: none;
+      color: #374151;
+      transition: all 0.2s;
+    }
+    .filter-btn:hover, .filter-btn.active {
+      background: #3b82f6;
+      color: white;
+      border-color: #3b82f6;
+    }
+    .feedback-list {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      overflow: hidden;
+    }
+    .feedback-item {
+      padding: 20px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .feedback-item:last-child {
+      border-bottom: none;
+    }
+    .feedback-header {
+      display: flex;
+      justify-content: between;
+      align-items: flex-start;
+      margin-bottom: 10px;
+    }
+    .feedback-title {
+      font-size: 1.125rem;
+      font-weight: 600;
+      color: #1e293b;
+      margin: 0 0 5px 0;
+    }
+    .feedback-meta {
+      display: flex;
+      gap: 15px;
+      font-size: 0.875rem;
+      color: #64748b;
+      margin-bottom: 10px;
+    }
+    .feedback-type {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .type-feature {
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
+    .type-bug {
+      background: #fee2e2;
+      color: #dc2626;
+    }
+    .type-general {
+      background: #d1fae5;
+      color: #059669;
+    }
+    .status {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .status-submitted {
+      background: #fef3c7;
+      color: #d97706;
+    }
+    .status-in_review {
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
+    .status-completed {
+      background: #d1fae5;
+      color: #059669;
+    }
+    .status-rejected {
+      background: #fee2e2;
+      color: #dc2626;
+    }
+    .feedback-description {
+      color: #475569;
+      line-height: 1.5;
+      margin-top: 10px;
+    }
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: #64748b;
+    }
+    .empty-state-icon {
+      font-size: 3rem;
+      margin-bottom: 15px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>📝 Admin Feedback Dashboard</h1>
+      <p>Manage and review all user feedback submissions</p>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats">
+      <div class="stat-card">
+        <div class="stat-value"><%= @stats[:total] %></div>
+        <div class="stat-label">Total Feedback</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value"><%= @stats[:pending] %></div>
+        <div class="stat-label">Pending Review</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value"><%= @stats[:feature_requests] %></div>
+        <div class="stat-label">Feature Requests</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value"><%= @stats[:bug_reports] %></div>
+        <div class="stat-label">Bug Reports</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value"><%= @stats[:general_feedback] %></div>
+        <div class="stat-label">General Feedback</div>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="filters">
+      <div class="filter-group">
+        <%= link_to "All", admin_feedback_index_path, class: "filter-btn #{'active' if params[:type].blank?}" %>
+        <%= link_to "💡 Feature Requests", admin_feedback_index_path(type: 'feature_request'), class: "filter-btn #{'active' if params[:type] == 'feature_request'}" %>
+        <%= link_to "🐛 Bug Reports", admin_feedback_index_path(type: 'bug_report'), class: "filter-btn #{'active' if params[:type] == 'bug_report'}" %>
+        <%= link_to "💬 General", admin_feedback_index_path(type: 'general_feedback'), class: "filter-btn #{'active' if params[:type] == 'general_feedback'}" %>
+        <span style="border-left: 1px solid #d1d5db; height: 32px; margin: 0 10px;"></span>
+        <%= link_to "📝 Submitted", admin_feedback_index_path(status: 'submitted'), class: "filter-btn #{'active' if params[:status] == 'submitted'}" %>
+        <%= link_to "👀 In Review", admin_feedback_index_path(status: 'in_review'), class: "filter-btn #{'active' if params[:status] == 'in_review'}" %>
+        <%= link_to "✅ Completed", admin_feedback_index_path(status: 'completed'), class: "filter-btn #{'active' if params[:status] == 'completed'}" %>
+      </div>
+    </div>
+
+    <!-- Feedback List -->
+    <div class="feedback-list">
+      <% if @feedback_items.any? %>
+        <% @feedback_items.each do |feedback| %>
+          <div class="feedback-item">
+            <div class="feedback-header">
+              <div style="flex: 1;">
+                <h3 class="feedback-title"><%= feedback.title %></h3>
+                <div class="feedback-meta">
+                  <span class="feedback-type type-<%= feedback.feedback_type.gsub('_', '') %>">
+                    <%= feedback.feedback_type.humanize %>
+                  </span>
+                  <span class="status status-<%= feedback.status %>">
+                    <%= feedback.status.humanize %>
+                  </span>
+                  <span>👤 <%= feedback.user.email %></span>
+                  <span>📅 <%= feedback.created_at.strftime("%b %d, %Y at %I:%M %p") %></span>
+                  <% if feedback.feedback_type == 'feature_request' && feedback.priority %>
+                    <span>🔥 Priority: <%= feedback.priority.humanize %></span>
+                  <% end %>
+                  <% if feedback.feedback_type == 'general_feedback' && feedback.rating %>
+                    <span>⭐ Rating: <%= feedback.rating %>/5</span>
+                  <% end %>
+                </div>
+              </div>
+            </div>
+            
+            <div class="feedback-description">
+              <%= simple_format(feedback.description.to_s.truncate(300)) %>
+            </div>
+
+            <% if feedback.feedback_type == 'bug_report' && feedback.screenshot_url %>
+              <div style="margin-top: 15px;">
+                <button onclick="viewScreenshot('<%= feedback.screenshot_url %>')" style="background: #3b82f6; color: white; padding: 8px 16px; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; margin-right: 10px;">
+                  📸 View Screenshot
+                </button>
+              </div>
+            <% end %>
+            
+            <div style="margin-top: 15px; display: flex; gap: 10px; align-items: center;">
+              <% unless feedback.status == 'completed' %>
+                <button onclick="markComplete(<%= feedback.id %>)" style="background: #22c55e; color: white; padding: 8px 16px; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500;">
+                  ✅ Mark Complete
+                </button>
+              <% end %>
+              
+              <button onclick="deleteFeedback(<%= feedback.id %>)" style="background: #ef4444; color: white; padding: 8px 16px; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500;">
+                🗑️ Delete
+              </button>
+              
+              <% if feedback.status == 'completed' %>
+                <span style="background: #d1fae5; color: #059669; padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600;">
+                  ✅ COMPLETED
+                </span>
+              <% end %>
+            </div>
+          </div>
+        <% end %>
+      <% else %>
+        <div class="empty-state">
+          <div class="empty-state-icon">📭</div>
+          <h3>No feedback submissions yet</h3>
+          <p>User feedback will appear here when submitted through the feedback system.</p>
+        </div>
+      <% end %>
+    </div>
+  </div>
+
+  <!-- Screenshot Modal -->
+  <div id="screenshotModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000; padding: 20px; box-sizing: border-box;">
+    <div style="position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;">
+      <button onclick="closeScreenshot()" style="position: absolute; top: 20px; right: 20px; background: white; border: none; border-radius: 50%; width: 40px; height: 40px; cursor: pointer; font-size: 20px; z-index: 1001;">×</button>
+      <img id="screenshotImage" src="" style="max-width: 90%; max-height: 90%; object-fit: contain; border-radius: 8px; box-shadow: 0 8px 32px rgba(0,0,0,0.5);">
+    </div>
+  </div>
+
+  <script>
+    function viewScreenshot(url) {
+      const modal = document.getElementById('screenshotModal');
+      const image = document.getElementById('screenshotImage');
+      image.src = url;
+      modal.style.display = 'block';
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeScreenshot() {
+      const modal = document.getElementById('screenshotModal');
+      modal.style.display = 'none';
+      document.body.style.overflow = 'auto';
+    }
+
+    // Close modal when clicking outside the image
+    document.getElementById('screenshotModal').addEventListener('click', function(e) {
+      if (e.target === this) {
+        closeScreenshot();
+      }
+    });
+
+    // Close modal with Escape key
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') {
+        closeScreenshot();
+      }
+    });
+
+    function markComplete(feedbackId) {
+      if (!confirm('Mark this feedback as completed?')) return;
+      
+      fetch(`/admin/feedback/${feedbackId}/mark_complete`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+        }
+      })
+      .then(response => response.json())
+      .then(data => {
+        if (data.success) {
+          location.reload();
+        } else {
+          alert('Failed to update status: ' + data.message);
+        }
+      })
+      .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred while updating the status');
+      });
+    }
+
+    function deleteFeedback(feedbackId) {
+      if (!confirm('Are you sure you want to permanently delete this feedback? This action cannot be undone.')) return;
+      
+      fetch(`/admin/feedback/${feedbackId}/delete_feedback`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+        }
+      })
+      .then(response => response.json())
+      .then(data => {
+        if (data.success) {
+          location.reload();
+        } else {
+          alert('Failed to delete feedback: ' + data.message);
+        }
+      })
+      .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred while deleting the feedback');
+      });
+    }
+  </script>
+</body>
+</html>

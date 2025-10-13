@@ -178,30 +178,6 @@
         </div>
       </div>
 
-      <% if current_user.email == "creatorhub@demo.com" %>
-        <div class="row mt-4">
-          <div class="col-12">
-            <div class="card">
-              <div class="card-header d-flex justify-content-between align-items-center">
-                <span>Demo Mode</span>
-                <%= form_with url: toggle_demo_mode_settings_path, method: :post, local: true, class: "m-0 p-0" do %>
-                  <div class="form-check form-switch mb-0">
-                    <input class="form-check-input" type="checkbox" name="demo_mode" id="demoModeSwitch" <%= current_user.demo_mode ? 'checked' : '' %> onchange="this.form.submit();">
-                    <label class="form-check-label" for="demoModeSwitch">
-                      <%= current_user.demo_mode ? 'Demo ON' : 'Demo OFF' %>
-                    </label>
-                  </div>
-                <% end %>
-              </div>
-              <div class="card-body">
-                <p class="mb-0">
-                  Toggle between real and demo data mode. This will affect all analytics, linked accounts, and dashboards.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      <% end %>
     </div>
   </div>
 </div>

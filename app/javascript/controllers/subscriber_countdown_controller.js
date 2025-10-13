@@ -8,19 +8,22 @@ export default class extends Controller {
 
   connect() {
     console.log("📅 Subscriber countdown controller connected")
-    this.updateTimer()
     
-    // Update every second
-    this.intervalId = setInterval(() => {
+    // Only start if we have a timer target
+    if (this.hasTimerTarget) {
       this.updateTimer()
-    }, 1000)
+      
+      // Update every second
+      this.intervalId = setInterval(() => {
+        this.updateTimer()
+      }, 1000)
+    } else {
+      console.warn("📅 No timer target found - countdown will not display")
+    }
     
-    // Listen for job completion broadcasts
-    this.setupActionCableConnection()
-    
-    // Listen for channel change events (like platform insights does)
-    this.boundHandleChannelChange = this.handleChannelChange.bind(this)
-    document.addEventListener('dashboard:channel-changed', this.boundHandleChannelChange)
+    // Listen for subscriber count updates
+    this.boundHandleSubscriberUpdate = this.handleSubscriberUpdate.bind(this)
+    document.addEventListener('subscriber-count-updated', this.boundHandleSubscriberUpdate)
     
     // Listen for dashboard refresh events
     this.boundHandleRefresh = this.handleRefresh.bind(this)
@@ -32,13 +35,8 @@ export default class extends Controller {
       clearInterval(this.intervalId)
     }
     
-    // Clean up ActionCable subscription
-    if (this.subscription) {
-      this.subscription.unsubscribe()
-    }
-    
     // Clean up event listeners
-    document.removeEventListener('dashboard:channel-changed', this.boundHandleChannelChange)
+    document.removeEventListener('subscriber-count-updated', this.boundHandleSubscriberUpdate)
     document.removeEventListener('dashboard:refresh', this.boundHandleRefresh)
   }
 
@@ -53,6 +51,19 @@ export default class extends Controller {
         // Job should run soon or is overdue
         this.timerTarget.textContent = "updating..."
         this.timerTarget.className = "text-warning"
+        
+        // Trigger job started event for subscriber controller
+        if (!this.jobStartTriggered) {
+          this.jobStartTriggered = true
+          console.log("📅 Triggering subscriber job start event")
+          document.dispatchEvent(new CustomEvent('subscribers:job-started'))
+          
+          // Reset flag after 5 minutes
+          setTimeout(() => {
+            this.jobStartTriggered = false
+          }, 300000)
+        }
+        
         return
       }
 
@@ -82,42 +93,18 @@ export default class extends Controller {
   }
 
   calculateNextJobRun() {
-    // Job runs every 15 minutes
-    const JOB_INTERVAL_MS = 15 * 60 * 1000 // 15 minutes in milliseconds
+    // Job runs every hour at the top of the hour (XX:00:00)
+    // As configured in sidekiq_scheduler.yml: "0 * * * *"
+    const now = new Date()
+    const nextRun = new Date(now)
     
-    if (this.lastUpdateValue && this.lastUpdateValue !== '') {
-      // If we have a last update time, calculate from that
-      const lastUpdate = new Date(this.lastUpdateValue)
-      const nextRun = new Date(lastUpdate.getTime() + JOB_INTERVAL_MS)
-      
-      console.log("📅 Last update:", lastUpdate.toLocaleTimeString())
-      console.log("📅 Next run:", nextRun.toLocaleTimeString())
-      
-      return nextRun
-    } else {
-      // If no last update, assume next run is within 15 minutes
-      const now = new Date()
-      const currentMinute = now.getMinutes()
-      
-      // Find the next 15-minute interval (0, 15, 30, 45)
-      const nextInterval = Math.ceil((currentMinute + 1) / 15) * 15
-      const nextRun = new Date(now)
-      
-      if (nextInterval >= 60) {
-        // Next hour
-        nextRun.setHours(nextRun.getHours() + 1)
-        nextRun.setMinutes(0)
-      } else {
-        nextRun.setMinutes(nextInterval)
-      }
-      
-      nextRun.setSeconds(0)
-      nextRun.setMilliseconds(0)
-      
-      console.log("📅 Estimated next run (no last update):", nextRun.toLocaleTimeString())
-      
-      return nextRun
-    }
+    // Set to next top of hour
+    nextRun.setHours(nextRun.getHours() + 1)
+    nextRun.setMinutes(0)
+    nextRun.setSeconds(0)
+    nextRun.setMilliseconds(0)
+    
+    return nextRun
   }
 
   // Method to manually trigger update (called when job actually runs)
@@ -127,60 +114,28 @@ export default class extends Controller {
     this.updateTimer()
   }
 
-  // Handle channel change events (like platform insights)
-  handleChannelChange(event) {
-    console.log("📅 Channel changed:", event.detail)
-    // When channel changes, the page will be refreshed with new data
-    // The timer will automatically pick up the new lastUpdateValue from the server
-    // No additional action needed here as the page refresh handles it
+  // Handle subscriber count manual updates
+  handleSubscriberUpdate(event) {
+    console.log("📅 Subscriber count updated:", event.detail)
+    // When manual edit happens, show brief message
+    if (this.hasTimerTarget && event.detail.manually_set) {
+      const originalText = this.timerTarget.textContent
+      const originalClass = this.timerTarget.className
+      
+      this.timerTarget.textContent = "Edited"
+      this.timerTarget.className = "text-warning"
+      
+      setTimeout(() => {
+        this.updateTimer() // Return to countdown
+      }, 2000)
+    }
   }
 
   // Handle dashboard refresh events
   handleRefresh(event) {
     console.log("📅 Dashboard refresh triggered")
-    // When dashboard refreshes, timer data will be updated
-    // No additional action needed as page refresh handles it
-  }
-
-  setupActionCableConnection() {
-    try {
-      // Check if ActionCable is available
-      if (typeof window.App === 'undefined' || !window.App.cable) {
-        console.log("📅 ActionCable not available, countdown will work without real-time updates")
-        return
-      }
-
-      // Subscribe to subscriber countdown channel
-      this.subscription = window.App.cable.subscriptions.create("SubscriberCountdownChannel", {
-        received: (data) => {
-          console.log("📅 Received broadcast:", data)
-          
-          if (data.type === 'job_completed') {
-            // Update last update time and reset timer
-            this.lastUpdateValue = data.timestamp
-            this.updateTimer()
-            
-            // Show brief "Updated!" message
-            const originalText = this.timerTarget.textContent
-            this.timerTarget.textContent = "Updated!"
-            this.timerTarget.className = "text-success"
-            
-            setTimeout(() => {
-              this.updateTimer() // Return to normal countdown
-            }, 2000)
-          }
-        },
-        
-        connected: () => {
-          console.log("📅 Connected to subscriber countdown channel")
-        },
-        
-        disconnected: () => {
-          console.log("📅 Disconnected from subscriber countdown channel")
-        }
-      })
-    } catch (error) {
-      console.warn("📅 Could not setup ActionCable connection:", error)
+    if (this.hasTimerTarget) {
+      this.updateTimer()
     }
   }
 }

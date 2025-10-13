@@ -1,6 +1,14 @@
+require 'timeout'
+
 class SubscriptionsController < ApplicationController
+  include OauthSyncSession
+  
   before_action :authenticate_user!
   before_action :set_subscription, only: [:destroy]
+  
+  # Idempotent: if this filter is added twice, the method will short-circuit
+  # when it sees orchestrated=1 or an existing sync_session_id in the redirect URL.
+  after_action :append_sync_session_to_oauth_redirect, only: [:youtube_callback]
   
   def index
     @subscriptions = current_user.subscriptions.active.order(:platform, :account_name)
@@ -34,8 +42,7 @@ class SubscriptionsController < ApplicationController
       if @subscription.save
         # Start the background job to fetch data based on platform
         case @subscription.platform
-        when 'tiktok'
-          FetchTikTokDataJob.perform_async(@subscription.id)
+        # TikTok support removed
         when 'youtube'
           FetchYoutubeAnalyticsJob.perform_async(@subscription.id)
         end
@@ -45,61 +52,97 @@ class SubscriptionsController < ApplicationController
         render :new, status: :unprocessable_entity
       end
     else
-      # OAuth callback - determine platform and redirect
-      platform = params[:platform] || 'tiktok'
-      case platform
-      when 'tiktok'
-        if params[:code].present?
-          tiktok_callback
-        else
-          tiktok_oauth_start
-        end
-      when 'youtube'
-        youtube_oauth_start
-      else
-        redirect_to subscriptions_path, alert: "Unsupported platform: #{platform}"
-      end
+      # OAuth callback - TikTok support removed, only YouTube supported
+      youtube_oauth_start
     end
   end
   
   def youtube_oauth_start
     # Start YouTube OAuth flow - redirect to Google
     begin
-      youtube_service = YoutubeService.new
+      # Check if Analytics API is requested (default to true for better UX)
+      analytics_enabled = params[:analytics] != 'false'
       
-      # Debug: Check if we have proper credentials
-      Rails.logger.info "YouTube OAuth Start - Client ID present: #{ENV['YOUTUBE_CLIENT_ID'].present?}"
+      # Log OAuth start
+      YoutubeConnectionLogger.log_oauth_start(current_user.id, analytics_enabled: analytics_enabled)
       
-      unless ENV['YOUTUBE_CLIENT_ID'].present?
-        Rails.logger.error "YouTube OAuth Error: Missing YOUTUBE_CLIENT_ID environment variable"
+      # Enhanced environment validation
+      unless ENV['YOUTUBE_CLIENT_ID'].present? && ENV['YOUTUBE_CLIENT_SECRET'].present?
+        Rails.logger.error "[YouTube::OAuth::Start] Missing required environment variables"
         redirect_to subscriptions_path, alert: "YouTube integration is not properly configured. Please contact support."
         return
       end
       
+      # Validate redirect URI format
       redirect_uri = request.base_url + auth_youtube_callback_path
-      Rails.logger.info "YouTube OAuth Start - Redirect URI: #{redirect_uri}"
+      unless redirect_uri.start_with?('https://') || Rails.env.development?
+        Rails.logger.error "[YouTube::OAuth::Start] Invalid redirect URI: #{redirect_uri}"
+        redirect_to subscriptions_path, alert: "Invalid redirect configuration. Please contact support."
+        return
+      end
       
-      # Check if Analytics API is requested
-      analytics_enabled = params[:analytics] == 'true'
+      # Initialize service with timeout protection
+      youtube_service = YoutubeService.new
+      
+      # Generate OAuth URL with enhanced error handling
       oauth_url = youtube_service.oauth_url(redirect_uri, analytics_enabled)
       
-      Rails.logger.info "YouTube OAuth Start - Generated OAuth URL: #{oauth_url}"
+      # Validate generated URL
+      unless oauth_url.present? && oauth_url.start_with?('https://accounts.google.com/')
+        Rails.logger.error "[YouTube::OAuth::Start] Invalid OAuth URL generated: #{oauth_url}"
+        redirect_to subscriptions_path, alert: "Failed to generate authentication URL. Please try again."
+        return
+      end
+      
+      Rails.logger.info "[YouTube::OAuth::Start] Redirecting to Google OAuth: #{oauth_url[0..100]}..."
       redirect_to oauth_url, allow_other_host: true
+      
+    rescue Timeout::Error => e
+      Rails.logger.error "[YouTube::OAuth::Start] Timeout error: #{e.message}"
+      redirect_to subscriptions_path, alert: "Connection timeout. Please check your internet connection and try again."
     rescue => e
-      Rails.logger.error "YouTube OAuth start error: #{e.message}"
-      Rails.logger.error "YouTube OAuth start backtrace: #{e.backtrace.first(5).join('\n')}"
-      redirect_to subscriptions_path, alert: "Failed to start YouTube authentication: #{e.message}. Please try again."
+      Rails.logger.error "[YouTube::OAuth::Start] Unexpected error: #{e.class.name} - #{e.message}"
+      Rails.logger.error "[YouTube::OAuth::Start] Backtrace: #{e.backtrace.first(10).join('\n')}"
+      redirect_to subscriptions_path, alert: "Failed to start YouTube authentication. Please try again or contact support if the problem persists."
     end
   end
   
   def youtube_callback
     # Handle YouTube OAuth callback (when user returns from Google)
     # GOAL: INSTANT redirect to dashboard - NO job enqueueing here
+    connection_start_time = Time.current
+    
     begin
-      youtube_service = YoutubeService.new
+      # Log callback start with comprehensive details
+      YoutubeConnectionLogger.log_oauth_callback_start(
+        current_user.id,
+        has_code: params[:code].present?,
+        has_error: params[:error].present?,
+        error_type: params[:error]
+      )
       
-      Rails.logger.info "[YouTube::OAuth::Callback] Starting callback for user ##{current_user.id}"
-      Rails.logger.info "[YouTube::OAuth::Callback] Authorization code present: #{params[:code].present?}"
+      # Handle OAuth errors from Google
+      if params[:error].present?
+        error_description = params[:error_description] || params[:error]
+        Rails.logger.error "[YouTube::OAuth::Callback] OAuth error from Google: #{error_description}"
+        
+        case params[:error]
+        when 'access_denied'
+          redirect_to subscriptions_path, alert: "YouTube authorization was cancelled. Please try again if you'd like to connect your account."
+        else
+          redirect_to subscriptions_path, alert: "YouTube authorization failed: #{error_description}. Please try again."
+        end
+        return
+      end
+      
+      unless params[:code].present?
+        Rails.logger.error "[YouTube::OAuth::Callback] No authorization code received"
+        redirect_to subscriptions_path, alert: "YouTube authorization was not completed. Please try again."
+        return
+      end
+      
+      # Initialize service with timeout protection
+      youtube_service = YoutubeService.new
       
       if params[:code].present?
         # User authorized and Google sent back auth code
@@ -107,7 +150,15 @@ class SubscriptionsController < ApplicationController
         Rails.logger.info "[YouTube::OAuth::Callback] Redirect URI: #{redirect_uri}"
         
         # Exchange code for token - this is the ONLY synchronous operation
+        token_exchange_start = Time.current
         token_data = youtube_service.exchange_code_for_token(params[:code], redirect_uri)
+        token_exchange_duration = Time.current - token_exchange_start
+        
+        YoutubeConnectionLogger.log_token_exchange(
+          current_user.id,
+          success: true,
+          duration: token_exchange_duration
+        )
         Rails.logger.info "[YouTube::OAuth::Callback] Token exchange successful - expires in #{token_data['expires_in']} seconds"
         
         # Determine if Analytics API is available based on granted scopes
@@ -121,7 +172,15 @@ class SubscriptionsController < ApplicationController
         # Discover channels immediately - this is fast and necessary for proper data structure
         Rails.logger.info "[YouTube::OAuth::Callback] Discovering channels for immediate setup..."
         
+        channel_discovery_start = Time.current
         all_channels = youtube_service.get_all_channels_info(token_data['access_token'])
+        channel_discovery_duration = Time.current - channel_discovery_start
+        
+        YoutubeConnectionLogger.log_channel_discovery(
+          current_user.id,
+          channels_found: all_channels.size,
+          duration: channel_discovery_duration
+        )
         Rails.logger.info "[YouTube::OAuth::Callback] Found #{all_channels.size} channels for user ##{current_user.id}"
         
         if all_channels.empty?
@@ -179,8 +238,8 @@ class SubscriptionsController < ApplicationController
           
           subscription.save!
           
-          # Clear cache for fresh data after connection/reconnection
-          YoutubeDailyMetricsService.clear_channel_cache(subscription) if subscription.platform == 'youtube'
+          # Clear ALL user cache for fresh data after connection/reconnection
+          clear_all_user_cache(current_user) if subscription.platform == 'youtube'
           
           if is_new_subscription
             created_subscriptions << subscription
@@ -221,196 +280,81 @@ class SubscriptionsController < ApplicationController
         end
         message += " Analytics API enabled!" if has_analytics_scope
         
-        Rails.logger.info "[YouTube::OAuth::Callback] 🚀 Redirecting to dashboard immediately - jobs will be enqueued there"
-        redirect_to dashboard_path(channel: primary_subscription.id), notice: message
+        connection_duration = Time.current - connection_start_time
+        
+        # Log successful OAuth completion
+        YoutubeConnectionLogger.log_oauth_completion(
+          current_user.id,
+          success: true,
+          channels_connected: all_subscriptions.count,
+          duration: connection_duration
+        )
+        
+        Rails.logger.info "[YouTube::OAuth::Callback] 🚀 Connection completed in #{connection_duration.round(2)}s - redirecting to dashboard"
+        redirect_to dashboard_path(channel: primary_subscription.id, status: 'loading_youtube'), notice: message
       else
-        # No code parameter - authorization was cancelled or failed
-        Rails.logger.error "[YouTube::OAuth::Callback] No authorization code received - user cancelled or OAuth failed"
-        redirect_to subscriptions_path, alert: "YouTube authorization was cancelled or failed. Please try again."
+        # This shouldn't happen due to earlier validation, but handle gracefully
+        Rails.logger.error "[YouTube::OAuth::Callback] Unexpected: No authorization code in final processing"
+        redirect_to subscriptions_path, alert: "YouTube authorization was not completed. Please try again."
       end
-    rescue => e
-      Rails.logger.error "[YouTube::OAuth::Callback] Error: #{e.class.name} - #{e.message}"
-      Rails.logger.error "[YouTube::OAuth::Callback] Backtrace: #{e.backtrace.first(5).join('\n')}"
       
-      # Graceful fallback to demo mode if enabled
-      if ENV['DEMO_MODE'] == 'true'
-        Rails.logger.info "[YouTube::OAuth::Callback] Falling back to demo mode"
-        redirect_to dashboard_path, notice: "Connected to YouTube demo account (Demo Mode)."
+    rescue Timeout::Error => e
+      connection_duration = Time.current - connection_start_time
+      YoutubeConnectionLogger.log_oauth_completion(
+        current_user.id,
+        success: false,
+        duration: connection_duration,
+        error: "Timeout: #{e.message}"
+      )
+      Rails.logger.error "[YouTube::OAuth::Callback] Timeout error: #{e.message}"
+      redirect_to subscriptions_path, alert: "Connection timeout during YouTube setup. Please check your internet connection and try again."
+      
+    rescue JSON::ParserError => e
+      Rails.logger.error "[YouTube::OAuth::Callback] JSON parsing error: #{e.message}"
+      redirect_to subscriptions_path, alert: "Invalid response from YouTube. Please try again or contact support if the problem persists."
+      
+    rescue Net::HTTPError, Net::HTTPBadResponse => e
+      Rails.logger.error "[YouTube::OAuth::Callback] HTTP error: #{e.message}"
+      redirect_to subscriptions_path, alert: "Network error connecting to YouTube. Please check your connection and try again."
+      
+    rescue ActiveRecord::RecordInvalid => e
+      Rails.logger.error "[YouTube::OAuth::Callback] Database validation error: #{e.message}"
+      redirect_to subscriptions_path, alert: "Failed to save YouTube connection. Please try again or contact support."
+      
+    rescue => e
+      connection_duration = Time.current - connection_start_time
+      
+      # Log comprehensive error details
+      YoutubeConnectionLogger.log_oauth_completion(
+        current_user.id,
+        success: false,
+        duration: connection_duration,
+        error: "#{e.class.name}: #{e.message}"
+      )
+      
+      Rails.logger.error "[YouTube::OAuth::Callback] Unexpected error after #{connection_duration.round(2)}s: #{e.class.name} - #{e.message}"
+      Rails.logger.error "[YouTube::OAuth::Callback] Backtrace: #{e.backtrace.first(10).join('\n')}"
+      
+      # Enhanced error message based on error type
+      error_message = case e.message
+      when /SSL_connect/, /certificate verify failed/
+        "SSL connection error. Please check your internet connection and try again."
+      when /timeout/i
+        "Connection timeout. Please try again with a stable internet connection."
+      when /unauthorized/i, /invalid_grant/
+        "Authorization expired or invalid. Please try connecting again."
       else
-        redirect_to subscriptions_path, alert: "Failed to connect YouTube account: #{e.message}. Please try again."
+        "Failed to connect YouTube account. Please try again or contact support if the problem persists."
       end
+      
+      redirect_to subscriptions_path, alert: error_message
     end
   end
 
 
   
-  def tiktok_oauth_start
-    # Start TikTok OAuth flow - redirect to TikTok
-    begin
-      tiktok_service = TiktokService.new
-      
-      # Debug: Check if we have proper credentials
-      Rails.logger.info "TikTok OAuth Start - Client ID present: #{ENV['TIKTOK_CLIENT_ID'].present?}"
-      
-      unless ENV['TIKTOK_CLIENT_ID'].present?
-        Rails.logger.error "TikTok OAuth Error: Missing TIKTOK_CLIENT_ID environment variable"
-        redirect_to subscriptions_path, alert: "TikTok integration is not properly configured. Please contact support."
-        return
-      end
-      
-      redirect_uri = request.base_url + auth_tiktok_callback_path
-      Rails.logger.info "TikTok OAuth Start - Redirect URI: #{redirect_uri}"
-      
-      oauth_url = tiktok_service.oauth_url(redirect_uri)
-      
-      Rails.logger.info "TikTok OAuth Start - Generated OAuth URL: #{oauth_url}"
-      redirect_to oauth_url, allow_other_host: true
-    rescue => e
-      Rails.logger.error "TikTok OAuth start error: #{e.message}"
-      Rails.logger.error "TikTok OAuth start backtrace: #{e.backtrace.first(5).join('\n')}"
-      redirect_to subscriptions_path, alert: "Failed to start TikTok authentication: #{e.message}. Please try again."
-    end
-  end
-  
-  def tiktok_callback
-    # Handle TikTok OAuth callback (when user returns from TikTok)
-    begin
-      tiktok_service = TiktokService.new
-      
-      # Debug: Check if we have proper credentials
-      Rails.logger.info "TikTok OAuth Callback - Client ID present: #{ENV['TIKTOK_CLIENT_ID'].present?}"
-      Rails.logger.info "TikTok OAuth Callback - Client Secret present: #{ENV['TIKTOK_CLIENT_SECRET'].present?}"
-      Rails.logger.info "TikTok OAuth Callback - Code parameter: #{params[:code].present?}"
-      Rails.logger.info "TikTok OAuth Callback - State parameter: #{params[:state].present?}"
-      
-      if params[:code].present?
-        # Verify state parameter to prevent CSRF attacks
-        if params[:state].present? && Rails.cache.read("tiktok_oauth_state_#{params[:state]}")
-          Rails.cache.delete("tiktok_oauth_state_#{params[:state]}")
-          
-          # User authorized and TikTok sent back auth code
-          redirect_uri = request.base_url + auth_tiktok_callback_path
-          Rails.logger.info "TikTok OAuth Callback - Redirect URI: #{redirect_uri}"
-          
-          begin
-            token_data = tiktok_service.exchange_code_for_token(params[:code], redirect_uri, params[:state])
-            Rails.logger.info "TikTok OAuth Callback - Token exchange successful"
-            
-            # Get user information
-            user_info = tiktok_service.get_user_info(token_data['access_token'])
-            Rails.logger.info "TikTok OAuth Callback - User info: #{user_info.inspect}"
-            
-            # Check if we already have this TikTok account
-            existing = current_user.subscriptions.active.find_by(platform: 'tiktok', channel_id: user_info[:open_id])
-            
-            if existing
-              # Update the existing subscription
-              existing.update!(
-                auth_token: token_data['access_token'],
-                refresh_token: token_data['refresh_token'],
-                expires_at: Time.current + token_data['expires_in'].seconds,
-                scope: token_data['scope'],
-                account_name: user_info[:display_name],
-                active: true
-              )
-
-              # TikTok analytics data will be fetched by FetchTikTokDataJob
-              
-              # Refresh TikTok data immediately
-              begin
-                FetchTikTokDataJob.new.perform(existing.id)
-              rescue => e
-                Rails.logger.error "Failed to refresh TikTok data immediately: #{e.message}"
-                FetchTikTokDataJob.perform_async(existing.id)
-              end
-              
-              redirect_to dashboard_path(platform: 'tiktok'), notice: "TikTok account reconnected successfully."
-            else
-              # Create a new subscription
-              subscription = current_user.subscriptions.create!(
-                tiktok_uid: user_info[:open_id],
-                channel_id: user_info[:open_id],
-                account_name: user_info[:display_name],
-                account_username: user_info[:display_name],
-                auth_token: token_data['access_token'],
-                refresh_token: token_data['refresh_token'],
-                expires_at: Time.current + token_data['expires_in'].seconds,
-                scope: token_data['scope'],
-                platform: 'tiktok',
-                active: true,
-                enable_realtime: true
-              )
-              
-              # Track platform connection server-side (critical event)
-              PosthogService.track_platform_connection(
-                user: current_user,
-                platform: 'tiktok',
-                connection_type: 'api',
-                success: true
-              )
-              
-              # Create initial analytics snapshot to avoid validation errors
-              create_initial_snapshot(subscription)
-              
-              # Start fetching TikTok data immediately (since Sidekiq may not be running)
-              begin
-                FetchTikTokDataJob.new.perform(subscription.id)
-              rescue => e
-                Rails.logger.error "Failed to fetch TikTok data immediately: #{e.message}"
-                # Fallback to background job if available
-                FetchTikTokDataJob.perform_async(subscription.id)
-              end
-              
-              redirect_to dashboard_path(platform: 'tiktok'), notice: "TikTok account connected successfully! Real-time analytics enabled."
-            end
-          rescue => api_error
-            Rails.logger.error "TikTok API error during callback: #{api_error.message}"
-            
-            # Fallback to mock data if API fails
-            Rails.logger.info "Falling back to mock TikTok data due to API error"
-            
-            mock_response = {
-              access_token: "mock_access_token_#{Time.now.to_i}",
-              refresh_token: "mock_refresh_token_#{Time.now.to_i}",
-              expires_in: 86400,
-              scope: "user.info.basic,video.list",
-              open_id: "tiktok_#{current_user.id}_#{Time.now.to_i}"
-            }
-            
-            subscription = current_user.subscriptions.create!(
-              tiktok_uid: mock_response[:open_id],
-              channel_id: mock_response[:open_id],
-              account_name: "TikTok Creator",
-              account_username: "@tiktok_creator",
-              auth_token: mock_response[:access_token],
-              refresh_token: mock_response[:refresh_token],
-              expires_at: Time.current + mock_response[:expires_in].seconds,
-              scope: mock_response[:scope],
-              platform: 'tiktok',
-              active: true,
-              enable_realtime: true
-            )
-            
-            create_initial_snapshot(subscription)
-            FetchTikTokDataJob.perform_async(subscription.id)
-            
-            redirect_to dashboard_path(platform: 'tiktok'), notice: "TikTok account connected successfully! (Demo mode - API unavailable)"
-          end
-        else
-          Rails.logger.error "TikTok OAuth Callback - Invalid or missing state parameter"
-          redirect_to subscriptions_path, alert: "TikTok authorization failed: Invalid state parameter. Please try again."
-        end
-      else
-        # No code parameter - this shouldn't happen in callback, but handle gracefully
-        Rails.logger.error "TikTok OAuth Callback - No authorization code received"
-        redirect_to subscriptions_path, alert: "TikTok authorization was not completed. Please try again."
-      end
-    rescue => e
-      Rails.logger.error "TikTok callback error: #{e.message}"
-      Rails.logger.error "TikTok callback backtrace: #{e.backtrace.first(5).join('\n')}"
-      redirect_to subscriptions_path, alert: "Failed to connect TikTok account: #{e.message}. Please try again."
-    end
-  end
+  # TikTok OAuth methods removed - TikTok support discontinued
+  # All TikTok-related OAuth functionality has been removed from the application
 
   def destroy
     platform_name = @subscription.platform
@@ -499,7 +443,28 @@ class SubscriptionsController < ApplicationController
   end
   
   private
-  
+
+  def clear_all_user_cache(user)
+    # Clear ALL cache entries for this user (not just subscription-specific)
+    cache_patterns = [
+      "dashboard_instant_#{user.id}_*",
+      "dashboard_kpis_#{user.id}*",
+      "kpi_data_#{user.id}*",
+      "chart_data_#{user.id}*",
+      "platform_stats_#{user.id}*",
+      "top_videos_#{user.id}*",
+      "youtube_metrics_#{user.id}_*",
+      "yt_estimates_v2_#{user.id}_*",
+      "yt_multi_estimates_v2_#{user.id}_*"
+    ]
+
+    cache_patterns.each do |pattern|
+      Rails.cache.delete_matched(pattern)
+    end
+
+    Rails.logger.info "[OAuth::Cache] 🧹 Cleared ALL cache for user #{user.id} after subscription change"
+  end
+
   def set_subscription
     @subscription = current_user.subscriptions.active.find(params[:id])
   end
@@ -583,8 +548,7 @@ class SubscriptionsController < ApplicationController
     youtube_jobs = [
       'FetchYoutubeAnalyticsJob',
       'FetchYoutubeVideosJob',
-      'YoutubeViewSnapshotJob',
-      'GenerateDailyViewTrackingJob'
+      'YoutubeViewSnapshotJob'
     ]
     youtube_jobs.include?(job.klass) && job.args.any?
   end

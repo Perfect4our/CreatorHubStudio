@@ -6,9 +6,9 @@ class SnapshotStatsJobTest < ActiveJob::TestCase
     user = users(:one)
     subscription = Subscription.create!(
       user: user,
-      tiktok_uid: "test_uid_#{Time.now.to_i}",
+      channel_id: "test_channel_#{Time.now.to_i}",
       auth_token: "test_token",
-      platform: "tiktok",
+      platform: "youtube",
       active: true
     )
     
@@ -31,9 +31,9 @@ class SnapshotStatsJobTest < ActiveJob::TestCase
     user = users(:one)
     subscription = Subscription.create!(
       user: user,
-      tiktok_uid: "test_uid_inactive_#{Time.now.to_i}",
+      channel_id: "test_channel_inactive_#{Time.now.to_i}",
       auth_token: "test_token",
-      platform: "tiktok",
+      platform: "youtube",
       active: false
     )
     

@@ -175,39 +175,25 @@ export default class extends Controller {
     this.showSuccessState(data.cached, data.fast_filter)
   }
 
+  // Dispatch event to update KPI cards (handled by realtime_kpi_controller)
   updateKPIs(kpis) {
-    console.log('📊 Updating KPIs with data:', kpis)
+    console.log('📊 Dispatching KPI update event:', kpis)
     
-    // Update views
-    const viewsElement = document.querySelector('[data-kpi="views"] .kpi-value')
-    if (viewsElement && kpis.views !== undefined && kpis.views !== null) {
-      const views = parseInt(kpis.views) || 0
-      viewsElement.textContent = views.toLocaleString()
+    const kpiContainer = document.querySelector('[data-controller*="realtime-kpi"]')
+    if (kpiContainer) {
+      kpiContainer.dispatchEvent(new CustomEvent('kpi:update', {
+        detail: {
+          views: kpis.views,
+          watch_hours: kpis.watch_hours,
+          subs: kpis.subs,
+          revenue: kpis.revenue
+        },
+        bubbles: true
+      }))
+      console.log('✅ KPI update event dispatched')
+    } else {
+      console.warn("⚠️ KPI controller not found - cards will not update")
     }
-    
-    // Update watch time
-    const watchTimeElement = document.querySelector('[data-kpi="watch_time"] .kpi-value')
-    if (watchTimeElement && kpis.watch_hours !== undefined && kpis.watch_hours !== null) {
-      const watchHours = parseFloat(kpis.watch_hours) || 0
-      watchTimeElement.textContent = `${watchHours}h`
-    }
-    
-    // Update subscribers
-    const subsElement = document.querySelector('[data-kpi="subscribers"] .kpi-value')
-    if (subsElement && kpis.subs !== undefined && kpis.subs !== null) {
-      const subs = parseInt(kpis.subs) || 0
-      const subsText = subs >= 0 ? `+${subs}` : subs.toString()
-      subsElement.textContent = subsText
-    }
-    
-    // Update revenue with proper type checking
-    const revenueElement = document.querySelector('[data-kpi="revenue"] .kpi-value')
-    if (revenueElement && kpis.revenue !== undefined && kpis.revenue !== null) {
-      const revenue = parseFloat(kpis.revenue) || 0
-      revenueElement.textContent = `$${revenue.toFixed(2)}`
-    }
-    
-    console.log('✅ KPIs updated successfully')
   }
 
   updateChart(chartData, period) {

@@ -1,5 +1,25 @@
 <%# Modern AI Chat System - Theme-Integrated %>
-<div id="chat-system-container" data-controller="chat-system" data-turbo-permanent>
+<!-- CRITICAL: Hide chat and modals until CSS loads to prevent first-paint glitches -->
+<style>
+  /* Hide chat window until initialized */
+  #chat-system-container:not([data-chat-initialized="true"]) .chat-window {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+  }
+  
+  /* CRITICAL: Hide all modals by default (before theme CSS loads) */
+  .chat-modal {
+    display: none !important;
+  }
+  
+  /* Only show when explicitly activated */
+  .chat-modal.active {
+    display: block !important;
+  }
+</style>
+
+<div id="chat-system-container" data-controller="chat-system" data-chat-ready="true" data-turbo-permanent>
   <!-- Toggle Button -->
   <button
     id="chat-toggle-button"
@@ -43,6 +63,13 @@
         data-action="click->chat-system#switchTab"
         data-tab="coaching">
         🔔 Coaching
+      </button>
+      <button 
+        class="chat-tab" 
+        id="feedback-tab"
+        data-action="click->chat-system#switchTab"
+        data-tab="feedback">
+        📝 Feedback
       </button>
     </div>
 
@@ -132,23 +159,54 @@
         <!-- Input Area -->
         <div class="chat-input-area">
           <div class="chat-input-container">
-            <textarea 
-              class="chat-input" 
-              id="chat-input"
-              placeholder="Ask me anything..."
-              rows="1"
-              data-chat-system-target="input" 
-              data-action="keydown->chat-system#handleKeydown input->chat-system#autoResize"></textarea>
+            <!-- Image Preview Area (hidden by default) -->
+            <div class="image-preview-container" data-chat-system-target="imagePreviewContainer" style="display: none;">
+              <div class="image-preview-wrapper">
+                <img data-chat-system-target="imagePreview" class="image-preview" alt="Selected image">
+                <button class="image-remove-btn" data-action="click->chat-system#removeImage">×</button>
+              </div>
+              <div class="image-preview-info">
+                <span class="image-filename" data-chat-system-target="imageFilename"></span>
+                <span class="image-analyzing" data-chat-system-target="imageAnalyzing" style="display: none;">🔍 Analyzing image...</span>
+              </div>
+            </div>
             
-            <button 
-              class="chat-send-button" 
-              id="send-btn"
-              data-action="click->chat-system#sendMessage"
-              aria-label="Send message">
-              <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
-                <path d="m15.854.146a.5.5 0 0 1 .11.54l-5.819 14.547a.75.75 0 0 1-1.329.124l-3.178-4.995L.643 7.184a.75.75 0 0 1 .124-1.33L15.314.037a.5.5 0 0 1 .54.11ZM6.636 10.07l2.761 4.338L14.13 2.576 6.636 10.07Zm6.787-8.201L1.591 6.602l4.339 2.76 7.494-7.493Z"/>
-              </svg>
-            </button>
+            <div class="chat-input-row">
+              <button 
+                class="chat-attachment-button"
+                data-action="click->chat-system#selectImage"
+                data-chat-system-target="attachmentButton"
+                title="Attach image or screenshot">
+                📎
+              </button>
+              
+              <textarea 
+                class="chat-input" 
+                id="chat-input"
+                placeholder="Ask me anything..."
+                rows="1"
+                data-chat-system-target="input" 
+                data-action="keydown->chat-system#handleKeydown input->chat-system#autoResize"></textarea>
+              
+              <button 
+                class="chat-send-button" 
+                id="send-btn"
+                data-action="click->chat-system#sendMessage"
+                aria-label="Send message">
+                <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                  <path d="m15.854.146a.5.5 0 0 1 .11.54l-5.819 14.547a.75.75 0 0 1-1.329.124l-3.178-4.995L.643 7.184a.75.75 0 0 1 .124-1.33L15.314.037a.5.5 0 0 1 .54.11ZM6.636 10.07l2.761 4.338L14.13 2.576 6.636 10.07Zm6.787-8.201L1.591 6.602l4.339 2.76 7.494-7.493Z"/>
+                </svg>
+              </button>
+            </div>
+            
+            <!-- Hidden file input -->
+            <input 
+              type="file" 
+              accept="image/*,.png,.jpg,.jpeg,.gif,.webp,.bmp"
+              capture="environment"
+              data-chat-system-target="fileInput"
+              data-action="change->chat-system#handleImageSelected"
+              style="display: none;">
           </div>
         </div>
       </div>
@@ -156,49 +214,590 @@
       <!-- Coaching Tab Content -->
       <div class="chat-tab-content" id="coaching-content">
         <div class="coaching-content">
-          <div class="chat-empty-state">
-            <div class="chat-empty-state-icon">🔔</div>
-            <div class="chat-empty-state-title">AI Coaching Hub</div>
-            <div class="chat-empty-state-text">
-              Get personalized insights and recommendations to improve your content performance.
-            </div>
+          <!-- Coaching Header -->
+          <div class="coaching-header">
+            <div class="coaching-header-icon">🔔</div>
+            <div class="coaching-header-title">AI Coaching Insights</div>
+            <div class="coaching-header-subtitle">Personalized recommendations based on your channel performance</div>
+          </div>
+
+          <!-- Coaching Controls -->
+          <div class="coaching-controls">
+            <button 
+              class="coaching-refresh-btn"
+              data-action="click->chat-system#refreshCoachingInsights"
+              data-chat-system-target="refreshInsightsBtn">
+              🔄 Refresh Insights
+            </button>
             
-            <!-- Coaching Actions -->
-            <div class="coaching-actions">
-              <button 
-                id="get-coaching-btn"
-                class="coaching-action-btn primary"
-                data-action="click->chat-system#getCoachingInsights">
-                📊 Get Performance Insights
-              </button>
-              
-              <button 
-                class="coaching-action-btn secondary"
-                data-action="click->chat-system#switchTab"
-                data-tab="chat">
-                💬 Back to Chat
-              </button>
+            <select 
+              class="coaching-period-select"
+              data-action="change->chat-system#changePeriod"
+              data-chat-system-target="coachingPeriod">
+              <option value="7">Last 7 days</option>
+              <option value="14">Last 14 days</option>
+              <option value="28" selected>Last 28 days</option>
+              <option value="90">Last 90 days</option>
+            </select>
+          </div>
+
+          <!-- Coaching Insights Container -->
+          <div class="coaching-insights" id="coaching-insights" data-chat-system-target="coachingInsights">
+            <!-- Loading State -->
+            <div class="coaching-loading" id="coaching-loading">
+              <div class="coaching-loading-spinner">⏳</div>
+              <div class="coaching-loading-text">Analyzing your channel performance...</div>
             </div>
-            
-            <!-- Preview Cards -->
-            <div class="coaching-preview">
-              <div class="coaching-preview-card">
-                <div class="coaching-preview-header">
-                  <div class="coaching-preview-icon growth-icon">📈</div>
-                  <strong>Growth Analysis</strong>
-                </div>
-                <p>Get AI-powered insights on your subscriber growth, view patterns, and engagement trends.</p>
+
+            <!-- Insights Content (populated dynamically) -->
+            <div class="coaching-insights-content" id="coaching-insights-content" style="display: none;">
+              <!-- Insights will be populated by JavaScript -->
+            </div>
+
+            <!-- Empty State -->
+            <div class="coaching-empty-state" id="coaching-empty-state" style="display: none;">
+              <div class="coaching-empty-icon">🎯</div>
+              <div class="coaching-empty-title">Ready to Boost Your Channel?</div>
+              <div class="coaching-empty-text">
+                Connect your YouTube channel to receive personalized insights and growth recommendations.
               </div>
-              
-              <div class="coaching-preview-card">
-                <div class="coaching-preview-header">
-                  <div class="coaching-preview-icon strategy-icon">🎯</div>
-                  <strong>Content Strategy</strong>
-                </div>
-                <p>Receive personalized recommendations for improving your content strategy and engagement.</p>
+              <button 
+                class="coaching-connect-btn"
+                data-action="click->chat-system#connectYouTube">
+                🔗 Connect YouTube Channel
+              </button>
+            </div>
+            
+            <!-- Error State -->
+            <div class="coaching-error-state" id="coaching-error-state" style="display: none;">
+              <div class="coaching-error-icon">⚠️</div>
+              <div class="coaching-error-title">Unable to Load Insights</div>
+              <div class="coaching-error-text" id="coaching-error-text">
+                We encountered an issue loading your coaching insights.
               </div>
             </div>
           </div>
+
+          <!-- Quick Actions Grid -->
+          <div class="coaching-quick-actions">
+            <div class="coaching-quick-actions-title">Quick Coaching Actions</div>
+            <div class="coaching-actions-grid">
+              <button 
+                class="coaching-quick-action-btn"
+                data-action="click->chat-system#getContentStrategy">
+                <div class="quick-action-icon">🎯</div>
+                <div class="quick-action-label">Content Strategy</div>
+              </button>
+              
+              <button 
+                class="coaching-quick-action-btn"
+                data-action="click->chat-system#getGrowthTips">
+                <div class="quick-action-icon">📈</div>
+                <div class="quick-action-label">Growth Tips</div>
+              </button>
+              
+              <button 
+                class="coaching-quick-action-btn"
+                data-action="click->chat-system#getEngagementHelp">
+                <div class="quick-action-icon">💬</div>
+                <div class="quick-action-label">Engagement Help</div>
+              </button>
+              
+              <button 
+                class="coaching-quick-action-btn"
+                data-action="click->chat-system#getOptimization">
+                <div class="quick-action-icon">⚡</div>
+                <div class="quick-action-label">Optimization</div>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Feedback Tab Content -->
+      <div class="chat-tab-content" id="feedback-content">
+        <div class="feedback-content">
+          <div class="feedback-header">
+            <div class="feedback-header-icon">📝</div>
+            <div class="feedback-header-title">Share Your Feedback</div>
+            <div class="feedback-header-subtitle">Help us improve your AI Strategist experience</div>
+          </div>
+
+          <!-- Feedback Form Types -->
+          <div class="feedback-types">
+            <button 
+              class="feedback-type-btn active" 
+              id="feature-request-btn"
+              data-action="click->chat-system#switchFeedbackType"
+              data-feedback-type="feature">
+              💡 Feature Request
+            </button>
+            <button 
+              class="feedback-type-btn" 
+              id="bug-report-btn"
+              data-action="click->chat-system#switchFeedbackType"
+              data-feedback-type="bug">
+              🐛 Bug Report
+            </button>
+            <button 
+              class="feedback-type-btn" 
+              id="general-feedback-btn"
+              data-action="click->chat-system#switchFeedbackType"
+              data-feedback-type="general">
+              💬 General Feedback
+            </button>
+          </div>
+
+          <!-- Feedback Messages -->
+          <div id="feedback-messages"></div>
+
+          <!-- Feature Request Form -->
+          <div class="feedback-form active" id="feature-feedback-form">
+            <div class="form-group">
+              <label for="feature-title">Feature Title</label>
+              <input 
+                type="text" 
+                id="feature-title" 
+                class="feedback-input"
+                placeholder="Brief description of the feature"
+                data-chat-system-target="featureTitle">
+            </div>
+            
+            <div class="form-group">
+              <label for="feature-description">Description</label>
+              <textarea 
+                id="feature-description" 
+                class="feedback-textarea"
+                placeholder="Detailed description of what you'd like to see..."
+                rows="4"
+                data-chat-system-target="featureDescription"></textarea>
+            </div>
+            
+            <div class="form-group">
+              <label for="feature-priority">Priority</label>
+              <select id="feature-priority" class="feedback-select" data-chat-system-target="featurePriority">
+                <option value="low">Nice to have</option>
+                <option value="medium" selected>Would improve my workflow</option>
+                <option value="high">Critical for my success</option>
+              </select>
+            </div>
+            
+            <button 
+              class="feedback-submit-btn"
+              data-action="click->chat-system#submitFeatureRequest">
+              🚀 Submit Feature Request
+            </button>
+          </div>
+
+          <!-- Bug Report Form -->
+          <div class="feedback-form" id="bug-feedback-form">
+            <div class="form-group">
+              <label for="bug-title">Bug Summary</label>
+              <input 
+                type="text" 
+                id="bug-title" 
+                class="feedback-input"
+                placeholder="Brief description of the issue"
+                data-chat-system-target="bugTitle">
+            </div>
+            
+            <div class="form-group">
+              <label for="bug-description">What happened?</label>
+              <textarea 
+                id="bug-description" 
+                class="feedback-textarea"
+                placeholder="Describe what you were doing when the bug occurred..."
+                rows="4"
+                data-chat-system-target="bugDescription"></textarea>
+            </div>
+            
+            <div class="form-group">
+              <label for="bug-expected">What did you expect to happen?</label>
+              <textarea 
+                id="bug-expected" 
+                class="feedback-textarea"
+                placeholder="Describe the expected behavior..."
+                rows="3"
+                data-chat-system-target="bugExpected"></textarea>
+            </div>
+            
+            <div class="form-group">
+              <label for="bug-screenshot">Screenshot (optional)</label>
+              <input 
+                type="file" 
+                id="bug-screenshot" 
+                class="feedback-file-input"
+                accept="image/*"
+                data-chat-system-target="bugScreenshot">
+              <div class="file-input-help">Upload a screenshot to help us understand the issue</div>
+            </div>
+            
+            <button 
+              class="feedback-submit-btn"
+              data-action="click->chat-system#submitBugReport">
+              🐛 Submit Bug Report
+            </button>
+          </div>
+
+          <!-- General Feedback Form -->
+          <div class="feedback-form" id="general-feedback-form">
+            <div class="form-group">
+              <label for="general-subject">Subject</label>
+              <input 
+                type="text" 
+                id="general-subject" 
+                class="feedback-input"
+                placeholder="What's this about?"
+                data-chat-system-target="generalSubject">
+            </div>
+            
+            <div class="form-group">
+              <label for="general-message">Your Message</label>
+              <textarea 
+                id="general-message" 
+                class="feedback-textarea"
+                placeholder="Share your thoughts, suggestions, or questions..."
+                rows="5"
+                data-chat-system-target="generalMessage"></textarea>
+            </div>
+            
+            <div class="form-group">
+              <label for="satisfaction-rating">Rate Your Experience</label>
+              <div class="rating-stars" id="satisfaction-rating">
+                <button class="star-btn" data-rating="1" data-action="click->chat-system#setRating">⭐</button>
+                <button class="star-btn" data-rating="2" data-action="click->chat-system#setRating">⭐</button>
+                <button class="star-btn" data-rating="3" data-action="click->chat-system#setRating">⭐</button>
+                <button class="star-btn" data-rating="4" data-action="click->chat-system#setRating">⭐</button>
+                <button class="star-btn" data-rating="5" data-action="click->chat-system#setRating">⭐</button>
+              </div>
+              <div class="rating-text" id="rating-text">Click stars to rate</div>
+            </div>
+            
+            <button 
+              class="feedback-submit-btn"
+              data-action="click->chat-system#submitGeneralFeedback">
+              💌 Send Feedback
+            </button>
+          </div>
+
+          <!-- FAQ Section -->
+          <div class="feedback-faq">
+            <div class="faq-header">
+              <h4>💭 Frequently Asked Questions</h4>
+                </div>
+            
+            <div class="faq-item">
+              <button class="faq-question" data-action="click->chat-system#toggleFaq" data-faq="data-usage">
+                📊 How is my YouTube data used?
+                <span class="faq-toggle">+</span>
+              </button>
+              <div class="faq-answer" id="faq-data-usage">
+                Your YouTube analytics data is used only to provide personalized insights and recommendations. We never share your data with third parties and all analysis happens securely on our servers.
+              </div>
+              </div>
+              
+            <div class="faq-item">
+              <button class="faq-question" data-action="click->chat-system#toggleFaq" data-faq="ai-accuracy">
+                🤖 How accurate are the AI predictions?
+                <span class="faq-toggle">+</span>
+              </button>
+              <div class="faq-answer" id="faq-ai-accuracy">
+                Our AI predictions are based on your historical performance and current trends. While we strive for accuracy, actual results may vary due to algorithm changes, seasonal factors, and content variables.
+              </div>
+                </div>
+            
+            <div class="faq-item">
+              <button class="faq-question" data-action="click->chat-system#toggleFaq" data-faq="feature-requests">
+                💡 How quickly are feature requests implemented?
+                <span class="faq-toggle">+</span>
+              </button>
+              <div class="faq-answer" id="faq-feature-requests">
+                We review all feature requests within 48 hours. High-priority features that benefit many users are typically implemented within 2-4 weeks, while smaller improvements may be rolled out more quickly.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal System -->
+  <div class="chat-modal-overlay" id="chat-modal-overlay" data-chat-system-target="modalOverlay" data-action="click->chat-system#closeModal">
+    <!-- Predict Video Modal -->
+    <div class="chat-modal" id="predict-video-modal" data-chat-system-target="predictModal">
+      <div class="chat-modal-content">
+        <div class="chat-modal-header">
+          <h3>🧪 Predict Video Performance</h3>
+          <button class="chat-modal-close" data-action="click->chat-system#closeModal">×</button>
+        </div>
+        
+        <div class="chat-modal-body">
+          <div class="modal-form-group">
+            <label for="predict-video-url">Video URL or Title</label>
+            <input 
+              type="text" 
+              id="predict-video-url" 
+              class="modal-input"
+              placeholder="Paste YouTube URL or enter video title"
+              data-chat-system-target="predictVideoUrl">
+          </div>
+          
+          <div class="modal-form-group">
+            <label for="predict-target-audience">Target Audience</label>
+            <select id="predict-target-audience" class="modal-select" data-chat-system-target="predictTargetAudience">
+              <option value="auto">Auto-detect from my channel data</option>
+              <option value="13-17">Teens (13-17)</option>
+              <option value="18-24">Young Adults (18-24)</option>
+              <option value="25-34">Adults (25-34)</option>
+              <option value="35-44">Mid Adults (35-44)</option>
+              <option value="45-54">Mature Adults (45-54)</option>
+              <option value="55+">Seniors (55+)</option>
+            </select>
+          </div>
+          
+          <div class="modal-form-group">
+            <label for="predict-timeframe">Publishing Timeframe</label>
+            <select id="predict-timeframe" class="modal-select" data-chat-system-target="predictTimeframe">
+              <option value="immediate">Publish immediately</option>
+              <option value="peak-hours">During my audience peak hours</option>
+              <option value="weekend">This weekend</option>
+              <option value="next-week">Next week</option>
+              <option value="custom">Custom timing</option>
+            </select>
+          </div>
+          
+          <div class="modal-form-group">
+            <label for="predict-goals">Expected Goals</label>
+            <div class="modal-checkbox-group">
+              <label class="modal-checkbox-label">
+                <input type="checkbox" value="views" data-chat-system-target="predictGoal"> Maximize views
+              </label>
+              <label class="modal-checkbox-label">
+                <input type="checkbox" value="engagement" data-chat-system-target="predictGoal"> Boost engagement
+              </label>
+              <label class="modal-checkbox-label">
+                <input type="checkbox" value="subscribers" data-chat-system-target="predictGoal"> Gain subscribers
+              </label>
+              <label class="modal-checkbox-label">
+                <input type="checkbox" value="retention" data-chat-system-target="predictGoal"> Improve retention
+              </label>
+            </div>
+          </div>
+        </div>
+        
+        <div class="chat-modal-footer">
+          <button class="modal-btn secondary" data-action="click->chat-system#closeModal">Cancel</button>
+          <button class="modal-btn primary" data-action="click->chat-system#submitPredictVideo">
+            🧪 Generate Prediction
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Compare Videos Modal -->
+    <div class="chat-modal" id="compare-videos-modal" data-chat-system-target="compareModal">
+      <div class="chat-modal-content">
+        <div class="chat-modal-header">
+          <h3>🔄 Compare Video Performance</h3>
+          <button class="chat-modal-close" data-action="click->chat-system#closeModal">×</button>
+        </div>
+        
+        <div class="chat-modal-body">
+          <div class="modal-form-group">
+            <label>Comparison Type</label>
+            <div class="modal-radio-group">
+              <label class="modal-radio-label">
+                <input type="radio" name="compare-type" value="recent" checked data-chat-system-target="compareType">
+                Recent videos (last 5 uploads)
+              </label>
+              <label class="modal-radio-label">
+                <input type="radio" name="compare-type" value="performance" data-chat-system-target="compareType">
+                Best vs worst performing
+              </label>
+              <label class="modal-radio-label">
+                <input type="radio" name="compare-type" value="custom" data-chat-system-target="compareType">
+                Select specific videos
+              </label>
+            </div>
+          </div>
+          
+          <div class="modal-form-group" id="custom-video-selection" style="display: none;">
+            <label>Select Videos to Compare</label>
+            <div class="video-selection-list" data-chat-system-target="videoSelectionList">
+              <!-- Videos will be loaded dynamically -->
+            </div>
+          </div>
+          
+          <div class="modal-form-group">
+            <label>Metrics to Compare</label>
+            <div class="modal-checkbox-group">
+              <label class="modal-checkbox-label">
+                <input type="checkbox" value="views" checked data-chat-system-target="compareMetric"> Views
+              </label>
+              <label class="modal-checkbox-label">
+                <input type="checkbox" value="engagement" checked data-chat-system-target="compareMetric"> Engagement rate
+              </label>
+              <label class="modal-checkbox-label">
+                <input type="checkbox" value="retention" data-chat-system-target="compareMetric"> Retention
+              </label>
+              <label class="modal-checkbox-label">
+                <input type="checkbox" value="ctr" data-chat-system-target="compareMetric"> Click-through rate
+              </label>
+              <label class="modal-checkbox-label">
+                <input type="checkbox" value="comments" data-chat-system-target="compareMetric"> Comments
+              </label>
+            </div>
+          </div>
+        </div>
+        
+        <div class="chat-modal-footer">
+          <button class="modal-btn secondary" data-action="click->chat-system#closeModal">Cancel</button>
+          <button class="modal-btn primary" data-action="click->chat-system#submitCompareVideos">
+            🔄 Analyze & Compare
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Analytics Modal -->
+    <div class="chat-modal" id="analytics-modal" data-chat-system-target="analyticsModal">
+      <div class="chat-modal-content">
+        <div class="chat-modal-header">
+          <h3>📊 Advanced Analytics Insights</h3>
+          <button class="chat-modal-close" data-action="click->chat-system#closeModal">×</button>
+        </div>
+        
+        <div class="chat-modal-body">
+          <div class="modal-form-group">
+            <label for="analytics-date-range">Date Range</label>
+            <select id="analytics-date-range" class="modal-select" data-chat-system-target="analyticsDateRange">
+              <option value="7">Last 7 days</option>
+              <option value="14">Last 14 days</option>
+              <option value="28" selected>Last 28 days</option>
+              <option value="90">Last 90 days</option>
+              <option value="custom">Custom range</option>
+            </select>
+          </div>
+          
+          <div class="modal-form-group">
+            <label>Analysis Type</label>
+            <div class="modal-checkbox-group">
+              <label class="modal-checkbox-label">
+                <input type="checkbox" value="growth" checked data-chat-system-target="analyticsType"> Growth trends
+              </label>
+              <label class="modal-checkbox-label">
+                <input type="checkbox" value="audience" checked data-chat-system-target="analyticsType"> Audience insights
+              </label>
+              <label class="modal-checkbox-label">
+                <input type="checkbox" value="content" data-chat-system-target="analyticsType"> Content performance
+              </label>
+              <label class="modal-checkbox-label">
+                <input type="checkbox" value="monetization" data-chat-system-target="analyticsType"> Revenue analysis
+              </label>
+              <label class="modal-checkbox-label">
+                <input type="checkbox" value="competition" data-chat-system-target="analyticsType"> Competitive position
+              </label>
+            </div>
+          </div>
+          
+          <div class="modal-form-group">
+            <label for="analytics-focus">Focus Area</label>
+            <select id="analytics-focus" class="modal-select" data-chat-system-target="analyticsFocus">
+              <option value="overall">Overall channel performance</option>
+              <option value="recent">Recent upload performance</option>
+              <option value="trending">Trending content analysis</option>
+              <option value="optimization">Optimization opportunities</option>
+              <option value="predictions">Future performance predictions</option>
+            </select>
+          </div>
+        </div>
+        
+        <div class="chat-modal-footer">
+          <button class="modal-btn secondary" data-action="click->chat-system#closeModal">Cancel</button>
+          <button class="modal-btn primary" data-action="click->chat-system#submitAnalytics">
+            📊 Generate Insights
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Trending Modal -->
+    <div class="chat-modal" id="trending-modal" data-chat-system-target="trendingModal">
+      <div class="chat-modal-content">
+        <div class="chat-modal-header">
+          <h3>🔥 Trending Topics & Opportunities</h3>
+          <button class="chat-modal-close" data-action="click->chat-system#closeModal">×</button>
+        </div>
+        
+        <div class="chat-modal-body">
+          <div class="modal-form-group">
+            <label for="trending-niche">Content Niche</label>
+            <input 
+              type="text" 
+              id="trending-niche" 
+              class="modal-input"
+              placeholder="e.g., Tech reviews, Gaming, Lifestyle..."
+              data-chat-system-target="trendingNiche">
+            <div class="input-help">Leave empty to auto-detect from your channel</div>
+          </div>
+          
+          <div class="modal-form-group">
+            <label for="trending-region">Geographic Focus</label>
+            <select id="trending-region" class="modal-select" data-chat-system-target="trendingRegion">
+              <option value="global">Global trends</option>
+              <option value="US">United States</option>
+              <option value="GB">United Kingdom</option>
+              <option value="CA">Canada</option>
+              <option value="AU">Australia</option>
+              <option value="DE">Germany</option>
+              <option value="FR">France</option>
+              <option value="JP">Japan</option>
+              <option value="auto">My audience regions</option>
+            </select>
+          </div>
+          
+          <div class="modal-form-group">
+            <label>Content Type</label>
+            <div class="modal-radio-group">
+              <label class="modal-radio-label">
+                <input type="radio" name="content-type" value="all" checked data-chat-system-target="contentType">
+                All content types
+              </label>
+              <label class="modal-radio-label">
+                <input type="radio" name="content-type" value="shorts" data-chat-system-target="contentType">
+                YouTube Shorts focus
+              </label>
+              <label class="modal-radio-label">
+                <input type="radio" name="content-type" value="longform" data-chat-system-target="contentType">
+                Long-form videos
+              </label>
+            </div>
+          </div>
+          
+          <div class="modal-form-group">
+            <label>Analysis Depth</label>
+            <div class="modal-checkbox-group">
+              <label class="modal-checkbox-label">
+                <input type="checkbox" value="keywords" checked data-chat-system-target="trendingAnalysis"> Trending keywords
+              </label>
+              <label class="modal-checkbox-label">
+                <input type="checkbox" value="competitors" data-chat-system-target="trendingAnalysis"> Competitor analysis
+              </label>
+              <label class="modal-checkbox-label">
+                <input type="checkbox" value="timing" checked data-chat-system-target="trendingAnalysis"> Optimal timing
+              </label>
+              <label class="modal-checkbox-label">
+                <input type="checkbox" value="formats" data-chat-system-target="trendingAnalysis"> Video formats
+              </label>
+            </div>
+          </div>
+        </div>
+        
+        <div class="chat-modal-footer">
+          <button class="modal-btn secondary" data-action="click->chat-system#closeModal">Cancel</button>
+          <button class="modal-btn primary" data-action="click->chat-system#submitTrending">
+            🔥 Find Trending Opportunities
+          </button>
         </div>
       </div>
     </div>

@@ -1,22 +1,22 @@
 require 'ostruct'
 class PagesController < ApplicationController
-  include DemoDataUtils
   include PagesHelper
-  helper_method :demo_mode?
+  include DashboardReadiness
+  include Dashboard::JobTracking
   
-  # Define allowed date ranges for dashboard filters (YouTube Studio style)
-  # YouTube Studio shows yesterday through X days before that (not including today)
+  # Define allowed date ranges for dashboard filters
+  # Updated to include today's date (with estimated data for recent days)
   DATE_RANGES = {
-    last_7:    7.days.ago.to_date..1.day.ago.to_date,
-    last_28:   28.days.ago.to_date..1.day.ago.to_date,
-    last_90:   90.days.ago.to_date..1.day.ago.to_date,
-    last_365:  365.days.ago.to_date..1.day.ago.to_date,
-    y2025:     Date.new(2025,1,1)..Date.today,
+    last_7:    7.days.ago.to_date..Date.current,
+    last_28:   28.days.ago.to_date..Date.current,
+    last_90:   90.days.ago.to_date..Date.current,
+    last_365:  365.days.ago.to_date..Date.current,
+    y2025:     Date.new(2025,1,1)..Date.current,
     y2024:     Date.new(2024,1,1)..Date.new(2024,12,31)
   }.freeze
 
   # Demo data injection removed - always use real data
-  before_action :authenticate_user!, except: [:home, :privacy, :terms, :posthog_test, :button_test]
+  before_action :authenticate_user!, except: [:home, :privacy, :terms]
   # Set the date range filters for dashboard
   before_action :set_date_range, only: :dashboard
   
@@ -88,7 +88,7 @@ class PagesController < ApplicationController
     
     if platform.present?
       # Apply eager loading when we need to access associated data
-      @subscriptions = @subscriptions.includes(:youtube_videos, :tik_tok_videos, :daily_view_trackings)
+      @subscriptions = @subscriptions.includes(:youtube_videos, :youtube_daily_metrics)
       subscription = @subscriptions.find_by(platform: platform)
       return render json: { error: 'Platform not found' }, status: 404 unless subscription
       
@@ -106,7 +106,7 @@ class PagesController < ApplicationController
   def load_yearly_history
     return head :unauthorized unless user_signed_in?
     
-    @subscriptions = current_user.subscriptions.active.includes(:youtube_videos, :tik_tok_videos, :daily_view_trackings)
+    @subscriptions = current_user.subscriptions.active.includes(:youtube_videos, :youtube_daily_metrics)
     platform = params[:platform]
     
     yearly_data = Rails.cache.fetch("yearly_history_#{current_user.id}_#{platform}", expires_in: 30.minutes) do
@@ -124,28 +124,7 @@ class PagesController < ApplicationController
     # Terms of service page - publicly accessible
   end
 
-  def posthog_test
-    # PostHog test page - accessible to signed-in users and visitors
-  end
 
-  def button_test
-    # Test page for various button styles and interactions
-  end
-
-  def demo_live_data
-    # API endpoint for live demo data updates
-    if demo_mode?
-      render json: {
-        live_subscribers: generate_live_subscriber_count,
-        platform_stats: generate_demo_platform_stats,
-        hourly_views_48h: generate_demo_48h_hourly_views,
-        insight: generate_demo_insights,
-        timestamp: Time.current.to_i
-      }
-    else
-      render json: { error: 'Demo mode not enabled' }, status: 403
-    end
-  end
 
   def revenue
     # Revenue page - placeholder for future revenue tracking features
@@ -170,7 +149,7 @@ class PagesController < ApplicationController
     if session[:last_dashboard_platform].present?
       platform = session[:last_dashboard_platform].to_s
       # Ensure session value is valid
-      valid_platforms = ['', 'youtube', 'tiktok']
+      valid_platforms = ['', 'youtube']
       if valid_platforms.include?(platform)
         Rails.logger.info "🔄 Return visit - restoring platform: #{platform}"
         return platform
@@ -213,50 +192,73 @@ class PagesController < ApplicationController
     false
   end
 
-  def demo_recent_views_48hr(trackings = nil)
-    now = Time.current
-    (0..47).map do |i|
-      hour = now - i.hours
-      {
-        timestamp: hour.beginning_of_hour.to_i,
-        views: (Math.sin(i / 6.0) * 100 + rand(80..150)).round
-      }
-    end.reverse
-  end
 
-  # Inject synthetic demo KPIs and 48h points when in demo mode
-  def inject_demo_data
-    kpis = generate_demo_kpis
-    @demo_views28      = kpis[:views]
-    @demo_watch28      = kpis[:watch_hours]
-    @demo_subs28       = kpis[:subscribers]
-    @demo_rev28        = kpis[:revenue]
-    @recent_views_48hr = generate_demo_48h_points
-    
-    # Enhanced demo data for live features
-    @live_subscribers = generate_live_subscriber_count
-    @hourly_views_48h = generate_demo_48h_hourly_views
-    @platform_stats = generate_demo_platform_stats
-    @demo_insight = generate_demo_insights
-    
-    # Calculate totals for 48-hour summary
-    @total_views_48hr = @hourly_views_48h[:data].sum
-    @total_watch_time = (@total_views_48hr * 0.1).round(1) # Estimated watch time
-    @subscriber_gain = rand(15..45) # New subscribers in 48h
-  end
   
   def load_dashboard_data
+    Rails.logger.info "[DEBUG] 🚀🚀🚀 LOAD_DASHBOARD_DATA STARTED 🚀🚀🚀"
+    # *** CACHE-FIRST LOADING: Check for cached dashboard data first ***
+    cache_key = "dashboard_instant_#{current_user.id}_#{params[:platform]}_#{params[:channel]}_#{params[:time_window]}"
+    Rails.logger.info "[Dashboard] 🔍 Checking cache key: #{cache_key}"
+    cached_dashboard_data = Rails.cache.read(cache_key)
+    Rails.logger.info "[Dashboard] 🔍 Cache exists: #{cached_dashboard_data.present?}"
+
+    if cached_dashboard_data && !params[:force_refresh] && !is_fresh_connection?
+      Rails.logger.info "[Dashboard] 🚀 INSTANT LOAD: Using cached dashboard data (#{cache_key})"
+      
+      # Restore cached instance variables for instant display
+      cached_dashboard_data.each do |key, value|
+        instance_variable_set("@#{key}", value)
+      end
+
+      # DEBUG: Check what chart data we restored from cache
+      Rails.logger.info "[Dashboard] [KPI] CACHE RESTORE: @chart_points = #{@chart_points.inspect}"
+      Rails.logger.info "[Dashboard] [KPI] CACHE RESTORE: @multi_channel_data = #{@multi_channel_data.inspect}"
+      
+      # [KPI] FIX: Recalculate Views KPI from chart data (ensure accuracy)
+      if @kpi.present? && (@chart_points.present? || @multi_channel_data.present?)
+        chart_total_views = 0
+        
+        if @multi_channel_data.present? && @multi_channel_data[:type] == 'multi_channel'
+          @multi_channel_data[:channels]&.each do |channel_id, channel_data|
+            channel_metrics = channel_data[:metrics] || []
+            chart_total_views += channel_metrics.sum { |m| (m[:views] || 0).to_i }
+          end
+        elsif @chart_points.present? && @chart_points.is_a?(Array)
+          chart_total_views = @chart_points.sum { |p| (p['views'] || p[:views] || 0).to_i }
+        end
+        
+        if chart_total_views > 0
+          Rails.logger.info "[Dashboard] [KPI] Recalculating cached KPI views: #{@kpi[:views]} → #{chart_total_views}"
+          @kpi[:views] = chart_total_views
+        end
+      end
+
+      # Set flag to indicate this is cached data
+      @using_cached_data = true
+      @cache_timestamp = cached_dashboard_data[:cache_timestamp]
+      
+      # Trigger background refresh if cache is older than 5 minutes
+      if @cache_timestamp && @cache_timestamp < 5.minutes.ago
+        Rails.logger.info "[Dashboard] 🔄 Cache is #{((Time.current - @cache_timestamp) / 60).round(1)} minutes old - triggering background refresh"
+        trigger_background_dashboard_refresh
+      end
+      
+      return # Exit early with cached data
+    end
+    
+    Rails.logger.info "[Dashboard] [KPI] FRESH LOAD: Loading dashboard data from database"
+    @using_cached_data = false
+    
     # Load subscriptions without eager loading first (for channel filtering)
     @subscriptions = current_user.subscriptions.active.order(:account_name)
     
-    # Always initialize all_user_channels regardless of demo mode
+    # Initialize all_user_channels
     @all_user_channels = current_user.subscriptions.active
                          .order(:account_name)
     
-    # Always use real data - no demo mode override
     # Sanitize platform parameter - only allow valid platform names
     raw_platform = params[:platform].to_s.strip.downcase
-    valid_platforms = ['', 'youtube', 'tiktok', 'all']
+    valid_platforms = ['', 'youtube', 'all']
     
     # Debug logging for invalid platform parameters
     if !valid_platforms.include?(raw_platform) && raw_platform.present?
@@ -298,11 +300,14 @@ class PagesController < ApplicationController
     # Channel filtering support
     channel_param = params[:channel]
     
-    if channel_param == 'all' || channel_param.blank?
+    # 🔍 DEBUG CHANNEL PARAM
+    Rails.logger.warn "🔍 CHANNEL DEBUG: params[:channel] = '#{params[:channel]}', channel_param = '#{channel_param}'"
+    
+    if channel_param == 'all'
       # Use cached subscription IDs to avoid additional query
       @channel_ids = @subscriptions.pluck(:id)
       @selected_channel = 'all'
-    elsif channel_param == 'total'
+    elsif channel_param == 'total' || channel_param.blank?
       # Total mode: combine all channels but show as single aggregated line
       # Use cached subscription IDs to avoid additional query
       @channel_ids = @subscriptions.pluck(:id)
@@ -315,11 +320,11 @@ class PagesController < ApplicationController
       @selected_subscription = current_user.subscriptions.find_by(id: @selected_channel)
     end
     
-    Rails.logger.info "🎯 Dashboard filtering - Channel param: #{channel_param}, Channel IDs: #{@channel_ids}"
+    Rails.logger.warn "🎯 Dashboard filtering - Channel param: #{channel_param}, Selected channel: #{@selected_channel}, Channel IDs: #{@channel_ids}"
     
     # Filter subscriptions by the selected channel(s) and then apply eager loading
     @subscriptions = @subscriptions.where(id: @channel_ids)
-                     .includes(:youtube_videos, :tik_tok_videos, :daily_view_trackings)
+                     .includes(:youtube_videos, :youtube_daily_metrics)
     
     # *** MULTI-CHANNEL SUPPORT ***
     # Multiple active YouTube subscriptions are now supported and expected
@@ -373,86 +378,136 @@ class PagesController < ApplicationController
       @platform_data = cached_chart_data[:platform_data]
       
       # Set chart_points for JavaScript components (convert chart data to simple format)
-      Rails.logger.info "📊 CHART DATA DEBUG:" if Rails.env.development?
-      Rails.logger.info "📊   @chart_data present: #{@chart_data.present?}" if Rails.env.development?
-      Rails.logger.info "📊   @chart_data keys: #{@chart_data&.keys}" if Rails.env.development?
-      Rails.logger.info "📊   @chart_data['youtube'] present: #{@chart_data&.[]('youtube').present?}" if Rails.env.development?
-      Rails.logger.info "📊   @chart_labels present: #{@chart_labels.present?}" if Rails.env.development?
-      Rails.logger.info "📊   @chart_labels length: #{@chart_labels&.length}" if Rails.env.development?
-      Rails.logger.info "📊   User subscriptions: #{current_user.subscriptions.active.count}" if Rails.env.development?
+      Rails.logger.info "[KPI] CHART DATA DEBUG:" if Rails.env.development?
+      Rails.logger.info "[KPI]   @chart_data present: #{@chart_data.present?}" if Rails.env.development?
+      Rails.logger.info "[KPI]   @chart_data keys: #{@chart_data&.keys}" if Rails.env.development?
+      Rails.logger.info "[KPI]   @chart_data['youtube'] present: #{@chart_data&.[]('youtube').present?}" if Rails.env.development?
+      Rails.logger.info "[KPI]   @chart_labels present: #{@chart_labels.present?}" if Rails.env.development?
+      Rails.logger.info "[KPI]   @chart_labels length: #{@chart_labels&.length}" if Rails.env.development?
+      Rails.logger.info "[KPI]   User subscriptions: #{current_user.subscriptions.active.count}" if Rails.env.development?
       
       # Use the SAME data source as KPIs to ensure consistency
+      Rails.logger.info "[Dashboard] 🎯 Starting chart data generation for channel: #{@selected_channel}"
       @chart_points = begin
+        Rails.logger.info "[Dashboard] [KPI] About to call YoutubeDailyMetricsService..."
         # Use the filtered subscriptions from channel filtering logic
         youtube_subscriptions = @subscriptions.where(platform: 'youtube')
-        
+        Rails.logger.info "[Dashboard] [KPI] Found #{youtube_subscriptions.count} YouTube subscriptions"
+
         if youtube_subscriptions.any?
-          Rails.logger.info "📊 Building chart data for #{youtube_subscriptions.count} filtered YouTube channels (selected: #{@selected_channel})" if Rails.env.development?
+          Rails.logger.info "[KPI] Building chart data for #{youtube_subscriptions.count} filtered YouTube channels (selected: #{@selected_channel})" if Rails.env.development?
           
           # Handle different channel modes
           if @selected_channel == 'total'
             # Total mode: combine all channels into single aggregated data
-            Rails.logger.info "📊 Total mode: aggregating #{youtube_subscriptions.count} channels" if Rails.env.development?
+            Rails.logger.info "[KPI] Total mode: aggregating #{youtube_subscriptions.count} channels" if Rails.env.development?
             chart_data_with_estimates = YoutubeDailyMetricsService.get_period_with_estimates(current_user, 28, 'total')
           elsif @selected_channel == 'all'
             # Multi-channel mode: show separate lines for each channel  
-            Rails.logger.info "📊 Multi-channel mode: #{youtube_subscriptions.count} channels" if Rails.env.development?
+            Rails.logger.info "[KPI] Multi-channel mode: #{youtube_subscriptions.count} channels" if Rails.env.development?
+            
+            # Multi-channel mode: show separate lines for each channel
             chart_data_with_estimates = YoutubeDailyMetricsService.get_period_with_estimates(current_user, 28, 'all')
           else
             # Individual channel mode: show specific channel
-            Rails.logger.info "📊 Individual channel mode: selected channel #{@selected_channel}" if Rails.env.development?
+            Rails.logger.info "[KPI] Individual channel mode: selected channel #{@selected_channel}" if Rails.env.development?
             chart_data_with_estimates = YoutubeDailyMetricsService.get_period_with_estimates(current_user, 28, @selected_channel)
+            Rails.logger.info "[Dashboard] [KPI] Service call completed successfully"
           end
-          
-          Rails.logger.info "📊   Chart data from service: #{chart_data_with_estimates.is_a?(Hash) ? 'multi-channel hash' : "#{chart_data_with_estimates.length} points"}" if Rails.env.development?
-          Rails.logger.info "📊   Sample data: #{chart_data_with_estimates.is_a?(Hash) ? chart_data_with_estimates.keys : chart_data_with_estimates.first(3).inspect}" if Rails.env.development?
-          Rails.logger.info "📊   Chart data debug - Raw data: #{chart_data_with_estimates.inspect}" if Rails.env.development? && chart_data_with_estimates.is_a?(Array) && chart_data_with_estimates.length < 5
+
+          Rails.logger.info "[Dashboard] [KPI] Chart data from service: #{chart_data_with_estimates.is_a?(Hash) ? 'multi-channel hash' : "#{chart_data_with_estimates.length} points"}"
+          Rails.logger.info "[KPI]   Sample data: #{chart_data_with_estimates.is_a?(Hash) ? chart_data_with_estimates.keys : chart_data_with_estimates.first(3).inspect}" if Rails.env.development?
+          Rails.logger.info "[KPI]   Chart data debug - Raw data: #{chart_data_with_estimates.inspect}" if Rails.env.development? && chart_data_with_estimates.is_a?(Array) && chart_data_with_estimates.length < 5
           
           # Convert to the format expected by the frontend
           if chart_data_with_estimates.is_a?(Hash) && chart_data_with_estimates[:type] == 'multi_channel'
             # Multi-channel data: pass the complete structure to frontend
-            Rails.logger.info "📊 Passing multi-channel data structure to frontend" if Rails.env.development?
+            Rails.logger.info "[KPI] Passing multi-channel data structure to frontend" if Rails.env.development?
             chart_data_with_estimates
           elsif chart_data_with_estimates.is_a?(Array)
             # Single channel data: convert to points array
-            points = chart_data_with_estimates.map do |point|
-              {
-                "date" => point[:date].strftime("%Y-%m-%d"),
+          points = chart_data_with_estimates.map do |point|
+            {
+              "date" => point[:date].strftime("%Y-%m-%d"),
                 "views" => (point[:views] || 0).to_i,
-                "estimated" => point[:estimated] || false
-              }
-            end
-            
-            total_views = points.sum { |p| p['views'] }
-            Rails.logger.info "📊 ✅ Using REAL YouTube data: #{points.length} data points, total views: #{total_views}" if Rails.env.development?
-            Rails.logger.warn "📊 🚨 CHART DATA FOR BROWSER: #{points.length} points, #{total_views} total views" if Rails.env.development?
-            Rails.logger.debug "📊 Chart points sample: #{points.first(3).inspect}" if Rails.env.development?
-            
-            points
+              "estimated" => point[:estimated] || false
+            }
+          end
+          
+          total_views = points.sum { |p| p['views'] }
+          Rails.logger.info "[KPI] ✅ Using REAL YouTube data: #{points.length} data points, total views: #{total_views}" if Rails.env.development?
+          Rails.logger.warn "[KPI] 🚨 CHART DATA FOR BROWSER: #{points.length} points, #{total_views} total views" if Rails.env.development?
+          Rails.logger.debug "[KPI] Chart points sample: #{points.first(3).inspect}" if Rails.env.development?
+          
+          points
           else
             # Fallback for unexpected data structure
-            Rails.logger.warn "📊 ⚠️  Unexpected chart data structure: #{chart_data_with_estimates.class}" if Rails.env.development?
+            Rails.logger.warn "[KPI] ⚠️  Unexpected chart data structure: #{chart_data_with_estimates.class}" if Rails.env.development?
             []
           end
         else
-          Rails.logger.info "📊 ⚠️  No YouTube subscriptions found" if Rails.env.development?
+          Rails.logger.info "[KPI] ⚠️  No YouTube subscriptions found" if Rails.env.development?
           []
         end
       rescue => e
-        Rails.logger.error "📊 ❌ Error creating chart points: #{e.message}"
-        Rails.logger.error "📊 ❌ #{e.backtrace.first(3).join('\n')}"
+        Rails.logger.error "[Dashboard] [KPI] ❌ CRITICAL: Chart data generation failed!"
+        Rails.logger.error "[Dashboard] [KPI] ❌ Error: #{e.message}"
+        Rails.logger.error "[Dashboard] [KPI] ❌ Backtrace: #{e.backtrace.first(5).join('\n')}"
+        Rails.logger.info "[Dashboard] [KPI] ❌ Returning empty array - this will cause empty chart"
         []
       end
       
-      # Don't use demo data fallback to prevent flickering
+      # [KPI] CRITICAL FIX: Separate multi-channel data from single-channel data
+      # The dashboard view expects @multi_channel_data as a separate variable
+      Rails.logger.warn "[KPI-DEBUG] CHART POINTS EXTRACTION START"
+      Rails.logger.warn "[KPI] @chart_points class: #{@chart_points.class}"
+      Rails.logger.warn "[KPI] @chart_points is Hash?: #{@chart_points.is_a?(Hash)}"
+      if @chart_points.is_a?(Hash)
+        Rails.logger.warn "[KPI] @chart_points[:type]: #{@chart_points[:type]}"
+      end
+      
+      if @chart_points.is_a?(Hash) && @chart_points[:type] == 'multi_channel'
+        Rails.logger.warn "[KPI] MULTI-CHANNEL MODE DETECTED - Extracting data"
+        @multi_channel_data = @chart_points
+        # DON'T set @chart_points = [] yet - we need it for KPI calculation!
+        # We'll convert it to array format for KPI calculation
+        @chart_points_for_kpi = []
+        @multi_channel_data[:channels]&.each do |channel_id, channel_data|
+          channel_metrics = channel_data[:metrics] || []
+          @chart_points_for_kpi.concat(channel_metrics)
+          Rails.logger.warn "[KPI] Channel #{channel_id}: #{channel_metrics.length} metrics"
+        end
+        Rails.logger.warn "[KPI] ✅ Converted #{@chart_points_for_kpi.length} total metrics from #{@multi_channel_data[:channels]&.keys&.count || 0} channels"
+      else
+        Rails.logger.warn "[KPI] SINGLE-CHANNEL MODE - Using @chart_points as-is"
+        @multi_channel_data = nil  # Single channel mode
+        @chart_points_for_kpi = @chart_points  # Use chart_points as-is
+        Rails.logger.warn "[KPI] @chart_points_for_kpi length: #{@chart_points_for_kpi.is_a?(Array) ? @chart_points_for_kpi.length : 'N/A'}"
+      end
+      Rails.logger.warn "[KPI-DEBUG] CHART POINTS EXTRACTION COMPLETE"
+      
+      # After extracting data for KPI calculation, set @chart_points properly for frontend
+      if @multi_channel_data.present?
+        @chart_points = []  # Frontend will use @multi_channel_data instead
+      end
+      
+      # Handle empty chart data gracefully
       # Let the frontend handle empty state gracefully
-      if @chart_points.empty?
-        Rails.logger.info "📊 ⚠️  No chart data available - frontend will show empty state" if Rails.env.development?
-        Rails.logger.info "📊 ⚠️  Debug: Active subscriptions = #{current_user.subscriptions.active.count}" if Rails.env.development?
-        Rails.logger.info "📊 ⚠️  Debug: YouTube subscriptions = #{current_user.subscriptions.active.where(platform: 'youtube').count}" if Rails.env.development?
+      if @chart_points.empty? && @multi_channel_data.nil?
+        Rails.logger.info "[KPI] ⚠️  No chart data available - frontend will show empty state" if Rails.env.development?
+        Rails.logger.info "[KPI] ⚠️  Debug: Active subscriptions = #{current_user.subscriptions.active.count}" if Rails.env.development?
+        Rails.logger.info "[KPI] ⚠️  Debug: YouTube subscriptions = #{current_user.subscriptions.active.where(platform: 'youtube').count}" if Rails.env.development?
         @chart_points = []
       else
-        Rails.logger.info "📊 ✅ Chart data ready: #{@chart_points.length} points, total views: #{@chart_points.sum { |p| p[:views] || 0 }}" if Rails.env.development?
+        # Handle different chart data formats safely
+        if @chart_points.is_a?(Hash) && @chart_points[:type] == 'multi_channel'
+          Rails.logger.info "[KPI] ✅ Multi-channel chart data ready: #{@chart_points[:channels]&.keys&.count || 0} channels" if Rails.env.development?
+        elsif @chart_points.is_a?(Array)
+          total_views = @chart_points.sum { |p| p.is_a?(Hash) ? (p['views'] || 0) : 0 }
+          Rails.logger.info "[KPI] ✅ Chart data ready: #{@chart_points.length} points, total views: #{total_views}" if Rails.env.development?
+        else
+          Rails.logger.info "[KPI] ✅ Chart data ready: #{@chart_points.inspect}" if Rails.env.development?
+        end
       end
       
       # Videos (10 minute cache - increased from 2 minutes)
@@ -461,7 +516,7 @@ class PagesController < ApplicationController
         calculate_platform_videos
       end
       
-      @videos = @platform_videos['tiktok'] || []
+      @videos = [] # TikTok videos removed
       
       # Initialize analytics data as empty - will be loaded via AJAX if needed
       @analytics_data = {}
@@ -485,15 +540,11 @@ class PagesController < ApplicationController
       @dashboard_should_force_loading = any_subscription_needs_jobs
       Rails.logger.info "[Dashboard] Force loading state: #{@dashboard_should_force_loading} (#{any_subscription_needs_jobs ? 'jobs needed' : 'no jobs needed'})"
       
-      # Enqueue initial jobs for subscriptions that need them (ONCE per subscription)
-      @subscriptions.each do |subscription|
-        should_enqueue_jobs = false
-        reason = ""
-        
+      # *** SMART JOB MANAGEMENT: Replace old fixed-delay system ***
+      subscriptions_needing_jobs = @subscriptions.select do |subscription|
         if subscription.platform == 'youtube'
           if subscription.needs_initial_jobs?
-            should_enqueue_jobs = true
-            reason = "initial jobs needed"
+            true
           elsif subscription.initial_jobs_enqueued?
             # Check if jobs were enqueued but produced no actual data
             recent_data_count = YoutubeDailyMetric.where(
@@ -502,47 +553,52 @@ class PagesController < ApplicationController
             ).count
             
             if recent_data_count == 0
-              should_enqueue_jobs = true
-              reason = "no data despite jobs being marked as enqueued"
               # Reset the flag so jobs can be re-enqueued
               subscription.update!(initial_jobs_enqueued: false)
+              true
+            else
+              false
             end
+          else
+            false
           end
+        else
+          false
         end
+      end
+      
+      if subscriptions_needing_jobs.any?
+        subscription_ids = subscriptions_needing_jobs.map(&:id)
+        Rails.logger.info "[Dashboard] 🚀 Using SmartJobManager for #{subscription_ids.size} subscriptions: #{subscription_ids}"
         
-        if should_enqueue_jobs
-          Rails.logger.info "[Dashboard] 🚀 Enqueueing jobs for subscription #{subscription.id} (#{subscription.account_name}) - #{reason}"
+        begin
+          # Use smart job manager for intelligent scheduling
+          SmartYoutubeJobManager.schedule_initial_sync(
+            current_user.id,
+            subscription_ids,
+            {
+              'source' => 'dashboard_load',
+              'has_cached_data' => !@dashboard_should_force_loading
+            }
+          )
           
-          begin
-            # Priority 1: Views/Analytics data (needed for chart)
-            Rails.logger.info "[Dashboard] 📊 Enqueueing views/analytics jobs first for real-time dashboard"
+          # Mark jobs as enqueued to prevent duplicates
+          subscriptions_needing_jobs.each(&:mark_initial_jobs_enqueued!)
+          
+          Rails.logger.info "[Dashboard] ✅ SmartJobManager successfully scheduled jobs for #{subscription_ids.size} subscriptions"
+        rescue => e
+          Rails.logger.error "[Dashboard] ❌ SmartJobManager failed: #{e.message}"
+          Rails.logger.error "[Dashboard] ❌ Backtrace: #{e.backtrace.first(5).join('\n')}"
+          
+          # Fallback to old system if smart manager fails
+          Rails.logger.warn "[Dashboard] 🔄 Falling back to legacy job scheduling"
+          subscriptions_needing_jobs.each do |subscription|
             FetchYoutubeAnalyticsJob.perform_async(subscription.id)
-            YoutubeViewSnapshotJob.perform_async(current_user.id)
-            GenerateDailyViewTrackingJob.perform_in(30.seconds, subscription.id)
-            
-            # Priority 2: Videos data (delay to run after analytics)
-            Rails.logger.info "[Dashboard] 🎬 Enqueueing videos job with delay for real-time dashboard"
-            FetchYoutubeVideosJob.perform_in(60.seconds, subscription.id)
-            
-            # Mark jobs as enqueued to prevent duplicates
             subscription.mark_initial_jobs_enqueued!
-            
-            # Broadcast job start status to real-time dashboard
-            DataSyncChannel.broadcast_job_completion(current_user.id, 'connection_jobs', 'started', {
-              subscription_id: subscription.id,
-              account_name: subscription.account_name
-            })
-            
-            Rails.logger.info "[Dashboard] ✅ Successfully enqueued prioritized jobs for subscription #{subscription.id}"
-          rescue => e
-            Rails.logger.error "[Dashboard] ❌ Failed to enqueue jobs for subscription #{subscription.id}: #{e.message}"
-            # Broadcast error to real-time dashboard
-            DataSyncChannel.broadcast_job_completion(current_user.id, 'connection_jobs', 'failed', {
-              error: e.message,
-              subscription_id: subscription.id
-            })
           end
         end
+      else
+        Rails.logger.info "[Dashboard] ✅ No subscriptions need job enqueueing"
       end
 
       # Build KPI summary with NEW loading state detection
@@ -551,8 +607,8 @@ class PagesController < ApplicationController
         if @selected_platform.blank? || @selected_platform == 'youtube'
           subscription_ids = @subscriptions.pluck(:id)
           
-          Rails.logger.info "[Dashboard] 📊 Calculating KPIs for subscriptions: #{subscription_ids}"
-          Rails.logger.info "[Dashboard] 📊 Date range: #{@range_start} to #{@range_end}"
+          Rails.logger.info "[Dashboard] [KPI] Calculating KPIs for subscriptions: #{subscription_ids}"
+          Rails.logger.info "[Dashboard] [KPI] Date range: #{@range_start} to #{@range_end}"
           
           # Calculate filtered cross-platform stats for Platform Insights
           begin
@@ -574,7 +630,7 @@ class PagesController < ApplicationController
             @subscriptions.each do |subscription|
               if subscription.platform == 'youtube'
                 # For YouTube, calculate views from actual chart data points ONLY
-                Rails.logger.info "[Dashboard] 📊 Calculating views from chart data for subscription #{subscription.id}"
+                Rails.logger.info "[Dashboard] [KPI] Calculating views from chart data for subscription #{subscription.id}"
                 
                 # Get the same chart data that will be displayed to the user
                 chart_data_with_estimates = YoutubeDailyMetricsService.get_last_28_days_with_estimates_for_subscription(subscription)
@@ -611,21 +667,21 @@ class PagesController < ApplicationController
                 total_subs += period_subs
                 total_revenue += period_revenue
                 
-                Rails.logger.info "[Dashboard] 📊   YouTube subscription #{subscription.id}: #{period_views} views (from chart), #{period_watch_hours}h watch time, #{period_subs} subs change, $#{period_revenue.round(2)} revenue"
+                Rails.logger.info "[Dashboard] [KPI]   YouTube subscription #{subscription.id}: #{period_views} views (from chart), #{period_watch_hours}h watch time, #{period_subs} subs change, $#{period_revenue.round(2)} revenue"
               else
                 # For non-YouTube platforms, use existing logic
-                # Try daily_view_trackings first (same as chart)
-                view_trackings = subscription.daily_view_trackings
-                                            .where(tracked_date: @range_start..@range_end)
-                                            .order(:tracked_date)
+                # Try youtube_daily_metrics (consolidated table)
+                view_metrics = subscription.youtube_daily_metrics
+                                          .where(analytics_date: @range_start..@range_end)
+                                          .order(:analytics_date)
                 
-                if view_trackings.any?
-                  Rails.logger.info "[Dashboard] 📊 Using daily_view_trackings for subscription #{subscription.id}: #{view_trackings.count} records"
+                if view_metrics.any?
+                  Rails.logger.info "[Dashboard] [KPI] Using youtube_daily_metrics for subscription #{subscription.id}: #{view_metrics.count} records"
                   
-                  # Sum the daily gains to get total for period (same as chart)
-                  period_views = view_trackings.sum(&:daily_view_gain) || 0
-                  period_subs = view_trackings.sum(&:daily_subscriber_gain) || 0
-                  period_revenue = view_trackings.sum { |t| t.estimated_revenue&.to_f || 0 }
+                  # Sum the metrics to get total for period
+                  period_views = view_metrics.sum(:views) || 0
+                  period_subs = view_metrics.sum(:subscribers) || 0
+                  period_revenue = view_metrics.sum { |m| m.revenue&.to_f || 0 }
                   
                   total_views += period_views
                   total_subs += period_subs
@@ -634,10 +690,10 @@ class PagesController < ApplicationController
                   # Estimate watch time from views (4 minutes per view)
                   total_watch_hours += (period_views * 4.0 / 60.0)
                   
-                  Rails.logger.info "[Dashboard] 📊   Subscription #{subscription.id}: +#{period_views} views, +#{period_subs} subs, +$#{period_revenue.round(2)} revenue"
+                  Rails.logger.info "[Dashboard] [KPI]   Subscription #{subscription.id}: +#{period_views} views, +#{period_subs} subs, +$#{period_revenue.round(2)} revenue"
                 else
                   # Fallback to daily_stats (same as chart)
-                  Rails.logger.info "[Dashboard] 📊 Fallback to daily_stats for subscription #{subscription.id}"
+                  Rails.logger.info "[Dashboard] [KPI] Fallback to daily_stats for subscription #{subscription.id}"
                   daily_stats = subscription.daily_stats
                                              .where(date: @range_start..@range_end)
                                              .order(:date)
@@ -658,7 +714,7 @@ class PagesController < ApplicationController
                     # Estimate watch time from view gains
                     total_watch_hours += ([period_views, 0].max * 4.0 / 60.0)
                     
-                    Rails.logger.info "[Dashboard] 📊   Subscription #{subscription.id} (fallback): +#{period_views} views, +#{period_subs} subs, +$#{period_revenue.round(2)} revenue"
+                    Rails.logger.info "[Dashboard] [KPI]   Subscription #{subscription.id} (fallback): +#{period_views} views, +#{period_subs} subs, +$#{period_revenue.round(2)} revenue"
                   end
                 end
               end
@@ -674,13 +730,13 @@ class PagesController < ApplicationController
             
             # Loading state now handled by React components with ActionCable
             
-            Rails.logger.info "[Dashboard] 📊 Loading State Analysis:"
+            Rails.logger.info "[Dashboard] [KPI] Loading State Analysis:"
             Rails.logger.info "[Dashboard]   has_data=#{has_data}"
             Rails.logger.info "[Dashboard]   jobs_running=#{jobs_running}"
             Rails.logger.info "[Dashboard]   any_subscription_needs_jobs=#{any_subscription_needs_jobs}"
             Rails.logger.info "[Dashboard]   just_connected=#{just_connected}"
             # React components will handle loading states via ActionCable
-            Rails.logger.info "[Dashboard] 📊 Final KPI Results:"
+            Rails.logger.info "[Dashboard] [KPI] Final KPI Results:"
             Rails.logger.info "[Dashboard]   total_views=#{total_views}"
             Rails.logger.info "[Dashboard]   total_watch_hours=#{total_watch_hours.round(2)}"
             Rails.logger.info "[Dashboard]   total_subs=#{total_subs}"
@@ -691,13 +747,48 @@ class PagesController < ApplicationController
             
             # Calculate live subscriber metrics
             live_subscriber_data = calculate_live_subscriber_metrics(@subscriptions)
-            Rails.logger.info "[Dashboard] 📊 Live subscriber data: #{live_subscriber_data}"
+            Rails.logger.info "[Dashboard] [KPI] Live subscriber data: #{live_subscriber_data}"
             
             # Get filtered top videos for the selected channels
             @filtered_top_videos = get_filtered_top_videos
             
+            # 🎯 CRITICAL FIX: Calculate Views KPI from actual chart data points
+            # This ensures the KPI matches exactly what's shown in the graph
+            # MUST happen AFTER @chart_points is set (lines 425-502)
+            chart_total_views = total_views  # Start with service-calculated total as fallback
+            
+            Rails.logger.warn "[KPI-CALC] KPI VIEWS CALCULATION START"
+            Rails.logger.warn "[Dashboard] [KPI] @chart_points_for_kpi present: #{@chart_points_for_kpi.present?}"
+            Rails.logger.warn "[Dashboard] [KPI] @chart_points_for_kpi class: #{@chart_points_for_kpi.class}"
+            Rails.logger.warn "[Dashboard] [KPI] @chart_points_for_kpi length: #{@chart_points_for_kpi.is_a?(Array) ? @chart_points_for_kpi.length : 'N/A'}"
+            Rails.logger.warn "[Dashboard] [KPI] @multi_channel_data present: #{@multi_channel_data.present?}"
+            Rails.logger.warn "[Dashboard] [KPI] Service total_views: #{total_views}"
+            
+            # Use @chart_points_for_kpi which has all metrics regardless of single/multi-channel mode
+            if @chart_points_for_kpi.present? && @chart_points_for_kpi.is_a?(Array) && @chart_points_for_kpi.any?
+              Rails.logger.warn "[Dashboard] [KPI] ✅ Using CHART DATA for KPI (#{@chart_points_for_kpi.length} points)"
+              chart_total_views = @chart_points_for_kpi.sum do |p|
+                if p.is_a?(Hash)
+                  # Try both string and symbol keys
+                  views_value = (p['views'] || p[:views] || 0).to_i
+                  Rails.logger.warn "[Dashboard] [KPI]   Point: date=#{p[:date] || p['date']}, views=#{views_value}" if @chart_points_for_kpi.index(p) < 3
+                  views_value
+                else
+                  0
+                end
+              end
+              Rails.logger.warn "[Dashboard] [KPI]   Calculated total from chart: #{chart_total_views}"
+            else
+              # Fallback to total_views calculated from service
+              Rails.logger.warn "[Dashboard] ⚠️⚠️⚠️  NO CHART DATA AVAILABLE, using service total: #{total_views}"
+              chart_total_views = total_views
+            end
+            
+            Rails.logger.warn "[Dashboard] [KPI] ✅✅✅ FINAL Views KPI = #{chart_total_views} (service calculated = #{total_views})"
+            Rails.logger.warn "[KPI-CALC] KPI VIEWS CALCULATION COMPLETE"
+            
             @kpi = {
-              views:       total_views.to_i,
+              views:       chart_total_views.to_i,  # Use chart data total
               watch_hours: total_watch_hours.round(1),
               subs:        total_subs.to_i,
               revenue:     total_revenue.round(2),
@@ -720,7 +811,7 @@ class PagesController < ApplicationController
               hourly_velocity: 0.0,
               last_update: nil
             }
-            Rails.logger.info "[Dashboard] 📊 No YouTube subscriptions - showing empty state"
+            Rails.logger.info "[Dashboard] [KPI] No YouTube subscriptions - showing empty state"
           end
         else
           # Non-YouTube platforms - use existing chart data logic
@@ -743,7 +834,7 @@ class PagesController < ApplicationController
             revenue:     total_revenue.to_f.round(2)
           }
           
-          Rails.logger.info "[Dashboard] 📊 Non-YouTube platform: #{@selected_platform}"
+          Rails.logger.info "[Dashboard] [KPI] Non-YouTube platform: #{@selected_platform}"
         end
         
       rescue => e
@@ -767,33 +858,14 @@ class PagesController < ApplicationController
       @analytics_data = {}
       @youtube_summary = nil
     end
+    
+    # *** CACHE DASHBOARD DATA: Save for instant loading next time ***
+    unless @using_cached_data
+      cache_dashboard_data_for_instant_loading
+    end
   end
   
   # Demo dashboard loader for user 1
-  def load_demo_dashboard_data
-    # Static demo summary metrics
-    @views_28       = 100_000
-    @watch_time     = '820h'
-    @subs_28        = 1452
-    @revenue        = 875.23
-    # Static platform breakdown
-    @platform_stats = [
-      { name: 'YouTube', views: 78_000, followers: 1200 },
-      { name: 'TikTok', views: 18_000, followers: 210 },
-      { name: 'Instagram', views: 4_200, followers: 42 }
-    ]
-    # Static 48-hour views
-    @recent_views_48hr = [
-      { time: 48.hours.ago.strftime('%Y-%m-%d %H:%M'), views: 1200 },
-      { time: 24.hours.ago.strftime('%Y-%m-%d %H:%M'), views: 2100 },
-      { time: Time.current.strftime('%Y-%m-%d %H:%M'), views: 900 }
-    ]
-  end
-
-  # Only demo user matches this static demo mode
-  def demo_user?
-    current_user&.email == 'creatorhub@demo.com'
-  end
   
   def calculate_quick_stats
     # Calculate stats based on the selected time window
@@ -819,36 +891,35 @@ class PagesController < ApplicationController
       # Handle different channel modes for quick stats
       if @selected_channel.is_a?(Integer)
         # Individual channel: use the specific subscription
-        subscription = @subscriptions.first
-        view_trackings = subscription&.daily_view_trackings
-                                    &.where(tracked_date: start_date..end_date)
-                                    &.order(:tracked_date)
+      subscription = @subscriptions.first
+      view_metrics = subscription&.youtube_daily_metrics
+                                &.where(analytics_date: start_date..end_date)
+                                &.order(:analytics_date)
       else
         # All channels or total: aggregate data from all filtered subscriptions
-        view_trackings = DailyViewTracking.joins(:subscription)
-                                          .where(subscriptions: { id: @subscriptions.pluck(:id) })
-                                          .where(tracked_date: start_date..end_date)
-                                          .order(:tracked_date)
+        view_metrics = YoutubeDailyMetric.joins(:subscription)
+                                         .where(subscriptions: { id: @subscriptions.pluck(:id) })
+                                         .where(analytics_date: start_date..end_date)
+                                         .order(:analytics_date)
       end
       
-      if view_trackings&.any?
+      if view_metrics&.any?
         if @selected_channel.is_a?(Integer)
-          # Individual channel: use the latest entry for current totals
-          latest_tracking = view_trackings.last
-          views = latest_tracking.total_views || 0
-          followers = latest_tracking.total_subscribers || 0
+          # Individual channel: sum metrics for the period
+          views = view_metrics.sum(:views) || 0
+          followers = view_metrics.sum(:subscribers) || 0
+          revenue = view_metrics.sum { |m| m.revenue&.to_f || 0 }
         else
-          # Multiple channels: aggregate the latest data from each channel
-          latest_by_subscription = view_trackings.group_by(&:subscription_id)
-                                                .transform_values(&:last)
-          views = latest_by_subscription.values.sum { |tracking| tracking.total_views || 0 }
-          followers = latest_by_subscription.values.sum { |tracking| tracking.total_subscribers || 0 }
+          # Multiple channels: aggregate metrics from all channels
+          views = view_metrics.sum(:views) || 0
+          followers = view_metrics.sum(:subscribers) || 0
+          revenue = view_metrics.sum { |m| m.revenue&.to_f || 0 }
         end
         
         {
           views: views,
           followers: followers,
-          revenue: @selected_channel.is_a?(Integer) ? (latest_tracking.estimated_revenue&.to_f || 0) : latest_by_subscription.values.sum { |tracking| tracking.estimated_revenue&.to_f || 0 },
+          revenue: revenue,
           combined_followers: followers,
           recent_views_48hr: {},
           realtime_enabled: @selected_channel.is_a?(Integer) ? (subscription&.enable_realtime || false) : @subscriptions.any?(&:enable_realtime)
@@ -857,22 +928,22 @@ class PagesController < ApplicationController
         # Fall back to daily stats for the time window
         if @selected_channel.is_a?(Integer)
           # Individual channel fallback
-          daily_stats = subscription&.daily_stats
-                                   &.where(date: start_date..end_date)
-                                   &.order(:date)
-          
-          if daily_stats&.any?
-            latest_stat = daily_stats.last
-            {
-              views: latest_stat.views || 0,
-              followers: latest_stat.followers || 0,
-              revenue: latest_stat.revenue || 0,
-              combined_followers: latest_stat.followers || 0,
-              recent_views_48hr: {},
-              realtime_enabled: subscription&.enable_realtime || false
-            }
-          else
-            { views: 0, followers: 0, revenue: 0, combined_followers: 0, recent_views_48hr: {}, realtime_enabled: false }
+        daily_stats = subscription&.daily_stats
+                                 &.where(date: start_date..end_date)
+                                 &.order(:date)
+        
+        if daily_stats&.any?
+          latest_stat = daily_stats.last
+          {
+            views: latest_stat.views || 0,
+            followers: latest_stat.followers || 0,
+            revenue: latest_stat.revenue || 0,
+            combined_followers: latest_stat.followers || 0,
+            recent_views_48hr: {},
+            realtime_enabled: subscription&.enable_realtime || false
+          }
+        else
+          { views: 0, followers: 0, revenue: 0, combined_followers: 0, recent_views_48hr: {}, realtime_enabled: false }
           end
         else
           # Multiple channels fallback - aggregate from all subscriptions
@@ -906,15 +977,15 @@ class PagesController < ApplicationController
       
       @subscriptions.find_each do |subscription|
         # Get latest data within time window for each platform
-        view_trackings = subscription.daily_view_trackings
-                                    .where(tracked_date: start_date..end_date)
-                                    .order(:tracked_date)
+        view_metrics = subscription.youtube_daily_metrics
+                                  .where(analytics_date: start_date..end_date)
+                                  .order(:analytics_date)
         
-        if view_trackings.any?
-          latest_tracking = view_trackings.last
-          total_views += latest_tracking.total_views || 0
-          total_followers += latest_tracking.total_subscribers || 0
-          total_revenue += latest_tracking.estimated_revenue&.to_f || 0
+        if view_metrics.any?
+          # Sum the metrics for this subscription over the period
+          total_views += view_metrics.sum(:views) || 0
+          total_followers += view_metrics.sum(:subscribers) || 0
+          total_revenue += view_metrics.sum { |m| m.revenue&.to_f || 0 }
         else
           # Fall back to daily stats
           daily_stats = subscription.daily_stats
@@ -948,14 +1019,14 @@ class PagesController < ApplicationController
     
     @subscriptions.find_each do |subscription|
       platform = subscription.platform
-      latest_tracking = subscription.daily_view_trackings.recent.first
+      latest_metrics = subscription.youtube_daily_metrics.order(analytics_date: :desc).first
       latest_stat = subscription.daily_stats.recent.first
       
-      if latest_tracking
+      if latest_metrics
         platform_stats[platform] = {
-          views: latest_tracking.total_views || 0,
-          followers: latest_tracking.total_subscribers || 0,
-          revenue: latest_tracking.estimated_revenue&.to_f || 0
+          views: latest_metrics.views || 0,
+          followers: latest_metrics.subscribers || 0,
+          revenue: latest_metrics.revenue&.to_f || 0
         }
       elsif latest_stat
         platform_stats[platform] = {
@@ -1044,7 +1115,6 @@ class PagesController < ApplicationController
   end
   
   def calculate_chart_data
-    # Always use real data - no demo mode
     # Determine date range
     case @selected_time_window
     when 'custom'
@@ -1070,21 +1140,21 @@ class PagesController < ApplicationController
       platform = subscription.platform
       
       # Use daily view tracking data if available (more efficient single query)
-      view_trackings = subscription.daily_view_trackings
-                                  .where(tracked_date: start_date..end_date)
-                                  .order(:tracked_date)
-                                  .pluck(:tracked_date, :daily_view_gain, :daily_subscriber_gain, :estimated_revenue, :total_views, :total_subscribers)
+      view_metrics = subscription.youtube_daily_metrics
+                                .where(analytics_date: start_date..end_date)
+                                .order(:analytics_date)
+                                .pluck(:analytics_date, :views, :subscribers, :revenue)
       
-      if view_trackings.any?
+      if view_metrics.any?
         # Process the data efficiently
-        platform_views = view_trackings.map { |row| row[1] || 0 }
-        platform_followers = view_trackings.map { |row| row[2] || 0 }
-        platform_revenue = view_trackings.map { |row| row[3]&.to_f || 0 }
+        platform_views = view_metrics.map { |row| row[1] || 0 }  # views
+        platform_followers = view_metrics.map { |row| row[2] || 0 }  # subscribers
+        platform_revenue = view_metrics.map { |row| row[3]&.to_f || 0 }  # revenue
         
-        # Get totals from last entry
-        last_entry = view_trackings.last
-        current_views = last_entry[4] || 0
-        current_followers = last_entry[5] || 0
+        # Get totals from last entry (for daily metrics, this represents the latest values)
+        last_entry = view_metrics.last
+        current_views = last_entry[1] || 0  # latest views
+        current_followers = last_entry[2] || 0  # latest subscribers
         current_revenue = last_entry[3]&.to_f || 0
         
         platform_data[platform] = {
@@ -1153,34 +1223,7 @@ class PagesController < ApplicationController
       platform = subscription.platform
       
       case platform
-      when 'tiktok'
-        # Use TikTok service for enhanced video data
-        begin
-          tiktok_service = TiktokService.new(subscription)
-          tiktok_videos = tiktok_service.fetch_videos_with_analytics
-          platform_videos[platform] = tiktok_videos.first(5).map do |video|
-            {
-              video_id: video[:video_id],
-              title: video[:title],
-              description: video[:description],
-              view_count: video[:view_count],
-              like_count: video[:like_count],
-              comment_count: video[:comment_count],
-              share_count: video[:share_count],
-              created_at_tiktok: video[:created_at_tiktok],
-              thumbnail_url: video[:thumbnail_url],
-              platform: 'tiktok',
-              source: 'api'
-            }
-          end
-        rescue => e
-          Rails.logger.error "Error fetching TikTok videos for dashboard: #{e.message}"
-          # Fallback to database videos
-          platform_videos[platform] = subscription.tik_tok_videos
-                                                .order(created_at_tiktok: :desc)
-                                                .limit(5)
-                                                .to_a
-        end
+      # TikTok support removed - only YouTube videos available
       when 'youtube'
         # Ensure YouTube videos are fetched and cached first
         if subscription.youtube_videos.none?
@@ -1309,33 +1352,7 @@ class PagesController < ApplicationController
         Rails.logger.error "Failed to fetch YouTube Analytics data: #{e.message}"
         { has_analytics_api: false, error: e.message }
       end
-    when 'tiktok'
-      begin
-        tiktok_service = TiktokService.new(subscription)
-        
-        # Get comprehensive TikTok analytics
-        public_stats = tiktok_service.get_public_stats
-        analytics_48h = tiktok_service.generate_48_hour_analytics
-        live_stats = tiktok_service.get_live_stats
-        videos = tiktok_service.fetch_videos_with_analytics
-        
-        {
-          overview: public_stats,
-          analytics_48h: analytics_48h,
-          live_stats: live_stats,
-          recent_videos: videos.first(10),
-          engagement_metrics: {
-            average_engagement_rate: analytics_48h[:average_engagement_rate],
-            peak_hour: analytics_48h[:peak_hour],
-            total_engagement_48h: analytics_48h[:total_engagement_48h]
-          },
-          has_analytics_api: true,
-          platform: 'tiktok'
-        }
-      rescue => e
-        Rails.logger.error "Failed to fetch TikTok Analytics data: #{e.message}"
-        { has_analytics_api: false, error: e.message, platform: 'tiktok' }
-      end
+    # TikTok support removed - only YouTube analytics available
     else
       { has_analytics_api: false, platform_not_supported: true }
     end
@@ -1484,39 +1501,7 @@ class PagesController < ApplicationController
     end
   end
 
-  # Public helper to detect demo mode
   private
-  def demo_mode?
-    # If user explicitly disabled demo mode, respect that choice
-    # Handle case where demo_mode column doesn't exist yet
-    if current_user&.respond_to?(:demo_mode) && current_user&.has_attribute?(:demo_mode)
-      return false if current_user.demo_mode == false
-    end
-    
-    # Otherwise, use user preference or global setting
-    if current_user
-      current_user.demo_mode?
-    else
-      begin
-        DemoMode.enabled?
-      rescue NameError
-        # Fallback if DemoMode module isn't loaded
-        ENV['CREATORHUB_DEMO_MODE'] == 'true'
-      end
-    end
-  end
-
-  # Generate 28 days of demo view data
-  def demo_views_last_28_days
-    start_date = 27.days.ago.to_date
-    (0..27).map do |i|
-      {
-        date: (start_date + i).to_s,
-        views: rand(800..2500)
-      }
-    end
-  end
-
   # Determine the selected date range for dashboard
   def set_date_range
     # Preferred param is `period` coming from the Turbo-enabled dropdown.
@@ -1525,13 +1510,13 @@ class PagesController < ApplicationController
     case input_key.to_s
     when 'last_7'
       key = :last_7
-      range = 7.days.ago.to_date..1.day.ago.to_date
+      range = 7.days.ago.to_date..Date.current
     when 'last_90'
       key = :last_90
-      range = 90.days.ago.to_date..1.day.ago.to_date
+      range = 90.days.ago.to_date..Date.current
     when 'last_365'
       key = :last_365
-      range = 365.days.ago.to_date..1.day.ago.to_date
+      range = 365.days.ago.to_date..Date.current
     when 'custom'
       # Custom ranges rely on explicit dates passed in; fall back safely.
       start_param = params[:start_date] || params[:start]
@@ -1549,7 +1534,7 @@ class PagesController < ApplicationController
         range = start_date..end_date
       else
         key   = :last_28
-        range = 28.days.ago.to_date..1.day.ago.to_date
+        range = 28.days.ago.to_date..Date.current
       end
     else
       # Default and legacy mappings
@@ -1563,16 +1548,11 @@ class PagesController < ApplicationController
     @range_end    = range.last
   end
 
-  # Generate demo chart points for any date range
-  def demo_views_between(start_date, end_date)
-    (start_date..end_date).map { |date| { date: date.to_s, views: rand(800..2500) } }
-  end
-
   # Calculate total views from chart data points ONLY - ensures KPI matches chart display
   def calculate_total_views_from_chart_data(chart_data_array)
     return 0 unless chart_data_array.is_a?(Array) && chart_data_array.any?
     
-    Rails.logger.info "[Dashboard] 📊 🎯 Calculating total views from #{chart_data_array.length} chart data points"
+    Rails.logger.info "[Dashboard] [KPI] 🎯 Calculating total views from #{chart_data_array.length} chart data points"
     
     # Filter and sum views in correct order
     # 1. Filter out nil/invalid data points
@@ -1586,14 +1566,14 @@ class PagesController < ApplicationController
       point[:views] >= 0  # No negative views
     end
     
-    Rails.logger.info "[Dashboard] 📊 🎯 Valid data points: #{valid_data_points.length} out of #{chart_data_array.length}"
+    Rails.logger.info "[Dashboard] [KPI] 🎯 Valid data points: #{valid_data_points.length} out of #{chart_data_array.length}"
     
     # Sort by date to ensure correct order, then sum views
     sorted_points = valid_data_points.sort_by { |point| point[:date] || Date.current }
     total_views = sorted_points.sum { |point| point[:views] }
     
-    Rails.logger.info "[Dashboard] 📊 🎯 Calculated total views from chart: #{total_views}"
-    Rails.logger.info "[Dashboard] 📊 🎯 Sample points: #{sorted_points.first(3).map { |p| { date: p[:date], views: p[:views], estimated: p[:estimated] } }}"
+    Rails.logger.info "[Dashboard] [KPI] 🎯 Calculated total views from chart: #{total_views}"
+    Rails.logger.info "[Dashboard] [KPI] 🎯 Sample points: #{sorted_points.first(3).map { |p| { date: p[:date], views: p[:views], estimated: p[:estimated] } }}"
     
     total_views.to_i
   end
@@ -1657,4 +1637,76 @@ class PagesController < ApplicationController
       selected_channel: @selected_channel
     }
   end
+  
+  # Cache dashboard data for instant loading
+  def cache_dashboard_data_for_instant_loading
+    cache_key = "dashboard_instant_#{current_user.id}_#{params[:platform]}_#{params[:channel]}_#{params[:time_window]}"
+    
+    # Collect all instance variables that should be cached
+    cacheable_data = {
+      subscriptions: @subscriptions&.to_a,
+      all_user_channels: @all_user_channels&.to_a,
+      selected_platform: @selected_platform,
+      selected_time_window: @selected_time_window,
+      selected_channel: @selected_channel,
+      channel_ids: @channel_ids,
+      has_permanent_access: @has_permanent_access,
+      dashboard_should_force_loading: @dashboard_should_force_loading,
+      views_28: @views_28,
+      watch_time: @watch_time,
+      subs_28: @subs_28,
+      revenue: @revenue,
+      platform_stats: @platform_stats,
+      chart_data: @chart_data,
+      chart_labels: @chart_labels,
+      chart_points: @chart_points,
+      multi_channel_data: @multi_channel_data,
+      kpi: @kpi,
+      stats: @stats,
+      filtered_platform_stats: @filtered_platform_stats,
+      cache_timestamp: Time.current
+    }
+    
+    # DEBUG: Check what chart data we're caching
+    Rails.logger.info "[Dashboard] 💾 CACHING: @chart_points = #{@chart_points.inspect}"
+    Rails.logger.info "[Dashboard] 💾 CACHING: @multi_channel_data = #{@multi_channel_data.inspect}"
+
+    # Cache for 10 minutes (will be refreshed in background if older than 5 minutes)
+    Rails.cache.write(cache_key, cacheable_data, expires_in: 10.minutes)
+    Rails.logger.info "[Dashboard] 💾 Cached dashboard data for instant loading (#{cache_key})"
+  end
+  
+  # Trigger background refresh of dashboard data
+  # REMOVED: Background cache refresh job no longer needed - using real-time API polling instead
+  def trigger_background_dashboard_refresh
+    Rails.logger.info "[Dashboard] 🔄 Background cache refresh skipped - using real-time API polling"
+    # Dashboard now uses realtime controller for live updates
+    # No background job needed
+  end
+
+  # Job tracking methods moved to Dashboard::JobTracking concern
+  # See: app/controllers/concerns/dashboard/job_tracking.rb
+
+  private
+
 end
+
+
+  # GET /__debug/dashboard_status (DEV only)
+  def debug_dashboard_status
+    return head :forbidden unless Rails.env.development?
+    subscriptions = current_user&.subscriptions || Subscription.none
+    total_metrics = YoutubeDailyMetric.joins(:subscription)
+      .where(subscriptions: { id: subscriptions.select(:id) })
+      .where("analytics_date >= ?", 28.days.ago.to_date)
+      .count
+    last_update = YoutubeDailyMetric.joins(:subscription)
+      .where(subscriptions: { id: subscriptions.select(:id) })
+      .maximum(:updated_at) || subscriptions.maximum(:last_synced_at)
+    render json: {
+      user_id: current_user&.id,
+      subscription_ids: subscriptions.pluck(:id),
+      total_metrics_28d: total_metrics,
+      last_update: last_update&.iso8601
+    }
+  end

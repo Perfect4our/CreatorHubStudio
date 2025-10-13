@@ -3,17 +3,19 @@
 <!-- Sidebar -->
 <%= render 'shared/sidebar' %>
 
-<!-- Simple mobile backdrop -->
-<div class="mobile-backdrop" id="mobileBackdrop"></div>
 
 <!-- Main content -->
-<div class="main-content" data-controller="button dashboard" data-section="dashboard"
-         data-subscription-status="<%= current_user.stripe_subscribed? ? 'active' : 'inactive' %>"
-         data-dashboard-user-id-value="<%= current_user.id %>"
-         data-data-sync-target="dashboard">
-      
+<div class="main-content"
+     data-controller="button dashboard realtime-dashboard"
+     data-section="dashboard"
+     data-subscription-status="<%= current_user.stripe_subscribed? ? 'active' : 'inactive' %>"
+     data-dashboard-user-id-value="<%= current_user.id %>"
+     data-dashboard-scope="<%= { subscription_ids: current_user.subscriptions.active.pluck(:id), period: 'last_28' }.to_json %>"
+     data-data-sync-target="dashboard"
+     data-realtime-dashboard-user-id-value="<%= current_user.id %>"
+     data-realtime-dashboard-account-id-value="<%= @active_account&.id %>">
 
-      <% if !demo_mode? && current_user.subscriptions.active.empty? %>
+  <% if current_user.subscriptions.active.empty? %>
         <!-- Empty State - No Accounts Connected -->
         <%= render "shared/dashboard_empty_state" %>
       <% else %>
@@ -25,6 +27,60 @@
         <meta name="user-id" content="<%= current_user.id %>">
         
                   <div class="notification-container" id="notificationContainer" data-notification-target="container"></div>
+        
+        <!-- Multi-Account Switcher (Phase 4) -->
+        <% if defined?(@accounts) && @accounts && @accounts.many? %>
+          <div class="account-switcher mb-3 card p-3">
+            <strong>Connected Accounts:</strong>
+            <div class="btn-group mt-2" role="group">
+              <% @accounts.each do |acct| %>
+                <%= link_to dashboard_path(account_id: acct.id), 
+                    class: "btn btn-sm #{@active_account == acct ? 'btn-primary' : 'btn-outline-secondary'}" do %>
+                  <i class="fab fa-<%= acct.platform %>"></i>
+                  <%= acct.platform.capitalize %>
+                  <% if acct.external_uid.present? %>
+                    <small>(<%= acct.external_uid.truncate(12) %>)</small>
+                  <% end %>
+                <% end %>
+              <% end %>
+            </div>
+          </div>
+        <% end %>
+
+        <!-- Reconnect Banner (Phase 4) -->
+        <% if defined?(@active_account) && @active_account&.state_error? %>
+          <div class="reconnect-banner mb-4 alert alert-warning" style="display: flex; align-items: center; justify-content: space-between;">
+            <div>
+              <i class="fas fa-exclamation-triangle"></i>
+              <strong>Connection Issue:</strong> Your <%= @active_account.platform.capitalize %> account needs to be reconnected.
+            </div>
+            <%= link_to auth_youtube_v2_path(account_id: @active_account.id), class: "btn btn-warning btn-sm" do %>
+              <i class="fas fa-sync-alt"></i> Reconnect Now
+            <% end %>
+          </div>
+        <% end %>
+
+        <!-- Bootstrap Progress (Phase 3 OAuth v2) -->
+        <% if @bootstrap_uuid.present? %>
+          <div class="bootstrap-progress-container mb-4" 
+               data-controller="bootstrap-progress" 
+               data-bootstrap-uuid="<%= @bootstrap_uuid %>"
+               data-bootstrap-progress-target="container"
+               class="card p-4">
+            <div class="mb-2">
+              <strong>Setting up your YouTube account...</strong>
+            </div>
+            <progress data-bootstrap-progress-target="progress" 
+                      value="0" 
+                      max="100" 
+                      class="w-100"
+                      style="height: 24px;"></progress>
+            <div data-bootstrap-progress-target="status" 
+                 class="mt-2 text-muted small">
+              Initializing...
+            </div>
+          </div>
+        <% end %>
         
         <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
             <h1 class="h2">
@@ -57,7 +113,7 @@
           <div class="dropdown me-2 position-relative" 
                data-controller="time-period"
                data-time-period-current-period-value="<%= @selected_time_window || '28' %>"
-               data-time-period-current-channel-value="<%= @selected_channel || 'all' %>"
+               data-time-period-current-channel-value="<%= @selected_channel || 'total' %>"
                data-time-period-update-url-value="/api/v1/dashboard/update_period">
             <button class="btn btn-sm btn-outline-secondary dropdown-toggle" 
                     type="button" 
@@ -152,7 +208,6 @@
           </div>
 
           <!-- Refresh Button -->
-          <% unless demo_mode? %>
           <button type="button" class="btn btn-sm btn-outline-primary" 
                   data-action="click->dashboard-toolbar#refresh"
                   data-dashboard-toolbar-target="refreshButton">
@@ -161,7 +216,6 @@
             <i class="fas fa-sync-alt me-1" data-dashboard-toolbar-target="refreshIcon"></i>
             Refresh
           </button>
-          <% end %>
         </div>
       </div>
       
@@ -244,32 +298,73 @@
           <!-- Summary Panel - Always show when user has subscriptions -->
           <% if current_user.subscriptions.active.any? %>
             <turbo-frame id="dashboard_stats">
-              <% if @kpi.present? %>
-                <div class="row mb-3">
-                  <div class="col-12">
-                    <%= render 'pages/kpi_bar', kpi: @kpi %>
-                  </div>
+              <!-- Always render KPI bar - it handles nil @kpi with skeleton loaders -->
+              <div class="row mb-3">
+                <div class="col-12">
+                  <%= render 'pages/kpi_bar', kpi: @kpi %>
                 </div>
-              <% end %>
+              </div>
 
               <!-- Real-time Analytics Dashboard -->
               <%
+                # 🔍 DEBUGGING: Check what data we have
+                Rails.logger.warn "🔍 VIEW DEBUG: @multi_channel_data = #{@multi_channel_data.class}: #{@multi_channel_data.present? ? 'present' : 'nil'}"
+                Rails.logger.warn "🔍 VIEW DEBUG: @chart_points = #{@chart_points.class}: #{@chart_points.present? ? 'present' : 'nil'}"
+                
                 # Use the real chart data calculated by PagesController (same source as KPIs)
-                chart_data = @chart_points || []
+                # 🔧 FIXED: Check for @multi_channel_data first, then fall back to @chart_points
+                chart_data = @multi_channel_data || @chart_points || []
+                
+                Rails.logger.warn "🔍 VIEW DEBUG: Final chart_data = #{chart_data.class}: #{chart_data.inspect[0..200]}"
+                
+                # Separate single-channel and multi-channel data for proper frontend handling
+                # Handle both symbol and string keys (JSON serialization changes keys)
+                is_multi_channel = chart_data.is_a?(Hash) && (chart_data[:type] == 'multi_channel' || chart_data['type'] == 'multi_channel')
+                
+                Rails.logger.warn "🔍 VIEW DEBUG: is_multi_channel = #{is_multi_channel}"
+                
+                if is_multi_channel
+                  # Multi-channel mode: pass hash to multiChannelData, empty array to initialMetrics
+                  initial_metrics = []
+                  multi_channel_data = chart_data
+                elsif chart_data.is_a?(Array)
+                  # Single channel mode: pass array to initialMetrics, null to multiChannelData
+                  initial_metrics = chart_data
+                  multi_channel_data = nil
+                else
+                  # Fallback: empty data
+                  initial_metrics = []
+                  multi_channel_data = nil
+                end
                 
                 if Rails.env.development?
                   Rails.logger.debug "=== DASHBOARD LOADING STATE ==="
-                  Rails.logger.debug "Using real chart data: #{chart_data.length} points"
-                  Rails.logger.debug "Sample chart data: #{chart_data.first(2).inspect}"
-                  Rails.logger.debug "Chart data total views: #{chart_data.sum { |p| p['views'] || 0 }}"
+                  Rails.logger.debug "Selected channel: #{@selected_channel}"
+                  Rails.logger.debug "🔍 CHART_DATA DEBUG:"
+                  Rails.logger.debug "  Class: #{chart_data.class}"
+                  Rails.logger.debug "  Type (symbol): #{chart_data[:type].inspect if chart_data.is_a?(Hash)}"
+                  Rails.logger.debug "  Type (string): #{chart_data['type'].inspect if chart_data.is_a?(Hash)}"
+                  Rails.logger.debug "  Keys: #{chart_data.keys.inspect if chart_data.is_a?(Hash)}"
+                  Rails.logger.debug "  Is multi-channel: #{is_multi_channel}"
+                  Rails.logger.debug "Initial metrics (single channel): #{initial_metrics.is_a?(Array) ? initial_metrics.length : 'none'} points"
+                  Rails.logger.debug "Multi-channel data: #{multi_channel_data ? "#{(multi_channel_data[:channels] || multi_channel_data['channels'])&.keys&.count || 0} channels" : 'none'}"
+                  if multi_channel_data
+                    channels_hash = multi_channel_data[:channels] || multi_channel_data['channels']
+                    Rails.logger.debug "Multi-channel channels: #{channels_hash&.keys&.join(', ')}"
+                    Rails.logger.debug "Multi-channel structure: #{multi_channel_data.keys.inspect}"
+                  end
                   Rails.logger.debug "Current user has subscriptions: #{current_user.subscriptions.active.count}"
                 end
               %>
               <div class="row mb-4" data-controller="realtime-dashboard"
                    data-realtime-dashboard-user-id-value="<%= current_user.id %>"
-                   data-realtime-dashboard-initial-metrics-value="<%= chart_data.to_json %>"
+                   data-realtime-dashboard-initial-metrics-value="<%= initial_metrics.to_json %>"
+                   <% if multi_channel_data %>data-realtime-dashboard-multi-channel-data-value="<%= multi_channel_data.to_json %>"<% end %>
                    data-realtime-dashboard-theme-value="<%= cookies[:theme] || 'light' %>"
-                   data-realtime-dashboard-force-initial-loading-value="<%= @dashboard_should_force_loading || false %>">
+                   data-realtime-dashboard-force-initial-loading-value="<%= @dashboard_should_force_loading || false %>"
+                   data-realtime-dashboard-using-cached-data-value="<%= @using_cached_data || false %>"
+                   data-realtime-dashboard-cache-timestamp-value="<%= @cache_timestamp&.iso8601 %>"
+                   data-realtime-dashboard-hide-cache-indicator-value="<%= @using_cached_data || false %>">
                 
                 <!-- Views Chart -->
                 <div class="col-12">
@@ -278,9 +373,36 @@
                       <h5 class="mb-0">Views Over Time (<%= time_range_label(@range_key) %>)</h5>
                     </div>
                     <div class="card-body">
-                      <div data-realtime-dashboard-target="viewsChart" style="height: 340px;"></div>
+                      <div data-controller="views-chart" 
+                           data-views-chart-data-endpoint-value="/api/realtime/charts"
+                           data-views-chart-refresh-endpoint-value="/api/realtime/charts"
+                           style="height: 400px; min-height: 340px; width: 100%; position: relative;">
+                        <!-- Full card loading overlay (visible by default on page load, matches KPI cards pattern) -->
+                        <div data-views-chart-target="loading" 
+                             class="position-absolute top-0 start-0 w-100 h-100 d-flex flex-column justify-content-center align-items-center rounded loading-overlay"
+                             style="z-index: 10; background-color: <%= cookies[:theme] == 'dark' ? '#1a1a1c' : '#f8f9fa' %> !important;">
+                          <div class="spinner-border text-primary mb-3" role="status" style="width: 3rem; height: 3rem; <%= cookies[:theme] == 'dark' ? 'color: #BD93F9 !important; border-width: 3px !important;' : '' %>">
+                            <span class="visually-hidden">Loading...</span>
+                          </div>
+                          <p class="mb-0 fw-semibold" style="color: <%= cookies[:theme] == 'dark' ? '#94a3b8' : '#6c757d' %>;">Loading chart data...</p>
+                        </div>
+                        <!-- Chart.js Canvas -->
+                        <canvas data-views-chart-target="canvas" style="height: 100%; width: 100%;" id="chart-canvas"></canvas>
+                      </div>
                     </div>
                   </div>
+
+                  <!-- External Cache Status Indicator (below chart, right-aligned) -->
+                  <% if @using_cached_data && @cache_timestamp %>
+                    <div class="d-flex justify-content-end mt-2">
+                      <div class="cache-status-indicator badge bg-secondary text-muted d-inline-flex align-items-center gap-2 px-3 py-2">
+                        <span class="cache-icon small">💾</span>
+                        <span class="cache-text">
+                          Cached data (<%= ((Time.current - @cache_timestamp) / 60).round(1) %>m ago)
+                        </span>
+                      </div>
+                    </div>
+                  <% end %>
                 </div>
                 
 
@@ -353,7 +475,6 @@
             <% end %>
           </div>
         </div>
-              </div>
       
         <!-- Platform tabs section removed to fix syntax errors -->
         </div>
@@ -372,9 +493,15 @@
     window.dashboardCurrentTimeWindow = '<%= @selected_time_window || "28" %>';
     window.dashboardCurrentPlatform = '<%= j((@selected_platform || "youtube").to_s) %>';
     window.videoSearchDropdown = null;
-    window.DEMO_MODE = <%= demo_mode? ? 'true' : 'false' %>;
     
     function initializeDashboardCharts() {
+      // DISABLED: Chart initialization now handled by views_chart_controller.js (Stimulus)
+      // This function is kept for compatibility but does nothing
+      console.log('⚠️ Old chart init called - skipping (Stimulus handles this now)');
+      return;
+      
+      // OLD CODE BELOW (disabled to prevent conflicts with Stimulus controllers)
+      /* 
       // Main Views Chart - only initialize if element exists
       const mainChartCanvas = document.getElementById('mainViewsChart');
       if (mainChartCanvas && typeof Chart !== 'undefined') {
@@ -581,154 +708,6 @@
         });
       }
       
-      // ENHANCED: Setup click-outside-to-close functionality
-      function setupMobileMenuHandlers() {
-        console.log('🍔 Setting up mobile menu handlers...');
-        
-        // Add click handler to main content area
-        const mainContent = document.querySelector('.main-content');
-        if (mainContent) {
-          mainContent.addEventListener('click', function(e) {
-            const sidebar = document.getElementById('sidebar');
-            const backdrop = document.getElementById('mobileBackdrop');
-            
-            // Only close if menu is open and click is not on sidebar
-            if (sidebar && sidebar.classList.contains('mobile-open')) {
-              // Make sure click wasn't on the sidebar itself
-              if (!sidebar.contains(e.target)) {
-                console.log('🍔 Main content clicked - closing menu');
-                sidebar.classList.remove('mobile-open');
-                if (backdrop) backdrop.classList.remove('show');
-                document.body.style.overflow = '';
-              }
-            }
-          });
-          console.log('🍔 Main content click handler added');
-        }
-        
-        // Also setup backdrop handler if it exists
-        const backdrop = document.getElementById('mobileBackdrop');
-        if (backdrop) {
-          backdrop.addEventListener('click', function() {
-            console.log('🍔 Backdrop clicked');
-            const sidebar = document.getElementById('sidebar');
-            if (sidebar) {
-              sidebar.classList.remove('mobile-open');
-              backdrop.classList.remove('show');
-              document.body.style.overflow = '';
-              console.log('🍔 Menu closed via backdrop');
-            }
-          });
-          console.log('🍔 Backdrop handler setup complete');
-        }
-      }
-      
-      // Setup all mobile menu handlers
-      setTimeout(setupMobileMenuHandlers, 100);
-      setTimeout(setupMobileMenuHandlers, 500); // Backup attempt
-      
-      // Global test function for manual testing
-      window.testMobileMenu = function() {
-        const sidebar = document.getElementById('sidebar');
-        const backdrop = document.getElementById('mobileBackdrop');
-        const hamburger = document.getElementById('mobileSidebarToggle');
-        const mainContent = document.querySelector('.main-content');
-        
-        console.log('🧪 Mobile Menu Test Results:', { 
-          hamburger: !!hamburger, 
-          sidebar: !!sidebar,
-          backdrop: !!backdrop,
-          mainContent: !!mainContent,
-          isMenuOpen: sidebar ? sidebar.classList.contains('mobile-open') : false,
-          sidebarClasses: sidebar ? sidebar.className : 'null',
-          windowWidth: window.innerWidth,
-          isMobile: window.innerWidth <= 991
-        });
-        
-        if (hamburger) {
-          console.log('🧪 Triggering hamburger click...');
-          hamburger.click();
-        } else {
-          console.error('🧪 No hamburger found! (Normal on desktop)');
-        }
-      }
-      
-      // Also add a function to manually close menu
-      window.closeMobileMenu = function() {
-        const sidebar = document.getElementById('sidebar');
-        const backdrop = document.getElementById('mobileBackdrop');
-        
-        if (sidebar) {
-          sidebar.classList.remove('mobile-open');
-          if (backdrop) backdrop.classList.remove('show');
-          document.body.style.overflow = '';
-          console.log('🧪 Manual close: Menu closed');
-        }
-      }
-      
-      // IMMEDIATE mobile menu debugging - run right away
-      console.log('🚨 IMMEDIATE: Checking mobile menu setup...')
-      console.log('🚨 Current URL:', window.location.href)
-      console.log('🚨 User agent:', navigator.userAgent)
-      console.log('🚨 Window width:', window.innerWidth)
-      
-      // Check if dashboard controller is attached
-      const dashboardElements = document.querySelectorAll('[data-controller*="dashboard"]')
-      console.log('🚨 IMMEDIATE: Elements with dashboard controller:', dashboardElements)
-      dashboardElements.forEach((el, index) => {
-        console.log(`🚨 IMMEDIATE: Dashboard element ${index}:`, el)
-        console.log(`🚨 IMMEDIATE: Dashboard element ${index} controllers:`, el.getAttribute('data-controller'))
-      })
-      
-      // Check if Stimulus is loaded
-      console.log('🚨 IMMEDIATE: Stimulus available?', typeof window.Stimulus !== 'undefined')
-      console.log('🚨 IMMEDIATE: Application available?', typeof window.application !== 'undefined')
-      
-      // Check if elements exist right now
-      const immediateToggle = document.getElementById('mobileSidebarToggle')
-      const immediateSidebar = document.getElementById('sidebar')
-      console.log('🚨 IMMEDIATE mobileSidebarToggle:', immediateToggle)
-      console.log('🚨 IMMEDIATE sidebar:', immediateSidebar)
-      
-      // Mobile sidebar functionality is now handled by the mobile-sidebar Stimulus controller
-      
-      // Add global debug functions for mobile testing
-      window.testMobileMenu = function() {
-        console.log('🧪 Testing mobile menu manually...')
-        const sidebar = document.getElementById('sidebar') || document.querySelector('.sidebar')
-        const backdrop = document.querySelector('.sidebar-backdrop')
-        
-        if (sidebar) {
-          const isShown = sidebar.classList.contains('show')
-          console.log('🧪 Sidebar current state:', isShown ? 'shown' : 'hidden')
-          console.log('🧪 Sidebar element:', sidebar)
-          console.log('🧪 Sidebar classes:', sidebar.classList.toString())
-          
-          if (isShown) {
-            sidebar.classList.remove('show')
-            if (backdrop) backdrop.classList.remove('show')
-            console.log('🧪 Hiding sidebar')
-          } else {
-            sidebar.classList.add('show')
-            if (backdrop) backdrop.classList.add('show')
-            console.log('🧪 Showing sidebar')
-          }
-        } else {
-          console.log('🧪 ❌ No sidebar found!')
-        }
-      }
-      
-      window.findMobileElements = function() {
-        console.log('🔍 Finding mobile elements...')
-        console.log('🔍 mobileSidebarToggle:', document.getElementById('mobileSidebarToggle'))
-        console.log('🔍 sidebar:', document.getElementById('sidebar'))
-        console.log('🔍 All .navbar-toggler:', document.querySelectorAll('.navbar-toggler'))
-        console.log('🔍 All .sidebar:', document.querySelectorAll('.sidebar'))
-        console.log('🔍 All .sidebar-backdrop:', document.querySelectorAll('.sidebar-backdrop'))
-       }
-       
-       // All mobile sidebar functionality is now handled by the mobile-sidebar Stimulus controller
-      
       // Video search functionality - only initialize if element exists and we have videos
       const videoSearchInput = document.getElementById('videoSearch');
       if (videoSearchInput && <%= (@platform_videos.present? && @platform_videos.any? { |platform, videos| videos.present? }) ? 'true' : 'false' %>) {
@@ -848,16 +827,15 @@
           }
         });
       }
+      */ // END OLD CHART CODE
     }
     
     // Initialize dashboard safely
     function safeDashboardInit() {
       try {
-        // Only initialize charts if we have the proper dashboard elements
-        if (document.querySelector('[data-controller*="time-selector"]')) {
-          console.log('Initializing dashboard charts');
-          initializeDashboardCharts();
-        }
+        // DISABLED: Chart initialization now handled by views_chart_controller.js (Stimulus)
+        // Leaving this function stub in case other code references it
+        console.log('✅ Dashboard init: Charts managed by Stimulus controllers');
       } catch (error) {
         console.error('Error initializing dashboard:', error);
       }
@@ -869,17 +847,18 @@
       return false; // Don't prevent default error handling
     });
     
+    // DISABLED: Old chart initialization (now using Stimulus controllers)
     // Initialize when DOM is ready
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', safeDashboardInit);
-    } else {
-      safeDashboardInit();
-    }
+    // if (document.readyState === 'loading') {
+    //   document.addEventListener('DOMContentLoaded', safeDashboardInit);
+    // } else {
+    //   safeDashboardInit();
+    // }
 
     // Handle Turbo navigation 
-    document.addEventListener('turbo:load', function() {
-      safeDashboardInit();
-    });
+    // document.addEventListener('turbo:load', function() {
+    //   safeDashboardInit();
+    // });
     
     // Nuclear option: If dropdown gets stuck, rebuild it completely
     function rebuildStuckDropdown() {
@@ -1079,19 +1058,10 @@
       
       // Show success notification
       const notification = document.createElement('div');
-      notification.style.cssText = `
-        position: fixed;
-        top: 20px;
-        right: 20px;
-        background: #17a2b8;
-        color: white;
-        padding: 10px 20px;
-        border-radius: 5px;
-        z-index: 9999;
-        font-size: 14px;
-      `;
+      notification.className = 'notification notification-info';
       notification.textContent = 'Manual dropdown activated!';
-      document.body.appendChild(notification);
+      const container = document.getElementById('notificationContainer') || document.body;
+      container.appendChild(notification);
       
       setTimeout(() => notification.remove(), 3000);
       
@@ -1387,7 +1357,6 @@
       window.location.href = url.toString();
     }
   </script>
-<% end %>
 
 <style>
   /* First-time billing button highlight */
@@ -1423,5 +1392,139 @@
 </style>
 
 </div>
+
+<script data-turbo-eval="false">
+  /**
+   * Dashboard Chart Theme Updater
+   * Handles chart color updates - INLINE to avoid caching issues
+   */
+  
+  console.log('📊 [ChartTheme] Script loaded and parsing...');
+  
+  // Run on both DOMContentLoaded and turbo:load for proper initialization
+  function initChartTheme() {
+    console.log('📊 [ChartTheme] initChartTheme() called');
+    // Function to update chart colors based on current theme
+    function updateChartColors() {
+      const isDarkTheme = document.documentElement.getAttribute('data-theme') === 'dark';
+      
+      if (!window.Chart) {
+        return; // Chart.js not loaded yet
+      }
+      
+      // Configure Chart.js defaults based on theme
+      if (isDarkTheme) {
+        Chart.defaults.color = '#ffffff';
+        Chart.defaults.borderColor = 'rgba(255, 255, 255, 0.1)';
+        Chart.defaults.backgroundColor = 'transparent';
+        updateExistingCharts(true);
+      } else {
+        Chart.defaults.color = '#666666';
+        Chart.defaults.borderColor = 'rgba(0, 0, 0, 0.1)';
+        Chart.defaults.backgroundColor = 'transparent';
+        updateExistingCharts(false);
+      }
+    }
+    
+    // Update all existing chart instances
+    function updateExistingCharts(isDark) {
+      let chartInstances = [];
+      
+      // Get all chart instances (Chart.js v3+ compatibility)
+      if (window.Chart && Chart.instances) {
+        if (Array.isArray(Chart.instances)) {
+          chartInstances = Chart.instances;
+        } else if (typeof Chart.instances === 'object') {
+          chartInstances = Object.values(Chart.instances).filter(chart => chart && chart.data);
+        }
+      }
+      
+      // Alternative: check for global chart registry
+      if (chartInstances.length === 0 && window.chartRegistry) {
+        chartInstances = Object.values(window.chartRegistry);
+      }
+      
+      chartInstances.forEach(chart => {
+        if (!chart || !chart.options || !chart.options.scales) {
+          return;
+        }
+        
+        if (isDark) {
+          // Dark theme styling
+          if (chart.options.scales.x) {
+            chart.options.scales.x.grid = { 
+              display: false,  // Hide vertical grid lines on X-axis
+              drawBorder: false
+            };
+            chart.options.scales.x.ticks = { color: '#ffffff' };
+          }
+          if (chart.options.scales.y) {
+            chart.options.scales.y.grid = { 
+              display: true,  // Keep horizontal grid lines on Y-axis
+              color: 'rgba(255, 255, 255, 0.1)',
+              drawBorder: false
+            };
+            chart.options.scales.y.ticks = { color: '#ffffff' };
+          }
+        } else {
+          // Light theme styling
+          if (chart.options.scales.x) {
+            chart.options.scales.x.grid = { 
+              display: false,  // Hide vertical grid lines on X-axis
+              drawBorder: false
+            };
+            chart.options.scales.x.ticks = { color: '#666666' };
+          }
+          if (chart.options.scales.y) {
+            chart.options.scales.y.grid = { 
+              display: true,  // Keep horizontal grid lines on Y-axis
+              color: 'rgba(0, 0, 0, 0.1)',
+              drawBorder: false
+            };
+            chart.options.scales.y.ticks = { color: '#666666' };
+          }
+        }
+        
+        // Update chart without animation
+        chart.update('none');
+      });
+    }
+    
+    // Initial update
+    updateChartColors();
+    
+    // Listen for theme changes
+    document.addEventListener('theme:changed', updateChartColors);
+    
+    // Delayed update to catch charts that load after initialization
+    setTimeout(updateChartColors, 500);
+    setTimeout(updateChartColors, 1500);
+  }
+
+  // Initialize on both DOMContentLoaded and Turbo navigation
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initChartTheme);
+  } else {
+    initChartTheme();
+  }
+
+  // Also reinitialize on Turbo navigation
+  document.addEventListener('turbo:load', initChartTheme);
+  document.addEventListener('turbo:render', initChartTheme);
+  
+  // Fix Turbo caching issues - force refresh chart on page restore
+  document.addEventListener('turbo:before-cache', function() {
+    // Hide chart canvas before caching to prevent 0x0 dimension warnings
+    const canvas = document.getElementById('chart-canvas');
+    if (canvas) canvas.style.display = 'none';
+  });
+  
+  document.addEventListener('turbo:render', function() {
+    // Restore canvas visibility after Turbo render
+    const canvas = document.getElementById('chart-canvas');
+    if (canvas) canvas.style.display = '';
+  });
+</script>
+<% end %>
 
 <%= render "shared/footer" %>

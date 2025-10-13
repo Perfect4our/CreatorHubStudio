@@ -1,11 +1,72 @@
 <!DOCTYPE html>
-<html class="h-100"<% if dashboard_page? %> data-theme="dark"<% end %>>
+<html class="h-100"<% if dashboard_page? %> data-theme="<%= cookies[:theme] || 'light' %>"<% end %>>
   <head>
+    <!-- CRITICAL: Theme detection MUST run first to prevent flash -->
+    <% if dashboard_page? && cookies[:theme] == 'dark' %>
+    <style>
+      /* Critical dark mode styles - applied immediately to prevent flash */
+      body.dark-mode, html.dark-mode {
+        background-color: #0a0a0b !important; /* Dashboard background */
+        color: #ffffff !important;
+      }
+      
+      /* Dark mode loading animations - applied immediately */
+      .dark-mode .spinner-border {
+        color: #BD93F9 !important;
+        border-width: 3px !important;
+      }
+      
+      /* Loading overlays match CARD color, not dashboard background */
+      .dark-mode .loading-overlay,
+      .dark-mode .kpi-skeleton,
+      .dark-mode [data-views-chart-target="loading"],
+      .dark-mode [data-realtime-subscribers-target="loading"],
+      .dark-mode [data-realtime-videos-target="loading"],
+      .dark-mode [data-platform-insights-target="loading"] {
+        background-color: #1a1a1c !important; /* Card background */
+      }
+      
+      .dark-mode .card {
+        background-color: #1a1a1c !important; /* Card background */
+        border-color: #2a2a2c !important;
+      }
+      
+      /* Sidebar dark mode */
+      .dark-mode .sidebar {
+        background-color: #121214 !important;
+        border-right-color: #2a2a2c !important;
+      }
+    </style>
+    <% end %>
+    
+    <script>
+      (function() {
+        // Get theme from cookie immediately (before any rendering)
+        const getCookie = (name) => {
+          const value = `; ${document.cookie}`;
+          const parts = value.split(`; ${name}=`);
+          if (parts.length === 2) return parts.pop().split(';').shift();
+        };
+        
+        const theme = getCookie('theme') || 'light';
+        const isDashboard = <%= dashboard_page? ? 'true' : 'false' %>;
+        
+        console.log('🎨 Theme detected:', theme, '| Dashboard:', isDashboard);
+        
+        // Apply theme immediately to HTML element
+        if (isDashboard && theme === 'dark') {
+          document.documentElement.classList.add('dark-mode');
+          document.documentElement.setAttribute('data-theme', 'dark');
+          document.body.classList.add('dark-mode');
+        }
+        
+        // Store theme globally for immediate access
+        window.__THEME__ = theme;
+      })();
+    </script>
+    
     <title><%= content_for(:title) || "CreatorHub Studio" %></title>
-    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
     <meta name="format-detection" content="telephone=no">
     <meta name="theme-color" content="#3b82f6">
     <meta name="apple-touch-fullscreen" content="yes">
@@ -34,13 +95,7 @@
 
     <%= yield :head %>
     
-    <!-- Dashboard Theme System -->
-    <%= render 'shared/dashboard_light_theme' %>
-    <%= render 'shared/dashboard_dark_theme' %>
-    
-    <!-- AI Chat Theme System -->
-    <%= render 'shared/ai_chat_light_theme' %>
-    <%= render 'shared/ai_chat_dark_theme' %>
+    <!-- Theme System CSS - Loaded early but after Bootstrap -->
     
 
 
@@ -108,7 +163,12 @@
               session_recording: {
                   enabled: true,
                   sample_rate: 1.0,
-                  minimum_duration: 5000
+                  minimum_duration: 5000,
+                  // 🔥 FIX: Disable console capture to prevent infinite loops
+                  recordCrossOriginIframes: false,
+                  captureConsole: false,  // This was causing the infinite loop!
+                  maskAllInputs: false,
+                  maskTextSelector: '[data-mask]'
                 },
 
               loaded: function(posthog) {
@@ -157,17 +217,28 @@
     <script>
       // Global safe PostHog capture function - available everywhere
       // This function prevents recursion and safely handles PostHog timing issues
+      window._posthogEventTimestamps = window._posthogEventTimestamps || {};
+      window._posthogCapturing = false;
+      
       window.safePosthogCapture = function(event, properties = {}, maxRetries = 20, retryInterval = 200) {
+        // 🔥 FIX: Rate limit - prevent same event from firing more than once per second
+        const now = Date.now();
+        const lastEventTime = window._posthogEventTimestamps[event] || 0;
+        if (now - lastEventTime < 1000) {
+          // Silently skip duplicate events within 1 second
+          return;
+        }
+        window._posthogEventTimestamps[event] = now;
+        
         // Prevent recursion by checking if we're already in a capture call
         if (window._posthogCapturing) {
-          console.warn('📊 PostHog capture recursion prevented for event:', event);
+          // Don't log warning - this creates more console logs and more loops!
           return;
         }
         
         // Validate inputs
         if (!event || typeof event !== 'string') {
-          console.warn('📊 Invalid event name for PostHog capture:', event);
-          return;
+          return;  // Don't log - prevents loops
         }
         
         try {
@@ -181,7 +252,7 @@
                 try {
                   // Call PostHog directly - this is the only place we call window.posthog.capture
                   window.posthog.capture(event, properties);
-                  console.log('📊 PostHog event tracked:', event);
+                  // 🔥 FIX: Don't log - console logs get captured by session recording, creating loops
                   
                   // Also send to local analytics for backup
                   fetch('/analytics/track', {
@@ -279,10 +350,6 @@
       </script>
     <% end %>
 
-    <!-- Expose demo mode flag to JS -->
-    <script>
-      window.DEMO_MODE = <%= demo_mode? ? 'true' : 'false' %>;
-    </script>
     
     <!-- Demo Indicator Positioning Fix -->
     <script>
@@ -300,9 +367,8 @@
                  text.includes('demo mode') || text.includes('Demo Mode')) &&
                 (style.includes('right') && (style.includes('top') || style.includes('bottom')))) {
               
-              // Check if we're on mobile
-              const isMobile = window.innerWidth <= 991.98;
-              const newRight = isMobile ? '25px' : '270px';
+              // Sidebar positioning
+              const newRight = '270px';
               
               // Update the right position
               element.style.right = newRight;
@@ -323,19 +389,46 @@
       });
     </script>
     
+    <!-- Apply theme BEFORE stylesheets to prevent FOUC -->
+    <script>
+      (function() {
+        try {
+          var key = 'theme-preference';
+          var t = localStorage.getItem(key);
+          if (!t) { 
+            t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; 
+          }
+          document.documentElement.setAttribute('data-theme', t);
+        } catch(e) {
+          console.warn('Theme pre-init failed:', e);
+        }
+      })();
+    </script>
+    
     <%# Includes all stylesheet files in app/assets/stylesheets %>
     <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
+    
+    <%# Conditionally loaded page-specific CSS %>
     <% unless request.path == '/' %>
-      <%= stylesheet_link_tag "custom", "data-turbo-track": "reload" %>
-      <%= stylesheet_link_tag "multi_platform", "data-turbo-track": "reload" %>
+      <%= stylesheet_link_tag "custom" %>
+      <%= stylesheet_link_tag "multi_platform" %>
     <% end %>
+    
     <% if request.path == '/' %>
-      <%= stylesheet_link_tag "glass_home", "data-turbo-track": "reload" %>
-      <%= stylesheet_link_tag "home_glass", "data-turbo-track": "reload" %>
+      <%= stylesheet_link_tag "home_glass" %>
     <% end %>
+    
     <% if request.path.include?('/users/sign') || request.path.include?('/users/password') %>
-      <%= stylesheet_link_tag "auth_modern", "data-turbo-track": "reload" %>
+      <%= stylesheet_link_tag "auth_modern" %>
     <% end %>
+    
+    <%# Dashboard Theme System - Always loaded (scoped with data-theme selectors) %>
+    <%= stylesheet_link_tag "dashboard_light" %>
+    <%= stylesheet_link_tag "dashboard_dark" %>
+    
+    <%# AI Chat Theme System - Always loaded %>
+    <%= stylesheet_link_tag "ai_chat_light" %>
+    <%= stylesheet_link_tag "ai_chat_dark" %>
     
     <!-- Performance optimizations -->
     <script>
@@ -373,7 +466,8 @@
     </script>
   </head>
 
-  <body <% if dashboard_page? %>data-controller="loading analytics request-manager theme mobile"<% elsif request.path.include?('/subscriptions') %>data-controller="mobile"<% else %>data-controller="loading analytics request-manager mobile"<% end %> 
+  <body class="<%= dashboard_page? && cookies[:theme] == 'dark' ? 'dark-mode' : '' %>" 
+        <% if dashboard_page? %>data-controller="loading analytics request-manager theme"<% elsif request.path.include?('/subscriptions') %>data-controller=""<% else %>data-controller="loading analytics request-manager"<% end %> 
         <% if user_signed_in? %>
         data-analytics-user-id-value="<%= current_user.id %>"
         data-analytics-user-role-value="<%= admin_user? ? 'admin' : 'user' %>"
@@ -437,7 +531,7 @@
       width: 100%;
       height: 100%;
       background: rgba(0,0,0,0.8);
-      z-index: 100001;
+      z-index: 150000;
       display: none;
       align-items: center;
       justify-content: center;

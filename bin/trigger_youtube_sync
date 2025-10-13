@@ -1,0 +1,309 @@
+#!/usr/bin/env ruby
+
+# Production-grade YouTube data sync trigger
+# Manually triggers YouTube data fetching to test connections
+
+require_relative '../config/environment'
+
+class YouTubeSyncTrigger
+  def initialize
+    puts "\n" + "=" * 70
+    puts "🚀 YOUTUBE DATA SYNC TRIGGER"
+    puts "=" * 70
+    puts "Manually triggering YouTube data fetching..."
+    puts "Time: #{Time.current.strftime('%Y-%m-%d %H:%M:%S')}\n"
+  end
+
+  def trigger_sync_for_user(user_id = nil)
+    # Find active YouTube subscriptions
+    subscriptions = if user_id
+      Subscription.where(platform: 'youtube', active: true, user_id: user_id)
+    else
+      Subscription.where(platform: 'youtube', active: true)
+    end
+    
+    if subscriptions.empty?
+      puts "❌ No active YouTube subscriptions found"
+      if user_id
+        puts "   💡 No subscriptions for user ID: #{user_id}"
+      else
+        puts "   💡 Connect a YouTube account first via your app"
+      end
+      return
+    end
+
+    puts "📊 Found #{subscriptions.count} active YouTube subscription(s)"
+    
+    subscriptions.each do |subscription|
+      puts "\n🎯 Processing Subscription ##{subscription.id}:"
+      puts "   Account: #{subscription.display_name || 'N/A'}"
+      puts "   User: #{subscription.user_id}"
+      
+      trigger_jobs_for_subscription(subscription)
+    end
+    
+    puts "\n✅ All sync jobs have been queued!"
+    puts "💡 Monitor progress with: tail -f log/development.log"
+    puts "💡 Check Sidekiq dashboard at: http://localhost:3000/sidekiq"
+  end
+
+  def trigger_jobs_for_subscription(subscription)
+    jobs_triggered = []
+    
+    begin
+      # 1. Fetch comprehensive analytics data
+      FetchYoutubeAnalyticsJob.perform_async(subscription.id)
+      jobs_triggered << "FetchYoutubeAnalyticsJob"
+      puts "   ✅ Queued analytics fetch job"
+      
+      # 2. Fetch live subscriber data  
+      FetchLiveSubscribersJob.perform_async(subscription.user_id)
+      jobs_triggered << "FetchLiveSubscribersJob"
+      puts "   ✅ Queued live subscribers job"
+      
+      # 3. Refresh tokens if needed
+      RefreshYoutubeTokensJob.perform_async
+      jobs_triggered << "RefreshYoutubeTokensJob"
+      puts "   ✅ Queued token refresh job"
+      
+      # 4. Fetch videos data (if job exists)
+      if defined?(FetchYoutubeVideosJob)
+        FetchYoutubeVideosJob.perform_async(subscription.id)
+        jobs_triggered << "FetchYoutubeVideosJob"
+        puts "   ✅ Queued videos fetch job"
+      end
+      
+    rescue => e
+      puts "   ❌ Error queuing jobs: #{e.message}"
+    end
+    
+    puts "   📋 Jobs triggered: #{jobs_triggered.join(', ')}"
+  end
+
+  def show_current_data(user_id = nil)
+    puts "\n📈 CURRENT DATA SNAPSHOT"
+    puts "-" * 40
+
+    subscriptions = if user_id
+      Subscription.where(platform: 'youtube', active: true, user_id: user_id)
+    else
+      Subscription.where(platform: 'youtube', active: true)
+    end
+
+    subscriptions.each do |subscription|
+      puts "\n📊 Subscription ##{subscription.id} (#{subscription.display_name}):"
+      
+      # Show latest daily metrics
+      latest_daily = YoutubeDailyMetric.where(subscription: subscription)
+                                      .order(analytics_date: :desc)
+                                      .first
+      
+      if latest_daily
+        puts "   📅 Latest Daily Data (#{latest_daily.analytics_date}):"
+        puts "      Views: #{latest_daily.views || 'N/A'}"
+        puts "      Subscribers: #{latest_daily.subscribers || 'N/A'}"
+        puts "      Revenue: $#{latest_daily.revenue || 'N/A'}"
+        puts "      Status: #{latest_daily.api_status}"
+      else
+        puts "   ⚠️  No daily metrics found"
+      end
+      
+      # Show latest comprehensive data
+      latest_comp = YoutubeComprehensiveAnalytic.where(subscription: subscription)
+                                               .order(date: :desc)
+                                               .first
+      
+      if latest_comp
+        puts "   📊 Latest Comprehensive (#{latest_comp.date}):"
+        puts "      Views: #{latest_comp.views || 'N/A'}"
+        puts "      Watch Time: #{latest_comp.watch_time_hours || 'N/A'} hours"
+        puts "      Engagement Rate: #{latest_comp.engagement_rate || 'N/A'}%"
+      else
+        puts "   ⚠️  No comprehensive analytics found"
+      end
+      
+      # Show current subscriber count
+      puts "   👥 Current Subscribers: #{subscription.current_subscriber_count || 'N/A'}"
+    end
+  end
+
+  def monitor_job_progress
+    puts "\n🔍 MONITORING JOB PROGRESS"
+    puts "-" * 40
+    
+    begin
+      require 'sidekiq/api'
+      
+      # Check current queue status
+      stats = Sidekiq::Stats.new
+      puts "📊 Sidekiq Stats:"
+      puts "   Processed: #{stats.processed}"
+      puts "   Failed: #{stats.failed}"
+      puts "   Busy: #{stats.workers_size}"
+      
+      # Check specific queues
+      queues = Sidekiq::Queue.all
+      puts "\n📋 Queue Status:"
+      queues.each do |queue|
+        puts "   #{queue.name}: #{queue.size} jobs"
+      end
+      
+      # Show recent job activity
+      puts "\n🕒 Recent Jobs:"
+      jobs = Sidekiq::DeadSet.new.to_a.last(3) + 
+             Sidekiq::RetrySet.new.to_a.last(3)
+      
+      if jobs.any?
+        jobs.each do |job|
+          puts "   #{job['class']} - #{job['error_message']&.truncate(50) || 'Processing'}"
+        end
+      else
+        puts "   No recent job issues found"
+      end
+      
+    rescue => e
+      puts "❌ Error accessing Sidekiq stats: #{e.message}"
+      puts "💡 Make sure Sidekiq is running: bundle exec sidekiq"
+    end
+  end
+
+  def debug_raw_api_response
+    subscription = Subscription.where(platform: 'youtube', active: true).first
+    
+    unless subscription
+      puts "❌ No active YouTube subscription found"
+      return
+    end
+
+    puts "🔍 RAW YOUTUBE ANALYTICS API DEBUG"
+    puts "=" * 50
+    puts "Subscription: #{subscription.display_name} (##{subscription.id})"
+    puts "Channel ID: #{subscription.channel_id}"
+    puts "Scope: #{subscription.scope}"
+    puts
+
+    service = YoutubeService.new(subscription)
+    
+    # Test different date ranges to find when data exists
+    test_ranges = [
+      { name: "Last 7 days", days: 7 },
+      { name: "Last 30 days", days: 30 },
+      { name: "Last 90 days", days: 90 },
+      { name: "Since channel creation", days: 365 }
+    ]
+    
+    test_ranges.each do |range|
+      puts "📅 Testing #{range[:name]}:"
+      start_date = range[:days].days.ago.strftime('%Y-%m-%d')
+      end_date = Date.current.strftime('%Y-%m-%d')
+      
+      begin
+        # Get raw API response
+        api_client = service.send(:api_client)
+        
+        # Debug: Show available methods
+        puts "   🔍 Available methods on API client:"
+        methods = api_client.methods.grep(/report/).sort
+        puts "      Report-related methods: #{methods}"
+        
+        # Use the correct method - query_report (singular)
+        response = api_client.query_report(
+          ids: "channel==#{subscription.channel_id}",
+          start_date: start_date,
+          end_date: end_date,
+          metrics: 'views',
+          dimensions: 'day'
+        )
+        
+        raw_data = response.to_h
+        puts "   ✅ API Response received"
+        puts "   📊 Response structure: #{raw_data.keys}"
+        puts "   📊 Column headers: #{raw_data[:column_headers]&.map { |h| h[:name] } || 'None'}"
+        puts "   📊 Row count: #{raw_data[:rows]&.count || 0}"
+        puts "   🔍 RAW RESPONSE DEBUG: #{raw_data.inspect}"
+        
+        if raw_data[:rows]&.any?
+          total_views = raw_data[:rows].sum { |row| row[1].to_i }
+          puts "   📈 Total views in period: #{total_views}"
+          puts "   📈 Sample rows (first 3):"
+          raw_data[:rows].first(3).each_with_index do |row, i|
+            puts "      Row #{i}: #{row.inspect} -> Date: #{row[0]}, Views: #{row[1]}"
+          end
+          
+          # Test the parsing logic
+          puts "   🧪 TESTING PARSING LOGIC:"
+          parsed_data = service.send(:parse_time_series_data, raw_data, 'views')
+          puts "      Parsed result: #{parsed_data.inspect}"
+          
+          break if total_views > 0  # Stop when we find data
+        else
+          puts "   ⚠️  No data rows returned"
+        end
+        
+      rescue => e
+        puts "   ❌ Error: #{e.message}"
+        puts "   🔍 Error class: #{e.class.name}"
+      end
+      puts
+    end
+    
+    # Check what's actually in the database
+    puts "🗄️  DATABASE CONTENT CHECK:"
+    puts "=" * 30
+    
+    daily_metrics = YoutubeDailyMetric.where(subscription: subscription)
+                                     .where('analytics_date >= ?', 30.days.ago)
+                                     .order(analytics_date: :desc)
+    
+    puts "YoutubeDailyMetric records (last 30 days): #{daily_metrics.count}"
+    if daily_metrics.any?
+      puts "Latest 5 records:"
+      daily_metrics.limit(5).each do |metric|
+        puts "  #{metric.analytics_date}: #{metric.views} views (#{metric.api_status})"
+      end
+      
+      total_db_views = daily_metrics.sum(:views)
+      puts "Total views in database: #{total_db_views}"
+    end
+  end
+end
+
+# Command line interface
+if __FILE__ == $0
+  trigger = YouTubeSyncTrigger.new
+  
+  case ARGV[0]
+  when 'user'
+    user_id = ARGV[1]&.to_i
+    if user_id && user_id > 0
+      puts "🎯 Triggering sync for user #{user_id}"
+      trigger.trigger_sync_for_user(user_id)
+    else
+      puts "❌ Please provide a valid user ID: ./bin/trigger_youtube_sync user 123"
+      exit 1
+    end
+  when 'status'
+    trigger.show_current_data
+  when 'monitor'
+    trigger.monitor_job_progress
+  when 'all'
+    puts "🌍 Triggering sync for all users"
+    trigger.trigger_sync_for_user
+  when 'debug'
+    trigger.debug_raw_api_response
+  else
+    puts "\n📖 USAGE:"
+    puts "  ./bin/trigger_youtube_sync all          # Trigger for all users"
+    puts "  ./bin/trigger_youtube_sync user <ID>    # Trigger for specific user"
+    puts "  ./bin/trigger_youtube_sync status       # Show current data"
+    puts "  ./bin/trigger_youtube_sync monitor      # Monitor job progress"
+    puts "  ./bin/trigger_youtube_sync debug        # Debug raw API responses"
+    puts "\n💡 EXAMPLES:"
+    puts "  ./bin/trigger_youtube_sync user 1       # Sync user ID 1"
+    puts "  ./bin/trigger_youtube_sync all          # Sync all users"
+    exit 1
+  end
+  
+  puts "\n🏁 Completed at #{Time.current.strftime('%Y-%m-%d %H:%M:%S')}"
+  puts "💡 Run './bin/test_youtube_connection' to verify the sync worked\n\n"
+end

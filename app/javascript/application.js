@@ -1,6 +1,14 @@
 console.log("--- [START] app/javascript/application.js ---");
 // Configure your import map in config/importmap.rb. Read more: https://github.com/rails/importmap-rails
 import "@hotwired/turbo-rails"
+
+// First-paint probe (diagnostics only). Safe to keep; produces console logs.
+import "utils/first_paint_probe"
+
+// CRITICAL: Apply theme BEFORE any other imports to prevent FOUC
+import { applyThemeEarly } from "controllers/theme_controller"
+applyThemeEarly();
+
 import "controllers"
 import "channels"
 

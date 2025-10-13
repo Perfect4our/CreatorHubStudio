@@ -43,7 +43,7 @@ class YoutubeSpikeDetectorService
       begin
         spike_record = YoutubeViewSpike.find_or_initialize_by(user: @user, analytics_date: sp[:date])
         spike_record.spike_type = sp[:type]
-        spike_record.video_id = nil # TODO: match video by publish date, left blank for now
+        spike_record.video_id = find_video_for_spike(sp[:date])
         spike_record.message = generate_message(sp)
         spike_record.save!
       rescue => e
@@ -53,6 +53,28 @@ class YoutubeSpikeDetectorService
   end
 
   private
+
+  # Find the most likely video responsible for a spike on a given date
+  # Matches videos published within 7 days before the spike date
+  def find_video_for_spike(spike_date)
+    # Get all YouTube subscriptions for this user
+    subscription_ids = @user.subscriptions.where(platform: 'youtube', active: true).pluck(:id)
+    return nil if subscription_ids.empty?
+    
+    # Look for videos published within 7 days before the spike
+    # This catches new video releases that could cause view spikes
+    date_range = (spike_date - 7.days)..spike_date
+    
+    video = YoutubeVideo
+              .where(subscription_id: subscription_ids)
+              .where(published_at: date_range)
+              .order(view_count: :desc, published_at: :desc)
+              .limit(1)
+              .pluck(:video_id)
+              .first
+    
+    video
+  end
 
   def generate_message(sp)
     user_plan = @user.plan_name.to_s.downcase

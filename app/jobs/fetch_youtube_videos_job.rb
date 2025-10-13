@@ -9,6 +9,11 @@ class FetchYoutubeVideosJob
     start_time = Time.current
     Rails.logger.info "[YouTube::VideosJob] 🎬 Starting video fetch for subscription #{subscription_id}"
     
+    # V2 PATH: Use resilient client when feature flag is enabled
+    if defined?(OAUTH_V2_PIPELINE) && OAUTH_V2_PIPELINE
+      return perform_v2(subscription_id, start_time)
+    end
+    
     # PRODUCTION FIX: Find and validate subscription with comprehensive checks
     subscription = Subscription.find_by(id: subscription_id, active: true, platform: 'youtube')
     unless subscription
@@ -38,11 +43,6 @@ class FetchYoutubeVideosJob
     Rails.logger.info "[YouTube::VideosJob] 📋 Found subscription: #{subscription.account_name} (Channel: #{subscription.channel_id})"
     Rails.logger.info "[YouTube::VideosJob] 🔑 Auth token present: #{subscription.auth_token.present?}"
     
-    # Check for demo mode
-    if ENV['DEMO_MODE'] == 'true'
-      Rails.logger.info "[YouTube::VideosJob] 🏃 Demo mode enabled - skipping real video fetch"
-      return
-    end
     
     youtube_service = YoutubeService.new(subscription)
     
@@ -170,6 +170,64 @@ class FetchYoutubeVideosJob
   end
 
   private
+
+  # ============== V2 RESILIENT PATH ==============
+  def perform_v2(subscription_id, start_time)
+    Rails.logger.info "[YouTube::VideosJob::V2] Using resilient YouTube client"
+    
+    # Idempotency: guard per subscription + time bucket (hour)
+    time_bucket = Time.current.strftime("%Y%m%d%H")
+    idempotency_key = "ytjob:videos:#{subscription_id}:#{time_bucket}"
+    return if Rails.cache.read(idempotency_key).present?
+    Rails.cache.write(idempotency_key, true, expires_in: 2.hours)
+
+    subscription = Subscription.find_by(id: subscription_id, platform: 'youtube', active: true)
+    return unless subscription&.user
+
+    acct = YoutubeAccount.where(user_id: subscription.user_id, google_uid: subscription.google_account_id).first ||
+           YoutubeAccount.where(user_id: subscription.user_id).order(created_at: :desc).first
+    unless acct
+      Rails.logger.warn "[YouTube::VideosJob::V2] No YoutubeAccount for subscription #{subscription_id}"
+      return
+    end
+
+    client = Google::YoutubeClient.new(youtube_account: acct)
+    
+    begin
+      resp = client.fetch_recent_videos(channel_id: subscription.channel_id, max_results: MAX_VIDEOS)
+
+      case resp[:status]
+      when :ok
+        Rails.logger.info "[YouTube::VideosJob::V2] Videos fetched (etag_used=#{resp[:etag_used]})"
+        items = resp[:data].dig("items") || []
+        items.each do |item|
+          video_id = item.dig("id", "videoId")
+          next unless video_id
+          snippet = item["snippet"] || {}
+          safe_upsert_video({
+            subscription_id: subscription.id,
+            video_id: video_id,
+            title: snippet["title"] || "Untitled",
+            description: snippet["description"] || "",
+            published_at: begin
+              Time.parse(snippet["publishedAt"])
+            rescue
+              Time.current
+            end,
+            thumbnail_url: snippet.dig("thumbnails", "high", "url") || "",
+            view_count: 0,
+            like_count: 0,
+            comment_count: 0
+          })
+        end
+        Rails.logger.info "[YouTube::VideosJob::V2] Stored #{items.size} videos"
+      when :not_modified
+        Rails.logger.info "[YouTube::VideosJob::V2] Videos not modified, skipping write"
+      end
+    rescue => e
+      Rails.logger.error "[YouTube::VideosJob::V2] Videos fetch failed: #{e.message}"
+    end
+  end
 
   # Safe upsert method to prevent PG::UniqueViolation errors
   def safe_upsert_video(attributes)

@@ -49,41 +49,7 @@
           </div>
         <% end %>
         
-        <% if current_user.demo_mode? %>
-          <!-- Demo Mode: Show placeholder accounts -->
-          <div class="alert alert-info mb-4">
-            <div class="d-flex align-items-center">
-              <i class="fas fa-info-circle me-2"></i>
-              <div>
-                <h5 class="alert-heading mb-1">Demo Mode Active</h5>
-                <p class="mb-0">Displaying sample account connections. Your actual connected accounts are preserved.</p>
-              </div>
-            </div>
-          </div>
-          
-          <div class="row">
-            <div class="col-md-6 mb-3">
-              <div class="card">
-                <div class="card-body text-center">
-                  <i class="fab fa-youtube fa-3x text-danger mb-3"></i>
-                  <h5>Demo Creator Channel</h5>
-                  <p class="text-muted">YouTube • @democreator</p>
-                  <span class="badge bg-success">Demo Active</span>
-                </div>
-              </div>
-            </div>
-            <div class="col-md-6 mb-3">
-              <div class="card">
-                <div class="card-body text-center">
-                  <i class="fab fa-tiktok fa-3x text-dark mb-3"></i>
-                  <h5>Demo TikTok Creator</h5>
-                  <p class="text-muted">TikTok • @demotiktok</p>
-                  <span class="badge bg-success">Demo Active</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        <% elsif @subscriptions && @subscriptions.any? %>
+        <% if @subscriptions && @subscriptions.any? %>
           <!-- Real Mode: Show actual subscriptions -->
           <div class="row">
             <% @subscriptions.each do |subscription| %>

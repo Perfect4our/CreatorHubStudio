@@ -1,5 +1,4 @@
 module ApplicationHelper
-  include DemoDataUtils
   def admin_user?
     user_signed_in? && current_user.email == 'perfect4ouryt@gmail.com'
   end
@@ -124,6 +123,9 @@ module ApplicationHelper
 
     # Hide on all Devise-related controllers and settings/billing pages.
     return true if restricted_controllers.include?(controller_name)
+
+    # Hide on all admin pages
+    return true if controller.class.name.start_with?('Admin::')
 
     # Hide on the marketing home page.
     return true if controller_name == 'pages' && action_name == 'home'

@@ -1,8 +1,4 @@
 class ApplicationController < ActionController::Base
-  include DemoDataUtils
-  helper DemoDataUtils
-  include DemoModeHelper
-  helper DemoModeHelper
   # Browser compatibility - temporarily disabled to avoid 406 errors
   # allow_browser versions: :modern
 

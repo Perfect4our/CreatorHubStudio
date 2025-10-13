@@ -18,9 +18,7 @@ export default class extends Controller {
     
       this.syncConnectionStatus()
     
-      // Mobile sidebar functionality is now handled by mobile_sidebar_controller
     
-      // Sync connection status between main and mobile elements
       const mainStatus = document.getElementById('connection-status-indicator')
       if (mainStatus) {
         const observer = new MutationObserver(() => this.syncConnectionStatus())
@@ -33,8 +31,6 @@ export default class extends Controller {
       console.error('📊 ❌ Dashboard controller error:', error)
       console.error('📊 ❌ Stack trace:', error.stack)
       
-      // Still try to setup mobile menu even if there's an error
-      // Mobile sidebar setup moved to mobile_sidebar_controller
     }
   }
 
@@ -74,29 +70,17 @@ export default class extends Controller {
   }
 
   setupMobileSidebar() {
-    console.log('📱 === MOBILE SIDEBAR SETUP START ===')
-    console.log('📱 Window width:', window.innerWidth)
-    console.log('📱 Is mobile?', window.innerWidth <= 768)
     
     // Try multiple ways to find the elements
-    const sidebarToggle = document.getElementById('mobileSidebarToggle')
     const sidebar = document.getElementById('sidebar')
     
     // Also try querySelector as backup
-    const toggleBackup = document.querySelector('#mobileSidebarToggle')
     const sidebarBackup = document.querySelector('#sidebar')
     
-    console.log('📱 Sidebar toggle (getElementById):', sidebarToggle)
-    console.log('📱 Sidebar toggle (querySelector):', toggleBackup)
-    console.log('📱 Sidebar element (getElementById):', sidebar)
-    console.log('📱 Sidebar element (querySelector):', sidebarBackup)
     
     // Check if elements exist in DOM at all
-    console.log('📱 All elements with mobileSidebarToggle:', document.querySelectorAll('#mobileSidebarToggle, [id*="mobileSidebarToggle"]'))
-    console.log('📱 All elements with sidebar:', document.querySelectorAll('#sidebar, [id*="sidebar"]'))
     
     if (sidebarToggle && sidebar) {
-      console.log('📱 ✅ Both elements found, setting up functionality')
       
       // Create backdrop if it doesn't exist
       let backdrop = document.querySelector('.sidebar-backdrop')
@@ -104,9 +88,7 @@ export default class extends Controller {
         backdrop = document.createElement('div')
         backdrop.className = 'sidebar-backdrop'
         document.body.appendChild(backdrop)
-        console.log('📱 Created mobile sidebar backdrop')
       } else {
-        console.log('📱 Using existing sidebar backdrop')
       }
       
       // Remove any existing event listeners
@@ -119,19 +101,14 @@ export default class extends Controller {
         e.stopPropagation()
         const isShown = sidebar.classList.contains('show')
         
-        console.log('📱 🍔 Hamburger menu clicked! Sidebar currently shown:', isShown)
-        console.log('📱 🍔 Sidebar classes:', sidebar.classList.toString())
         
         if (isShown) {
-          console.log('📱 🍔 Hiding sidebar...')
           this.hideMobileSidebar()
         } else {
-          console.log('📱 🍔 Showing sidebar...')
           this.showMobileSidebar()
         }
       })
       
-      // Handle touch events for better mobile responsiveness
       newToggle.addEventListener('touchend', (e) => {
         e.preventDefault()
         e.stopPropagation()
@@ -165,9 +142,6 @@ export default class extends Controller {
       // Handle swipe to close
       this.setupSwipeToClose(sidebar)
     } else {
-      console.log('📱 ❌ Mobile sidebar elements not found!')
-      console.log('📱 Available mobile togglers:', document.querySelectorAll('.navbar-toggler'))
-      console.log('📱 Available sidebars:', document.querySelectorAll('.sidebar'))
       
       // Fallback: try to setup with any available hamburger button
       this.setupFallbackMobileSidebar()
@@ -175,20 +149,16 @@ export default class extends Controller {
   }
 
   setupFallbackMobileSidebar() {
-    console.log('📱 🔄 Setting up fallback mobile sidebar...')
     
     // Find any navbar toggler (hamburger button)
     const toggles = document.querySelectorAll('.navbar-toggler')
     const sidebars = document.querySelectorAll('.sidebar')
     
-    console.log('📱 Found', toggles.length, 'toggles and', sidebars.length, 'sidebars')
     
     if (toggles.length > 0 && sidebars.length > 0) {
       const toggle = toggles[0]
       const sidebar = sidebars[0]
       
-      console.log('📱 Using fallback toggle:', toggle)
-      console.log('📱 Using fallback sidebar:', sidebar)
       
       // Remove existing event listeners
       const newToggle = toggle.cloneNode(true)
@@ -207,21 +177,17 @@ export default class extends Controller {
         e.preventDefault()
         e.stopPropagation()
         
-        console.log('📱 🍔 FALLBACK: Hamburger clicked!')
         
         const isShown = sidebar.classList.contains('show')
-        console.log('📱 🍔 FALLBACK: Sidebar shown:', isShown)
         
         if (isShown) {
           sidebar.classList.remove('show')
           backdrop.classList.remove('show')
           document.body.style.overflow = ''
-          console.log('📱 🍔 FALLBACK: Hiding sidebar')
         } else {
           sidebar.classList.add('show')
           backdrop.classList.add('show')
           document.body.style.overflow = 'hidden'
-          console.log('📱 🍔 FALLBACK: Showing sidebar')
         }
       })
       
@@ -230,12 +196,9 @@ export default class extends Controller {
         sidebar.classList.remove('show')
         backdrop.classList.remove('show')
         document.body.style.overflow = ''
-        console.log('📱 🍔 FALLBACK: Closed via backdrop')
       })
       
-      console.log('📱 ✅ FALLBACK: Mobile sidebar setup complete')
     } else {
-      console.log('📱 ❌ FALLBACK: No suitable elements found')
     }
   }
 
@@ -244,7 +207,6 @@ export default class extends Controller {
     const backdrop = document.querySelector('.sidebar-backdrop')
     
     if (sidebar && backdrop) {
-      console.log('📱 Showing mobile sidebar')
       sidebar.classList.add('show')
       backdrop.classList.add('show')
       document.body.style.overflow = 'hidden'
@@ -260,7 +222,6 @@ export default class extends Controller {
     const backdrop = document.querySelector('.sidebar-backdrop')
     
     if (sidebar && backdrop) {
-      console.log('📱 Hiding mobile sidebar')
       sidebar.classList.remove('show')
       backdrop.classList.remove('show')
       document.body.style.overflow = ''
@@ -309,19 +270,12 @@ export default class extends Controller {
 
   syncConnectionStatus() {
     const mainStatus = document.getElementById('connection-status-indicator')
-    const mobileStatus = document.getElementById('mobile-connection-status-indicator')
     
-    if (mainStatus && mobileStatus) {
-      // Copy classes from main status to mobile status
-      mobileStatus.className = mainStatus.className
       
       // Copy the connection dot color
       const mainDot = mainStatus.querySelector('.connection-dot')
-      const mobileDot = mobileStatus.querySelector('.connection-dot')
       
-      if (mainDot && mobileDot) {
         const mainColor = window.getComputedStyle(mainDot).backgroundColor
-        mobileDot.style.backgroundColor = mainColor
       }
     }
   }

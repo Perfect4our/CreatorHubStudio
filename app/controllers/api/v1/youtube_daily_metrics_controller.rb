@@ -1,9 +1,10 @@
 module Api
   module V1
     class YoutubeDailyMetricsController < ApplicationController
+      include DashboardReadiness
+      
       before_action :authenticate_user!
       before_action :ensure_youtube_token_fresh
-      skip_before_action :ensure_youtube_token_fresh, if: -> { demo_mode_active? }
 
       # GET /api/v1/youtube_daily_metrics
       def index
@@ -130,31 +131,7 @@ module Api
           Rails.logger.info "[YT::SingleChannelAPI] Filtering for specific channel: #{specific_channel_id}"
         end
         
-        # Demo mode override - Check user preference first, then global setting
-        if demo_mode_active?
-          Rails.logger.info "[YT::ChartAPI] Using demo data for user ##{current_user.id}"
-          days = 28
-          end_date = Date.yesterday
-          start_date = end_date - (days - 1).days
-          # Scope to demo trackings if 'source' column exists, otherwise use all records
-          demo_scope = if DailyViewTracking.column_names.include?('source')
-                          DailyViewTracking.where(source: 'demo')
-                        else
-                          DailyViewTracking.all
-                        end
-          trackings = demo_scope.where(tracked_date: start_date..end_date).order(:tracked_date)
-          metrics_array = trackings.map { |t| { date: t.tracked_date.to_s, views: t.total_views || 0, estimated: false } }
-          total_views = metrics_array.sum { |m| m[:views] }
-          prev_start = start_date - days.days
-          prev_end = start_date - 1.day
-          prev_total_views = demo_scope.where(tracked_date: prev_start..prev_end).sum(&:total_views)
-          total_watch_time = 0
-          total_revenue = trackings.sum(&:estimated_revenue).to_f
-          total_subscribers = trackings.last&.total_subscribers || 0
-          prev_subs = demo_scope.where(tracked_date: prev_start..prev_end).order(:tracked_date).first&.total_subscribers || 0
-          subs_change = total_subscribers - prev_subs
-          render json: {
-            success: true,
+        # Get YouTube analytics data
             metrics: metrics_array,
             summary: {
               views:     { total: total_views, change: calculate_change(total_views, prev_total_views) },
@@ -342,19 +319,43 @@ module Api
           render json: { success: false, error: 'Job not found' }, status: 404 and return
         end
         
+        # Compute readiness for refresh status
+        subscriptions = current_user.subscriptions.active.where(platform: 'youtube')
+        total_metrics = YoutubeDailyMetric.joins(:subscription)
+                                         .where(subscriptions: { id: subscriptions.pluck(:id) })
+                                         .where('analytics_date >= ?', 28.days.ago)
+                                         .count
+        has_data = total_metrics > 0
+        last_update = YoutubeDailyMetric.joins(:subscription)
+                                        .where(subscriptions: { id: subscriptions.pluck(:id) })
+                                        .maximum(:updated_at) || subscriptions.maximum(:last_synced_at)
+        
+        critical_jobs_complete = job_status.completed?
+        
+        readiness = compute_dashboard_readiness(
+          has_data: has_data,
+          last_update: last_update,
+          critical_jobs_complete: critical_jobs_complete,
+          freshness_minutes: 15
+        )
+        
         render json: {
           success: true,
           status: job_status.status,
           message: job_status.message,
-          completed: job_status.completed?
+          completed: job_status.completed?,
+          has_data: has_data,
+          last_update: last_update&.iso8601,
+          critical_jobs_complete: critical_jobs_complete,
+          ready: readiness[:ready],
+          ready_since: readiness[:ready_since],
+          freshness_minutes: readiness[:freshness_minutes]
         }
       end
 
       private
 
       def ensure_youtube_token_fresh
-        return if demo_mode_active?
-        
         # For API endpoints that might work on specific channels,
         # refresh all active YouTube subscriptions to be safe
         current_user.subscriptions.active.where(platform: 'youtube').each do |sub|
@@ -362,18 +363,6 @@ module Api
         end
       end
 
-      # Check if demo mode should be active
-      # Prioritize user preference over global setting
-      def demo_mode_active?
-        # If user explicitly disabled demo mode, respect that choice
-        # Handle case where demo_mode column doesn't exist yet
-        if current_user&.respond_to?(:demo_mode) && current_user&.has_attribute?(:demo_mode)
-          return false if current_user.demo_mode == false
-        end
-        
-        # Otherwise, use global demo mode setting or user preference
-        current_user&.demo_mode? || DemoMode.enabled?
-      end
 
       def calculate_change(current, previous)
         return 0 if previous.nil? || previous.zero?

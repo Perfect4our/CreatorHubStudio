@@ -2,17 +2,8 @@
 # All jobs run on the default queue unless otherwise specified.
 # Use cron syntax where possible. Human-readable entries converted.
 
-track_daily_views:
-  class: TrackDailyViewsJob
-  queue: default
-  cron: "0 2 * * *"       # 2:00 AM daily
-  args: []
-
-fetch_real_youtube_stats:
-  class: FetchRealYoutubeStatsJob
-  queue: default
-  cron: "0 3 * * *"       # 3:00 AM daily
-  args: []
+# Removed: track_daily_views (functionality merged into FetchYoutubeAnalyticsJob)
+# Removed: fetch_real_youtube_stats (functionality merged into FetchYoutubeAnalyticsJob)
 
 fetch_youtube_analytics:
   class: FetchYoutubeAnalyticsJob
@@ -38,20 +29,26 @@ refresh_youtube_tokens:
   cron: "*/30 * * * *"    # Every 30 minutes - refresh expiring tokens (reduced frequency)
   args: []
 
-refresh_views_batch:
-  class: RefreshViewsBatchJob
-  queue: default
-  cron: "0 */4 * * *"     # Every 4 hours - batch refresh for all users
-  args: []
+# Removed: refresh_views_batch (functionality merged into FetchYoutubeAnalyticsJob)
 
 # Removed duplicate jobs:
 # - sync_youtube_analytics (duplicate of FetchYoutubeAnalyticsJob)
 # - youtube_analytics_hourly (spike detection already in FetchYoutubeAnalyticsJob)
 
-youtube_view_snapshots:
+# YouTube Channel Snapshots - Twice Daily for Better Data Coverage
+# Runs twice daily to capture more granular growth patterns and provide fresher data.
+# Uses efficient batch processing (50 channels per API call = 1 quota unit).
+# Morning run captures overnight growth, evening run captures daytime activity.
+youtube_view_snapshots_morning:
   class: YoutubeViewSnapshotJob
   queue: default
-  cron: "0 2 * * *"       # Daily at 2 AM - create daily view snapshots
+  cron: "0 9 * * *"       # 9:00 AM daily - morning snapshot (captures overnight growth)
+  args: []
+
+youtube_view_snapshots_evening:
+  class: YoutubeViewSnapshotJob
+  queue: default
+  cron: "0 21 * * *"      # 9:00 PM daily - evening snapshot (captures daytime activity)
   args: []
 
 # Removed: fetch_youtube_summary (replaced by integrated analytics)
@@ -63,12 +60,7 @@ backfill_missing_view_data:
   args: []
 
 # Removed: daily_youtube_sync (duplicate of FetchYoutubeAnalyticsJob)
-
-create_daily_analytics_snapshots:
-  class: CreateDailyAnalyticsSnapshotsJob
-  queue: default
-  cron: "15 1 * * *"      # 1:15 AM daily
-  args: []
+# Removed: create_daily_analytics_snapshots (TikTok-only job, no longer needed)
 
 fetch_live_subscribers:
   class: FetchLiveSubscribersJob

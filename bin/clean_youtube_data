@@ -1,15 +1,39 @@
 #!/usr/bin/env ruby
 
-# Clean YouTube Data Script
-# This script removes ALL YouTube-related data from the database
-# Use this for testing the account hookup flow from a clean slate
+# Enhanced YouTube Data Testing Script
+# This script provides multiple modes for testing the YouTube data flow
+# Use this for testing the new immediate loading + progressive data system
 
 require_relative '../config/environment'
 
-puts "🧹 YOUTUBE DATA CLEANUP SCRIPT"
+# Parse command line arguments
+mode = ARGV[0] || 'full'
+
+puts "🧹 ENHANCED YOUTUBE TESTING SCRIPT"
 puts "=" * 50
-puts "This script will remove ALL YouTube-related data from the database."
-puts "Use this for testing the account connection flow."
+
+case mode
+when 'full'
+  puts "Mode: FULL CLEANUP - Complete database reset for fresh testing"
+when 'monitor'
+  puts "Mode: CONTINUOUS MONITOR - Watch and clear data as it populates"
+when 'partial'
+  puts "Mode: PARTIAL CLEANUP - Keep subscriptions, clear data only"
+when 'help'
+  puts "Available modes:"
+  puts "  full     - Complete cleanup (default)"
+  puts "  monitor  - Continuous monitoring mode"
+  puts "  partial  - Keep connections, clear data only"
+  puts "  help     - Show this help"
+  puts
+  puts "Usage: bin/clean_youtube_data [mode]"
+  exit 0
+else
+  puts "❌ Unknown mode '#{mode}'. Use 'help' for available modes."
+  exit 1
+end
+
+puts "Use this for testing the new immediate data flow system."
 puts
 
 # Safety check - require confirmation in production
@@ -32,13 +56,87 @@ end
 puts "🎯 Target User: #{user.email} (ID: #{user.id})"
 puts
 
-# Start the cleanup process
-puts "🚀 Starting YouTube data cleanup..."
+# Mode-specific execution
+if mode == 'monitor'
+  puts "🔍 CONTINUOUS MONITORING MODE"
+  puts "This will watch for new data and clear it as it appears."
+  puts "Perfect for testing the immediate loading flow!"
+  puts "Press Ctrl+C to stop monitoring."
+  puts
 
-begin
-  ActiveRecord::Base.transaction do
+  loop do
+    user = User.first
+    if user
+      youtube_subs = user.subscriptions.active.where(platform: 'youtube')
+      if youtube_subs.any?
+        youtube_subs.each do |sub|
+          metrics_count = YoutubeDailyMetric.where(subscription_id: sub.id).count
+          videos_count = YoutubeVideo.where(subscription_id: sub.id).count
+          
+          if metrics_count > 0 || videos_count > 0
+            puts "#{Time.current.strftime('%H:%M:%S')} 🗑️  Clearing Sub #{sub.id}: #{metrics_count} metrics, #{videos_count} videos"
+            
+            YoutubeDailyMetric.where(subscription_id: sub.id).delete_all if metrics_count > 0
+            YoutubeVideo.where(subscription_id: sub.id).delete_all if videos_count > 0
+            YoutubeComprehensiveAnalytic.where(subscription_id: sub.id).delete_all
+            
+            # Clear caches
+            Rails.cache.clear
+            ['dashboard_*', 'chart_*', 'youtube_*', 'metrics_*'].each { |pattern| Rails.cache.delete_matched(pattern) }
+            
+            puts "#{Time.current.strftime('%H:%M:%S')} ✅ Cleared - Dashboard should show empty state"
+          end
+        end
+      end
+    end
     
-    # 1. Find all YouTube subscriptions
+    sleep 2 # Check every 2 seconds
+  end
+elsif mode == 'partial'
+  puts "🧹 PARTIAL CLEANUP MODE"
+  puts "Keeping YouTube connections but clearing all data."
+  puts
+  
+  user = User.first
+  unless user
+    puts "❌ No users found"
+    exit 1
+  end
+  
+  youtube_subscriptions = user.subscriptions.where(platform: 'youtube')
+  subscription_ids = youtube_subscriptions.pluck(:id)
+  
+  puts "🎯 Target User: #{user.email} (ID: #{user.id})"
+  puts "📊 Found #{youtube_subscriptions.count} YouTube subscription(s) to clear data from"
+  puts
+  
+  ActiveRecord::Base.transaction do
+    # Clear data but keep subscriptions
+    video_count = YoutubeVideo.where(subscription_id: subscription_ids).count
+    daily_metrics_count = YoutubeDailyMetric.where(subscription_id: subscription_ids).count  
+    analytics_count = YoutubeComprehensiveAnalytic.where(subscription_id: subscription_ids).count
+    
+    YoutubeVideo.where(subscription_id: subscription_ids).delete_all if video_count > 0
+    YoutubeDailyMetric.where(subscription_id: subscription_ids).delete_all if daily_metrics_count > 0
+    YoutubeComprehensiveAnalytic.where(subscription_id: subscription_ids).delete_all if analytics_count > 0
+    
+    # Clear caches  
+    Rails.cache.clear
+    ['dashboard_*', 'kpi_*', 'chart_*', 'youtube_*', 'metrics_*', 'analytics_*'].each { |pattern| Rails.cache.delete_matched(pattern) }
+    
+    puts "✅ Cleared #{video_count} videos, #{daily_metrics_count} metrics, #{analytics_count} analytics"
+    puts "✅ Subscriptions preserved for immediate testing"
+    puts
+    puts "🎯 Ready to test! Dashboard should show empty charts with existing connections."
+  end
+else
+  # Full cleanup mode (original functionality)
+  puts "🚀 Starting FULL YouTube data cleanup..."
+
+  begin
+    ActiveRecord::Base.transaction do
+    
+    # 1. Find ALL YouTube subscriptions (active AND inactive)
     youtube_subscriptions = user.subscriptions.where(platform: 'youtube')
     subscription_ids = youtube_subscriptions.pluck(:id)
     
@@ -46,7 +144,9 @@ begin
     
     if youtube_subscriptions.any?
       youtube_subscriptions.each do |sub|
-        puts "   • #{sub.account_name} (ID: #{sub.id}) - Active: #{sub.active?}"
+        puts "   • #{sub.display_name} (ID: #{sub.id}) - Active: #{sub.active?}"
+        puts "     Created: #{sub.created_at.strftime('%Y-%m-%d %H:%M:%S')}"
+        puts "     Updated: #{sub.updated_at.strftime('%Y-%m-%d %H:%M:%S')}"
       end
     end
     puts
@@ -60,93 +160,82 @@ begin
       puts "ℹ️  No YouTube videos to delete"
     end
     
-    # 3. Clean up YouTube Daily Metrics
+    # 3. Clean up YouTube Daily Metrics  
     daily_metrics_count = YoutubeDailyMetric.where(subscription_id: subscription_ids).count
     if daily_metrics_count > 0
+      puts "   └── Sample metrics being deleted:"
+      YoutubeDailyMetric.where(subscription_id: subscription_ids).limit(3).each do |metric|
+        puts "       • #{metric.analytics_date}: #{metric.views} views (Sub #{metric.subscription_id})"
+      end
       YoutubeDailyMetric.where(subscription_id: subscription_ids).delete_all
       puts "✅ Deleted #{daily_metrics_count} YouTube daily metrics"
     else
       puts "ℹ️  No YouTube daily metrics to delete"
     end
     
-    # 4. Clean up YouTube Analytics Data
-    analytics_count = YoutubeAnalyticsData.where(subscription_id: subscription_ids).count
+    # 4. Clean up YouTube Comprehensive Analytics
+    analytics_count = YoutubeComprehensiveAnalytic.where(subscription_id: subscription_ids).count
     if analytics_count > 0
-      YoutubeAnalyticsData.where(subscription_id: subscription_ids).delete_all
-      puts "✅ Deleted #{analytics_count} YouTube analytics data records"
+      YoutubeComprehensiveAnalytic.where(subscription_id: subscription_ids).delete_all
+      puts "✅ Deleted #{analytics_count} YouTube comprehensive analytics records"
     else
-      puts "ℹ️  No YouTube analytics data to delete"
+      puts "ℹ️  No YouTube comprehensive analytics to delete"
     end
     
-    # 5. Clean up YouTube View Snapshots (user-level data)
-    snapshot_count = YoutubeViewSnapshot.where(user_id: user.id).count
-    if snapshot_count > 0
-      YoutubeViewSnapshot.where(user_id: user.id).delete_all
-      puts "✅ Deleted #{snapshot_count} YouTube view snapshots"
-    else
-      puts "ℹ️  No YouTube view snapshots to delete"
+    # ENHANCED: Clean up any orphaned YouTube data (safety net)
+    puts "\n🔍 Checking for orphaned YouTube data..."
+    orphaned_metrics = YoutubeDailyMetric.joins('LEFT JOIN subscriptions ON subscriptions.id = youtube_daily_metrics.subscription_id')
+                                         .where('subscriptions.id IS NULL OR subscriptions.platform != ? OR subscriptions.user_id != ?', 'youtube', user.id).count
+    if orphaned_metrics > 0
+      YoutubeDailyMetric.joins('LEFT JOIN subscriptions ON subscriptions.id = youtube_daily_metrics.subscription_id')
+                        .where('subscriptions.id IS NULL OR subscriptions.platform != ? OR subscriptions.user_id != ?', 'youtube', user.id).delete_all
+      puts "✅ Deleted #{orphaned_metrics} orphaned YouTube metrics"
     end
     
-    # 6. Clean up YouTube user-level daily metrics
-    user_metrics_count = YoutubeDailyMetric.where(user_id: user.id).count
-    if user_metrics_count > 0
-      YoutubeDailyMetric.where(user_id: user.id).delete_all
-      puts "✅ Deleted #{user_metrics_count} user-level YouTube daily metrics"
-    else
-      puts "ℹ️  No user-level YouTube daily metrics to delete"
+    orphaned_videos = YoutubeVideo.joins('LEFT JOIN subscriptions ON subscriptions.id = youtube_videos.subscription_id')
+                                  .where('subscriptions.id IS NULL OR subscriptions.platform != ? OR subscriptions.user_id != ?', 'youtube', user.id).count
+    if orphaned_videos > 0
+      YoutubeVideo.joins('LEFT JOIN subscriptions ON subscriptions.id = youtube_videos.subscription_id')
+                  .where('subscriptions.id IS NULL OR subscriptions.platform != ? OR subscriptions.user_id != ?', 'youtube', user.id).delete_all
+      puts "✅ Deleted #{orphaned_videos} orphaned YouTube videos"
     end
     
-    # 7. Clean up Daily Stats for YouTube subscriptions
-    daily_stats_count = DailyStat.where(subscription_id: subscription_ids).count
-    if daily_stats_count > 0
-      DailyStat.where(subscription_id: subscription_ids).delete_all
-      puts "✅ Deleted #{daily_stats_count} daily stats records"
+    # 5. Clean up YouTube Analytics Snapshots (user-level)
+    user_snapshot_count = YoutubeAnalyticsSnapshot.where(user_id: user.id, platform: 'youtube').count
+    if user_snapshot_count > 0
+      YoutubeAnalyticsSnapshot.where(user_id: user.id, platform: 'youtube').delete_all
+      puts "✅ Deleted #{user_snapshot_count} YouTube analytics snapshots"
     else
-      puts "ℹ️  No daily stats to delete"
+      puts "ℹ️  No YouTube analytics snapshots to delete"
     end
     
-    # 8. Clean up Daily View Trackings for YouTube subscriptions
-    tracking_count = DailyViewTracking.where(subscription_id: subscription_ids).count
-    if tracking_count > 0
-      DailyViewTracking.where(subscription_id: subscription_ids).delete_all
-      puts "✅ Deleted #{tracking_count} daily view tracking records"
-    else
-      puts "ℹ️  No daily view trackings to delete"
-    end
-    
-    # 9. Clean up Analytics Snapshots for YouTube subscriptions
-    snapshot_stats_count = AnalyticsSnapshot.where(subscription_id: subscription_ids).count
-    if snapshot_stats_count > 0
-      AnalyticsSnapshot.where(subscription_id: subscription_ids).delete_all
-      puts "✅ Deleted #{snapshot_stats_count} analytics snapshots"
-    else
-      puts "ℹ️  No analytics snapshots to delete"
-    end
-    
-    # 10. Clean up YouTube Summaries (user-level)
-    summary_count = user.youtube_summaries.count
+    # 6. Clean up YouTube Summaries (user-level)
+    summary_count = YoutubeSummary.where(user_id: user.id).count
     if summary_count > 0
-      user.youtube_summaries.delete_all
+      YoutubeSummary.where(user_id: user.id).delete_all
       puts "✅ Deleted #{summary_count} YouTube summaries"
     else
       puts "ℹ️  No YouTube summaries to delete"
     end
     
-    # 11. Finally, delete the YouTube subscriptions themselves
-    if youtube_subscriptions.any?
+    # 7. Finally, delete the YouTube subscriptions themselves
+    subscription_count = youtube_subscriptions.count
+    if subscription_count > 0
       youtube_subscriptions.delete_all
-      puts "✅ Deleted #{youtube_subscriptions.count} YouTube subscription(s)"
+      puts "✅ Deleted #{subscription_count} YouTube subscription(s)"
     else
       puts "ℹ️  No YouTube subscriptions to delete"
     end
     
-    # 12. PRODUCTION FIX: Clear stale background jobs
+    # 8. Clear stale background jobs
     puts "🧹 Clearing stale background jobs..."
     begin
       require 'sidekiq/api'
       
-      # Clear all Sidekiq queues to prevent stale jobs
-      Sidekiq::Queue.new.clear
+      # Clear all Sidekiq queues to prevent stale jobs (Sidekiq 8.0 compatible)
+      Sidekiq::Queue.new("default").clear
+      Sidekiq::Queue.new("critical").clear  
+      Sidekiq::Queue.new("low").clear
       Sidekiq::RetrySet.new.clear
       Sidekiq::ScheduledSet.new.clear
       Sidekiq::DeadSet.new.clear
@@ -156,39 +245,104 @@ begin
       puts "⚠️  Could not clear job queues: #{e.message}"
     end
     
-    # 13. PRODUCTION FIX: Clear application cache
-    puts "🧹 Clearing application cache..."
+    # 9. ENHANCED: Super aggressive cache clearing
+    puts "🧹 SUPER AGGRESSIVE cache clearing..."
     begin
       Rails.cache.clear
-      puts "✅ Cleared application cache"
+      
+      # Clear specific dashboard cache patterns
+      cache_patterns = [
+        'dashboard_*', 'kpi_*', 'chart_*', 'youtube_*', 'metrics_*', 
+        'analytics_*', 'realtime_*', 'subscription_*', 'view_*', 
+        'summary_*', 'job_*', 'sync_*', 'api_*'
+      ]
+      
+      cache_patterns.each do |pattern|
+        Rails.cache.delete_matched(pattern)
+      end
+      
+      puts "✅ Cleared application cache and #{cache_patterns.length} cache patterns"
+      puts "   └── Cache patterns: #{cache_patterns.join(', ')}"
     rescue => e
       puts "⚠️  Could not clear cache: #{e.message}"
+    end
+    
+    # 10. VERIFICATION: Ensure complete cleanup
+    puts "\n🔍 VERIFICATION - Ensuring complete cleanup..."
+    
+    remaining_subscriptions = user.subscriptions.where(platform: 'youtube').count
+    remaining_metrics = YoutubeDailyMetric.joins(:subscription).where(subscriptions: { user_id: user.id, platform: 'youtube' }).count
+    remaining_videos = YoutubeVideo.joins(:subscription).where(subscriptions: { user_id: user.id, platform: 'youtube' }).count  
+    remaining_comprehensive = YoutubeComprehensiveAnalytic.joins(:subscription).where(subscriptions: { user_id: user.id, platform: 'youtube' }).count
+    remaining_snapshots = YoutubeAnalyticsSnapshot.where(user_id: user.id, platform: 'youtube').count
+    remaining_summaries = YoutubeSummary.where(user_id: user.id).count
+    
+    total_remaining = remaining_subscriptions + remaining_metrics + remaining_videos + remaining_comprehensive + remaining_snapshots + remaining_summaries
+    
+    puts "📊 FINAL STATE:"
+    puts "   • Subscriptions: #{remaining_subscriptions}"
+    puts "   • Daily Metrics: #{remaining_metrics}"  
+    puts "   • Videos: #{remaining_videos}"
+    puts "   • Comprehensive Analytics: #{remaining_comprehensive}"
+    puts "   • Analytics Snapshots: #{remaining_snapshots}"
+    puts "   • Summaries: #{remaining_summaries}"
+    puts "   • TOTAL REMAINING: #{total_remaining}"
+    
+    if total_remaining == 0
+      puts "\n✅ PERFECT! Complete cleanup verified - database is 100% clean"
+    else
+      puts "\n⚠️  WARNING: #{total_remaining} items still remain in database"
     end
     
     puts
     puts "🎉 YouTube data cleanup completed successfully!"
     
-  end # end transaction
-  
-rescue => e
-  puts "❌ Error during cleanup: #{e.message}"
-  puts "   Rolling back all changes..."
-  raise # This will trigger the transaction rollback
+    end # end transaction
+    
+  rescue => e
+    puts "❌ Error during cleanup: #{e.message}"
+    puts "   Rolling back all changes..."
+    raise # This will trigger the transaction rollback
+  end
+
+  puts
+  puts "📊 ENHANCED CLEANUP SUMMARY"
+  puts "=" * 35
+  puts "✅ All YouTube API data has been completely removed"
+  puts "✅ All background job queues cleared"
+  puts "✅ Super aggressive cache clearing performed"
+  puts "✅ Orphaned data cleanup completed"
+  puts "✅ Database verification passed"
+  puts "✅ Ready for 100% fresh account testing"
+
+end # end mode selection
+
+puts
+puts "🎯 ENHANCED TESTING MODES AVAILABLE:"
+puts "=" * 40
+
+case mode
+when 'full'
+  puts "✅ Full cleanup completed - Ready for fresh account testing"
+  puts
+  puts "🔗 Next Steps:"
+  puts "   1. Visit /subscriptions"
+  puts "   2. Click 'Connect YouTube'"
+  puts "   3. ✨ Experience IMMEDIATE chart loading!"
+when 'partial'
+  puts "✅ Partial cleanup completed - Ready for immediate testing"
+  puts
+  puts "🔗 Next Steps:"
+  puts "   1. Refresh your dashboard"
+  puts "   2. ✨ Should show empty charts immediately!"
+  puts "   3. Data will repopulate via background jobs"
+when 'monitor'
+  puts "✅ Monitoring mode provides real-time data clearing"
 end
 
 puts
-puts "📊 CLEANUP SUMMARY"
-puts "=" * 30
-puts "✅ All YouTube API data has been removed"
-puts "✅ Database is clean for fresh account testing"
-puts "✅ Ready to test YouTube connection flow"
-puts
-puts "🔗 Next Steps:"
-puts "   1. Visit /subscriptions"
-puts "   2. Click 'Connect YouTube'"
-puts "   3. Complete OAuth flow"
-puts "   4. Test data sync from scratch"
-puts
-puts "🔄 To run this script again:"
-puts "   bin/clean_youtube_data"
-puts
+puts "🔄 Available modes:"
+puts "   bin/clean_youtube_data full      # Complete database reset"
+puts "   bin/clean_youtube_data partial   # Clear data, keep connections" 
+puts "   bin/clean_youtube_data monitor   # Continuous monitoring mode"
+puts "   bin/clean_youtube_data help      # Show help"

@@ -1,21 +1,5 @@
 # Read about fixtures at https://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
 
-tiktok_yesterday:
-  subscription: one
-  date: <%= 1.day.ago.to_date %>
-  views: 5000
-  followers: 1000
-  revenue: 100.50
-  platform: tiktok
-
-tiktok_today:
-  subscription: one
-  date: <%= Date.current %>
-  views: 5500
-  followers: 1100
-  revenue: 110.75
-  platform: tiktok
-
 youtube_yesterday:
   subscription: two
   date: <%= 1.day.ago.to_date %>
@@ -30,4 +14,20 @@ youtube_today:
   views: 11000
   followers: 2100
   revenue: 220.50
+  platform: youtube
+
+youtube_one_yesterday:
+  subscription: one
+  date: <%= 1.day.ago.to_date %>
+  views: 8000
+  followers: 1500
+  revenue: 150.75
+  platform: youtube
+
+youtube_one_today:
+  subscription: one
+  date: <%= Date.current %>
+  views: 8500
+  followers: 1600
+  revenue: 165.25
   platform: youtube

@@ -3,15 +3,8 @@
 # All jobs should be at the top level of this file.
 
 
-track_daily_views:
-  class: TrackDailyViewsJob
-  queue: default
-  schedule: at 2am every day
-
-fetch_real_youtube_stats:
-  class: FetchRealYoutubeStatsJob
-  queue: default
-  schedule: at 3am every day
+# Removed: track_daily_views (functionality merged into FetchYoutubeAnalyticsJob)
+# Removed: fetch_real_youtube_stats (functionality merged into FetchYoutubeAnalyticsJob)
 
 cleanup_posthog_recordings:
   class: ManagePosthogRecordingsJob
@@ -34,10 +27,7 @@ fetch_youtube_summary:
   class: "FetchYoutubeAnalyticsSummaryJob"
   queue: default
 
-refresh_views_batch_job:
-  cron: "*/30 * * * *"
-  class: RefreshViewsBatchJob
-  queue: default
+# Removed: refresh_views_batch_job (functionality merged into FetchYoutubeAnalyticsJob)
 
 data_integrity_watchdog_job:
   cron: "0 4 * * *"
@@ -59,7 +49,4 @@ backfill_missing_view_data_job:
   class: "BackfillMissingViewDataJob"
   queue: default
 
-fetch_youtube_data_api_snapshot_job:
-  cron: "0 2 * * *" # Every day at 2am
-  class: "FetchYoutubeDataApiSnapshotJob"
-  queue: default
+# Removed: fetch_youtube_data_api_snapshot_job (functionality merged into YoutubeViewSnapshotJob)
