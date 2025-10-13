@@ -12,8 +12,8 @@ if Rails.env.production?
              Errno::ENOENT,
              ActiveSupport::EncryptedFile::MissingKeyError => e
 
-        Rails.logger.warn "🚨 Credentials loading failed: #{e.class} - #{e.message}"
-        Rails.logger.warn "✅ Falling back to environment variables"
+        Rails.logger.warn "[Credentials] Loading failed: #{e.class} - #{e.message}"
+        Rails.logger.warn "[Credentials] Falling back to environment variables"
 
         # Return a safe empty credentials object
         ActiveSupport::OrderedOptions.new.tap do |safe_creds|
@@ -29,10 +29,10 @@ if Rails.env.production?
     if ENV["SECRET_KEY_BASE"].present?
       Rails.application.config.secret_key_base = ENV["SECRET_KEY_BASE"]
     else
-      Rails.logger.error "🚨 SECRET_KEY_BASE not configured! Set it in Heroku config vars."
+      Rails.logger.error "[Production] SECRET_KEY_BASE not configured! Set it in Heroku config vars."
       raise "SECRET_KEY_BASE environment variable is required for production"
     end
   end
 
-  Rails.logger.info "🔐 Credentials safety initialized for production deployment"
+  Rails.logger.info "[Production] Credentials safety initialized for production deployment"
 end
