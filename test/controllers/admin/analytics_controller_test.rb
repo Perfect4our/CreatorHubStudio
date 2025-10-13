@@ -1,9 +1,11 @@
 require "test_helper"
 
 class Admin::AnalyticsControllerTest < ActionDispatch::IntegrationTest
+  include Devise::Test::IntegrationHelpers
+
   def setup
-    @admin_user = users(:admin_user) # Assuming we have an admin user in fixtures
-    @regular_user = users(:one) # Regular user from fixtures
+    @admin_user = users(:admin_user)
+    @regular_user = users(:one)
   end
 
   test "should redirect regular user from admin analytics" do
@@ -14,27 +16,14 @@ class Admin::AnalyticsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "should allow admin user to access analytics" do
-    # Create an admin user for testing
-    admin = User.create!(
-      email: "perfect4ouryt@gmail.com",
-      password: "password123",
-      password_confirmation: "password123"
-    )
-
-    sign_in admin
+    sign_in @admin_user
     get admin_analytics_path
     assert_response :success
     assert_match /Live Analytics/, response.body
   end
 
   test "should show proper analytics data for admin" do
-    admin = User.create!(
-      email: "perfect4ouryt@gmail.com",
-      password: "password123",
-      password_confirmation: "password123"
-    )
-
-    sign_in admin
+    sign_in @admin_user
     get admin_analytics_path
 
     assert_response :success

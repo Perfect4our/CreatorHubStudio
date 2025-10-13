@@ -34,7 +34,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "should filter by specific channel" do
-    get dashboard_path(channel: @subscription1.id, period: "last_28")
+    get dashboard_path(channel: @subscription1.id, period: "last_28", platform: "all")
 
     assert_response :success
     assert_equal [ @subscription1.id ], assigns(:channel_ids)
@@ -43,7 +43,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "should show all channels when channel param is 'all'" do
-    get dashboard_path(channel: "all", period: "last_28")
+    get dashboard_path(channel: "all", period: "last_28", platform: "all")
 
     assert_response :success
     assert_includes assigns(:channel_ids), @subscription1.id
@@ -52,7 +52,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "should default to all channels when no channel param" do
-    get dashboard_path(period: "last_28")
+    get dashboard_path(period: "last_28", platform: "all")
 
     assert_response :success
     assert_includes assigns(:channel_ids), @subscription1.id
@@ -64,7 +64,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     # Remove any existing metrics data
     YoutubeDailyMetric.delete_all
 
-    get dashboard_path(channel: @subscription1.id, period: "last_28")
+    get dashboard_path(channel: @subscription1.id, period: "last_28", platform: "all")
 
     assert_response :success
     assert_equal true, assigns(:metrics_loading)
@@ -80,7 +80,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
       revenue: 5.0
     )
 
-    get dashboard_path(channel: @subscription1.id, period: "last_28")
+    get dashboard_path(channel: @subscription1.id, period: "last_28", platform: "all")
 
     assert_response :success
     assert_equal false, assigns(:metrics_loading)
@@ -89,7 +89,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "should handle invalid channel id gracefully" do
-    get dashboard_path(channel: 99999, period: "last_28")
+    get dashboard_path(channel: 99999, period: "last_28", platform: "all")
 
     assert_response :success
     assert_equal [ 99999 ], assigns(:channel_ids)
@@ -99,7 +99,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
   test "should log channel filtering decisions" do
     # Test that logging works (this is a simple smoke test)
     assert_no_difference "Subscription.count" do
-      get dashboard_path(channel: @subscription1.id, period: "last_28")
+      get dashboard_path(channel: @subscription1.id, period: "last_28", platform: "all")
     end
 
     assert_response :success
@@ -110,7 +110,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     test "should handle errors in KPI calculation gracefully" do
       # Stub YoutubeDailyMetric to raise an error
       YoutubeDailyMetric.stub :where, -> { raise "Database error" } do
-        get dashboard_path(channel: @subscription1.id, period: "last_28")
+        get dashboard_path(channel: @subscription1.id, period: "last_28", platform: "all")
       end
 
       assert_response :success
