@@ -220,10 +220,10 @@ module Api
         # Rate limit: 2 refreshes per user per day (unlimited for admin)
         # For subscription-specific refreshes, use separate rate limiting
         cache_key = if target_subscription
-                      "yt_refresh_count_sub_#{target_subscription.id}_#{Date.current}"
-                    else
-                      "yt_refresh_count_#{current_user.id}_#{Date.current}"
-                    end
+          "yt_refresh_count_sub_#{target_subscription.id}_#{Date.current}"
+        else
+          "yt_refresh_count_#{current_user.id}_#{Date.current}"
+        end
 
         if !current_user.admin?
           count = Rails.cache.read(cache_key).to_i
