@@ -73,7 +73,7 @@ end
 gem "devise", "~> 4.9"
 gem "sidekiq", "~> 8.0"
 gem "sidekiq-scheduler"
-gem "httparty", "~> 0.23.1"
+gem "httparty", "~> 0.23.2"
 gem "chartkick", "~> 5.2"
 gem "redis", "~> 5.4"
 gem "connection_pool", "~> 2.4"
