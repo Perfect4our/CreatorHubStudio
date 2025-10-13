@@ -2,15 +2,15 @@
 
 one:
   user: one
-  tiktok_uid: tiktok_uid_1
+  channel_id: youtube_channel_1
   auth_token: auth_token_1
-  platform: tiktok
+  platform: youtube
   active: true
   expires_at: <%= 30.days.from_now %>
 
 two:
   user: two
-  tiktok_uid: youtube_uid_1
+  channel_id: youtube_channel_2
   auth_token: auth_token_2
   platform: youtube
   active: true
@@ -18,7 +18,7 @@ two:
 
 three:
   user: one
-  tiktok_uid: instagram_uid_1
+  channel_id: instagram_channel_1
   auth_token: auth_token_3
   platform: instagram
   active: true
@@ -26,7 +26,7 @@ three:
 
 inactive:
   user: two
-  tiktok_uid: inactive_uid_1
+  channel_id: twitter_channel_1
   auth_token: auth_token_4
   platform: twitter
   active: false

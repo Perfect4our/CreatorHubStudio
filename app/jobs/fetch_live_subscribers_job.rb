@@ -27,10 +27,16 @@ class FetchLiveSubscribersJob
       
       Rails.logger.info "[LiveSubscribers] 📊 Found #{youtube_subscriptions.count} YouTube subscriptions to process"
       
-      # Broadcast job started to all users
+      # Broadcast job started to all users (active method for real-time updates)
       youtube_subscriptions.distinct.pluck(:user_id).each do |found_user_id|
         user_ids_to_notify << found_user_id
-        DataSyncChannel.broadcast_job_started(found_user_id, 'fetch_live_subscribers')
+        
+        # Broadcast that subscriber fetch is starting (triggers loading animation)
+        ActionCable.server.broadcast("data_sync_#{found_user_id}", {
+          type: 'subscriber_job_started',
+          timestamp: Time.current.iso8601
+        })
+        Rails.logger.info "[LiveSubscribers] 📡 Broadcasted job start to user #{found_user_id}"
       end
       
       youtube_subscriptions.find_each do |subscription|
@@ -41,8 +47,8 @@ class FetchLiveSubscribersJob
             next
           end
           
-          # Fetch live subscriber metrics
-          YoutubeAnalyticsService.fetch_live_subscriber_metrics(subscription)
+          # Fetch live subscriber metrics using consolidated YoutubeService
+          YoutubeService.fetch_live_subscriber_metrics(subscription)
           processed_count += 1
           
           # Small delay to avoid hitting rate limits
@@ -89,7 +95,7 @@ class FetchLiveSubscribersJob
   def broadcast_subscriber_updates
     begin
       # Broadcast subscriber updates to all users with YouTube subscriptions
-      Rails.logger.info "[LiveSubscribers] 📡 Broadcasting subscriber updates"
+      Rails.logger.info "[LiveSubscribers] 📡 Broadcasting subscriber updates via ActionCable"
       
       # Find all users with active YouTube subscriptions
       user_ids = Subscription.where(platform: 'youtube', active: true)
@@ -97,23 +103,22 @@ class FetchLiveSubscribersJob
                            .pluck(:user_id)
       
       user_ids.each do |user_id|
-        # Get latest subscriber data for this user
-        latest_metrics = YoutubeDailyMetric.joins(:subscription)
-                                          .where(subscriptions: { user_id: user_id, platform: 'youtube', active: true })
-                                          .where('analytics_date >= ?', 3.days.ago)
-                                          .order(analytics_date: :desc)
-                                          .first
+        # Get all active subscriptions for this user
+        subscriptions = Subscription.where(user_id: user_id, platform: 'youtube', active: true)
         
-        if latest_metrics
-          subscriber_data = {
-            total_subscribers: latest_metrics.subscribers || 0,
-            daily_gain: 0, # Note: YoutubeDailyMetric doesn't track gain/loss separately
-            daily_loss: 0, # Note: YoutubeDailyMetric doesn't track gain/loss separately
-            last_update: latest_metrics.analytics_date
+        subscriptions.each do |subscription|
+          # Use the live subscriber data we just fetched (from subscription model)
+          kpi_data = {
+            subscribers: subscription.current_subscriber_count || 0,
+            daily_subscriber_gain: subscription.daily_subscriber_gain || 0,
+            daily_subscriber_loss: subscription.daily_subscriber_loss || 0,
+            hourly_velocity: subscription.hourly_subscriber_velocity || 0.0,
+            last_updated_at: subscription.subscriber_count_updated_at&.iso8601 || Time.current.iso8601
           }
           
-          DataSyncChannel.broadcast_subscriber_update(user_id, subscriber_data)
-          Rails.logger.info "[LiveSubscribers] 📡 Broadcasted subscriber update to user #{user_id}"
+          # Broadcast KPI update (active method, not deprecated)
+          DataSyncChannel.broadcast_kpi_update(user_id, subscription.id, kpi_data)
+          Rails.logger.info "[LiveSubscribers] 📡 Broadcasted KPI update to user #{user_id} for subscription #{subscription.id}"
         end
       end
       

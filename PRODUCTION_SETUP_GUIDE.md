@@ -4,6 +4,29 @@ This guide provides step-by-step instructions for setting up PostHog analytics a
 
 ## 🚀 Quick Production Checklist
 
+### ✅ Admin Email Configuration
+
+1. **Set Admin Email for Feedback System**
+   ```bash
+   # Add to your production environment
+   ADMIN_EMAIL=your_admin_email@domain.com
+   ```
+
+2. **Admin Access Setup**
+   - The admin feedback dashboard is accessible at `/admin/feedback`
+   - Admin access is controlled by the `User#admin?` method
+   - In development: All authenticated users have admin access
+   - In production: Only emails in `ADMIN_EMAILS` constant have access
+   - Current admin emails include:
+     - `perfect4ouryt@gmail.com` (hardcoded)
+     - Value from `ADMIN_EMAIL` environment variable
+
+3. **Email Notifications**
+   - Feature requests, bug reports, and general feedback trigger email notifications
+   - Emails are sent to the address specified in `ADMIN_EMAIL`
+   - Email notifications are only sent in production environment
+   - Configure SMTP settings for email delivery (see Rails documentation)
+
 ### ✅ PostHog Analytics Setup
 
 1. **Create PostHog Account**

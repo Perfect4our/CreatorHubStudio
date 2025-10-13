@@ -13,9 +13,9 @@ class YoutubeDailyMetricsService
     YoutubeAuth.ensure_fresh_token(@user)
     return YoutubeDailyMetric.none unless @subscription
 
-    # Use yesterday as end date to match YouTube Studio behavior
+    # Use current date to include today's estimated data
     # The estimation logic will handle filling in missing recent data due to API delay
-    end_date = Date.yesterday
+    end_date = Date.current
     start_date = end_date - (WINDOW_DAYS - 1).days
 
     Rails.logger.info "[YT::Metrics] get_last_28_days user=#{@user.id} range=#{start_date}..#{end_date}"
@@ -92,12 +92,12 @@ class YoutubeDailyMetricsService
     end
   end
 
-  # Returns an array of hashes for the last 28 days ending yesterday:
+  # Returns an array of hashes for the last 28 days including today:
   # [{ date: Date, views: Integer, estimated: Boolean }]
   def self.get_last_28_days_with_estimates(user)
     return [] unless user
 
-    end_date = Date.yesterday
+    end_date = Date.current
     start_date = end_date - 27.days
     dates = (start_date..end_date).to_a
 
@@ -105,10 +105,19 @@ class YoutubeDailyMetricsService
     metrics = YoutubeDailyMetric.where(user_id: user.id, analytics_date: start_date..end_date)
                               .index_by(&:analytics_date)
 
-    # Fetch snapshots (need previous day for diff)
-    snapshots = YoutubeViewSnapshot.where(user_id: user.id, snapshot_date: (start_date - 1)..end_date)
-                                  .order(:snapshot_date)
-                                  .index_by(&:snapshot_date)
+    # Fetch channel snapshots (need previous day for diff calculation)
+    # Get daily snapshots using the new YoutubeChannelSnapshot model
+    snapshot_data = YoutubeChannelSnapshot
+                     .where(user_id: user.id)
+                     .where(snapshot_at: (start_date - 1).beginning_of_day..end_date.end_of_day)
+                     .order(snapshot_at: :desc)
+    
+    # Group by date and take most recent snapshot for each day
+    snapshots = {}
+    snapshot_data.each do |snapshot|
+      date = snapshot.snapshot_at.to_date
+      snapshots[date] ||= snapshot # Take first (most recent) snapshot for each date
+    end
 
     result = []
     dates.each do |date|
@@ -116,15 +125,15 @@ class YoutubeDailyMetricsService
       if metric && metric.api_status == 'success' && !metric.views.nil?
         # Official data from YouTube Analytics API
         result << { date: date, views: metric.views, estimated: false }
-      elsif metric && metric.api_status == 'missing' && !metric.views.nil?
-        # Data exists but marked as estimated/missing
+      elsif metric && metric.api_status == 'estimated' && !metric.views.nil?
+        # Data exists but marked as estimated (from snapshot job)
         result << { date: date, views: metric.views, estimated: true }
       else
         # Estimate using snapshot diff with spike protection
         prev = snapshots[date - 1]
         curr = snapshots[date]
-        if prev && curr && curr.total_views && prev.total_views
-          est_views = curr.total_views - prev.total_views
+        if prev && curr && curr.cumulative_views && prev.cumulative_views
+          est_views = curr.cumulative_views - prev.cumulative_views
           est_views = 0 if est_views < 0 # handle resets
           
           # 🛡️ SPIKE PROTECTION: Validate that the difference is realistic
@@ -132,7 +141,7 @@ class YoutubeDailyMetricsService
           max_realistic_daily_views = 10_000
           
           if est_views > max_realistic_daily_views
-            Rails.logger.warn "[YT::SpikeProtection] 🚨 Rejecting unrealistic snapshot difference for #{date}: #{est_views} views (prev: #{prev.total_views}, curr: #{curr.total_views})"
+            Rails.logger.warn "[YT::SpikeProtection] 🚨 Rejecting unrealistic snapshot difference for #{date}: #{est_views} views (prev: #{prev.cumulative_views}, curr: #{curr.cumulative_views})"
             Rails.logger.warn "[YT::SpikeProtection] 🛡️ Using nil instead to prevent chart spikes"
             result << { date: date, views: nil, estimated: true }
           else
@@ -250,11 +259,19 @@ class YoutubeDailyMetricsService
         analytics_date: start_date..end_date
       ).index_by(&:analytics_date)
 
-      # Fetch snapshots for estimation (per user, not per subscription)
-      snapshots = YoutubeViewSnapshot.where(
-        user_id: user.id, 
-        snapshot_date: (start_date - 1)..end_date
-      ).order(:snapshot_date).index_by(&:snapshot_date)
+      # Fetch channel snapshots for this specific subscription
+      # Per-subscription snapshots for accurate channel-specific data
+      snapshot_data = YoutubeChannelSnapshot
+                       .where(subscription_id: subscription.id)
+                       .where(snapshot_at: (start_date - 1).beginning_of_day..end_date.end_of_day)
+                       .order(snapshot_at: :desc)
+      
+      # Group by date and take most recent snapshot for each day
+      snapshots = {}
+      snapshot_data.each do |snapshot|
+        date = snapshot.snapshot_at.to_date
+        snapshots[date] ||= snapshot
+      end
 
       channel_result = []
       dates.each do |date|
@@ -264,22 +281,18 @@ class YoutubeDailyMetricsService
           # Official data from YouTube Analytics API
           views = metric.views
           estimated = false
-        elsif metric && metric.api_status == 'missing' && !metric.views.nil?
-          # Data exists but marked as estimated/missing
+        elsif metric && metric.api_status == 'estimated' && !metric.views.nil?
+          # Data exists but marked as estimated (from snapshot job)
           views = metric.views
           estimated = true
         else
-          # For multi-channel, estimate proportionally if we have snapshot data
-          # This is a simplified approach - in production you might want more sophisticated estimation
-          total_channels = youtube_subscriptions.count
-          
+          # Estimate using this channel's snapshot data
           prev = snapshots[date - 1]
           curr = snapshots[date]
-          if prev && curr && curr.total_views && prev.total_views
-            total_est_views = curr.total_views - prev.total_views
-            total_est_views = 0 if total_est_views < 0
-            # Distribute estimated views proportionally across channels
-            views = (total_est_views / total_channels.to_f).round
+          if prev && curr && curr.cumulative_views && prev.cumulative_views
+            est_views = curr.cumulative_views - prev.cumulative_views
+            est_views = 0 if est_views < 0
+            views = est_views
             estimated = true
           else
             views = nil
@@ -353,7 +366,8 @@ class YoutubeDailyMetricsService
 
     # For each date, write/overwrite YoutubeDailyMetric with conservative estimation
     dates.each do |date|
-      cached = @subscription.youtube_analytics_data.find_by(date: date)
+      # Look for existing data in the consolidated youtube_daily_metrics table
+      cached = @subscription.youtube_daily_metrics.find_by(analytics_date: date)
 
       status = nil
       views_value = nil
@@ -452,15 +466,24 @@ class YoutubeDailyMetricsService
                                  .where('published_at >= ? AND published_at <= ?', date - 14.days, date + 1.day)
                                  .order(:published_at)
     
-    # Get view snapshots for trend analysis (reduced window)
-    snapshots = YoutubeViewSnapshot
-                 .where(user_id: @user.id, snapshot_date: (date - 7.days)..date)
-                 .order(:snapshot_date)
+    # Get channel snapshots for trend analysis (reduced window)
+    # Use new YoutubeChannelSnapshot model with cumulative data
+    snapshot_data = YoutubeChannelSnapshot
+                     .where(subscription_id: @subscription.id)
+                     .where(snapshot_at: (date - 7.days).beginning_of_day..date.end_of_day)
+                     .order(snapshot_at: :desc)
+    
+    # Group by date and take most recent snapshot for each day
+    snapshots = {}
+    snapshot_data.each do |snapshot|
+      snap_date = snapshot.snapshot_at.to_date
+      snapshots[snap_date] ||= snapshot
+    end
     
     {
       historical_metrics: historical_metrics,
       recent_videos: recent_videos,
-      snapshots: snapshots,
+      snapshots: snapshots.values,
       target_date: date
     }
   end
@@ -569,7 +592,7 @@ class YoutubeDailyMetricsService
   def self.get_period_with_estimates_for_subscription(subscription, days_count)
     return [] unless subscription&.platform == 'youtube'
 
-    end_date = Date.yesterday
+    end_date = Date.current
     start_date = end_date - (days_count - 1).days
     dates = (start_date..end_date).to_a
 
@@ -582,11 +605,8 @@ class YoutubeDailyMetricsService
       metrics = YoutubeDailyMetric.where(subscription_id: subscription.id, analytics_date: start_date..end_date)
                                 .index_by(&:analytics_date)
 
-      # Fetch snapshots for the user (these are user-level aggregated data)
-      # For longer periods, only get snapshots where we need estimates
-      snapshots = YoutubeViewSnapshot.where(user_id: subscription.user_id, snapshot_date: (start_date - 1)..end_date)
-                                    .order(:snapshot_date)
-                                    .index_by(&:snapshot_date)
+      # Note: Snapshots are now stored in YoutubeChannelSnapshot model
+      # YoutubeDailyMetric contains daily deltas, YoutubeChannelSnapshot contains cumulative totals
 
       # Get all user's YouTube subscriptions for proportional distribution
       user_youtube_subscriptions = subscription.user.subscriptions.active.where(platform: 'youtube')
@@ -601,11 +621,10 @@ class YoutubeDailyMetricsService
           # Data exists but marked as estimated/missing
           result << { date: date, views: metric.views, estimated: true, subscription_id: subscription.id }
         else
-          # Estimate using snapshot diff and this channel's historical performance
-          estimated_views = estimate_channel_views_for_date(subscription, date, snapshots, user_youtube_subscriptions)
+          # No data available - return 0 for missing dates
           result << { 
             date: date, 
-            views: (estimated_views || 0).to_i.abs, 
+            views: 0, 
             estimated: true, 
             subscription_id: subscription.id 
           }
@@ -621,7 +640,7 @@ class YoutubeDailyMetricsService
   def self.get_period_with_estimates(user, days_count, channel_mode = 'all')
     return [] unless user
 
-    end_date = Date.yesterday
+    end_date = Date.current
     start_date = end_date - (days_count - 1).days
     
     # Use caching for longer periods to improve performance
@@ -677,10 +696,21 @@ class YoutubeDailyMetricsService
       { primary: '#0891b2', light: '#67e8f9', estimated: '#c2410c' }  # Cyan
     ]
 
-    # Get data for each channel with proper formatting
-    youtube_subscriptions.each_with_index do |subscription, index|
+    # Sort channels by total views in the period (highest first)
+    # This ensures the channel with most views gets blue (index 0), second gets green (index 1), etc.
+    subscription_totals = youtube_subscriptions.map do |subscription|
       days_count = (end_date - start_date).to_i + 1
       channel_data = get_period_with_estimates_for_subscription(subscription, days_count)
+      total_views = channel_data.sum { |point| point[:views] || 0 }
+      { subscription: subscription, total_views: total_views, data: channel_data }
+    end.sort_by { |item| -item[:total_views] } # Sort descending (highest views first)
+    
+    Rails.logger.info "[YT::MultiChannel] Channel ranking by views: #{subscription_totals.map { |item| "#{item[:subscription].account_name}: #{item[:total_views]} views" }.join(', ')}"
+    
+    # Get data for each channel with proper formatting (now sorted by total views)
+    subscription_totals.each_with_index do |item, index|
+      subscription = item[:subscription]
+      channel_data = item[:data] # Use pre-calculated data to avoid duplicate calls
       
       # Format channel data for multi-channel chart
       channels[subscription.account_name] = {

@@ -2,15 +2,15 @@ class Subscription < ApplicationRecord
   include DashboardOptimization
   
   belongs_to :user
-  has_many :tik_tok_videos, dependent: :destroy
   has_many :youtube_videos, dependent: :destroy
   has_many :analytics_snapshots, dependent: :destroy
   has_many :daily_stats, dependent: :destroy
-  has_many :daily_view_trackings, dependent: :destroy
-  has_many :youtube_analytics_data, class_name: 'YoutubeAnalyticsData', dependent: :destroy
+  # Removed: daily_view_trackings (consolidated into youtube_daily_metrics)
+  # Removed: youtube_analytics_data (consolidated into youtube_daily_metrics)
+  has_many :youtube_comprehensive_analytics, dependent: :destroy
   has_many :youtube_daily_metrics, dependent: :destroy
+  has_many :youtube_channel_snapshots, dependent: :destroy
   
-  validates :tiktok_uid, presence: true, if: -> { platform == 'tiktok' }
   validates :auth_token, presence: true
   validates :platform, presence: true
   validates :channel_id, presence: true, uniqueness: { scope: [:user_id, :platform] }
@@ -46,7 +46,7 @@ class Subscription < ApplicationRecord
   
   def connection_status
     return 'inactive' unless active?
-    return 'token_expired' if token_expired?
+    return 'expired' if token_expired?
     return 'failing' if (token_refresh_failures || 0) >= 3
     return 'healthy'
   end
@@ -121,7 +121,7 @@ class Subscription < ApplicationRecord
   
   def create_daily_snapshot
     profile_data = fetch_profile_data
-    videos = tik_tok_videos
+    videos = [] # TikTok videos removed, keeping structure for other platforms
     
     analytics_snapshots.create!(
       follower_count: profile_data[:follower_count],
@@ -134,8 +134,6 @@ class Subscription < ApplicationRecord
   
   def service_class
     case platform&.downcase
-    when 'tiktok'
-      TiktokService
     when 'youtube'
       YoutubeService
     when 'instagram'
@@ -149,6 +147,7 @@ class Subscription < ApplicationRecord
     when 'facebook'
       FacebookService
     else
+      # TikTok support removed
       nil
     end
   end
@@ -158,53 +157,61 @@ class Subscription < ApplicationRecord
     service&.sync!
   end
   
-  # Track daily views using public data
+  # Track daily views using public data - now uses youtube_daily_metrics
   def track_daily_views!
     service = service_class&.new(self)
     return unless service
     
     today = Date.current
-    existing_tracking = daily_view_trackings.find_by(tracked_date: today)
+    existing_metric = youtube_daily_metrics.find_by(analytics_date: today)
     
     # Get current public stats
     current_stats = service.get_public_stats
     
-    if existing_tracking
+    if existing_metric
       # Update existing record with current stats
-      previous_views = existing_tracking.total_views
-      previous_subscribers = existing_tracking.total_subscribers
+      previous_views = existing_metric.views || 0
+      previous_subscribers = existing_metric.subscribers || 0
       
-      existing_tracking.update!(
-        total_views: current_stats[:total_views] || 0,
-        total_subscribers: current_stats[:total_subscribers] || 0,
-        daily_view_gain: (current_stats[:total_views] || 0) - previous_views,
-        daily_subscriber_gain: (current_stats[:total_subscribers] || 0) - previous_subscribers,
-        estimated_revenue: calculate_estimated_revenue_decimal(current_stats[:total_views] || 0),
-        video_performance: current_stats[:top_videos] || [],
-        platform_metadata: current_stats[:metadata] || {}
+      existing_metric.update!(
+        views: (current_stats[:total_views] || 0) - previous_views, # Daily gain
+        subscribers: (current_stats[:total_subscribers] || 0) - previous_subscribers, # Daily gain
+        revenue: calculate_estimated_revenue_decimal(current_stats[:total_views] || 0),
+        api_status: 'estimated',
+        source: 'public_api'
       )
     else
-      # Create new tracking record
+      # Create new metric record
       # Try to get yesterday's data to calculate gains
-      yesterday_tracking = daily_view_trackings.find_by(tracked_date: today - 1.day)
-      previous_views = yesterday_tracking&.total_views || 0
-      previous_subscribers = yesterday_tracking&.total_subscribers || 0
+      yesterday_metric = youtube_daily_metrics.find_by(analytics_date: today - 1.day)
+      previous_views = yesterday_metric&.views || 0
+      previous_subscribers = yesterday_metric&.subscribers || 0
       
-      daily_view_trackings.create!(
-        tracked_date: today,
-        total_views: current_stats[:total_views] || 0,
-        total_subscribers: current_stats[:total_subscribers] || 0,
-        daily_view_gain: (current_stats[:total_views] || 0) - previous_views,
-        daily_subscriber_gain: (current_stats[:total_subscribers] || 0) - previous_subscribers,
-        estimated_revenue: calculate_estimated_revenue_decimal(current_stats[:total_views] || 0),
-        video_performance: current_stats[:top_videos] || [],
-        platform_metadata: current_stats[:metadata] || {}
+      youtube_daily_metrics.create!(
+        user_id: user.id,
+        analytics_date: today,
+        views: (current_stats[:total_views] || 0) - previous_views, # Daily gain
+        subscribers: (current_stats[:total_subscribers] || 0) - previous_subscribers, # Daily gain
+        revenue: calculate_estimated_revenue_decimal(current_stats[:total_views] || 0),
+        watch_time_hours: ((current_stats[:total_views] || 0) * 4.0 / 60.0), # Estimate
+        api_status: 'estimated',
+        source: 'public_api'
       )
     end
   end
   
   def youtube?
     platform == 'youtube'
+  end
+
+  # Get the most recent YouTube channel snapshot for this subscription
+  # Returns: YoutubeChannelSnapshot or nil
+  #
+  # Example:
+  #   subscription.latest_snapshot
+  #   # => #<YoutubeChannelSnapshot cumulative_views: 1234567>
+  def latest_snapshot
+    youtube_channel_snapshots.recent.first
   end
 
   def valid_youtube_credentials?
@@ -279,6 +286,23 @@ class Subscription < ApplicationRecord
     initial_sync_needed? && active?
   end
 
+  # Data version management for versioned caching system
+  def bump_data_version!
+    Rails.logger.info "[DataVersion] 🔄 Bumping data version for subscription #{id} (#{display_name})"
+    increment!(:data_version)
+    Rails.logger.info "[DataVersion] ✅ Data version bumped to #{data_version} for subscription #{id}"
+
+    # Clear any existing cache for this subscription
+    ReadyCache.clear_user_cache(user_id)
+
+    data_version
+  end
+
+  # Check if subscription needs cache invalidation due to version changes
+  def data_invalid?(cached_version)
+    data_version != cached_version
+  end
+
   private
   
   # PRODUCTION FIX: Ensure new subscriptions always need initial sync
@@ -303,11 +327,9 @@ class Subscription < ApplicationRecord
       # Generate a channel_id based on platform-specific identifier
       case platform&.downcase
       when 'youtube'
-        self.channel_id = tiktok_uid.presence || "yt_#{SecureRandom.hex(8)}"
-      when 'tiktok'
-        self.channel_id = tiktok_uid.presence || "tt_#{SecureRandom.hex(8)}"
+        self.channel_id = channel_id.presence || "yt_#{SecureRandom.hex(8)}"
       else
-        self.channel_id = tiktok_uid.presence || "#{platform}_#{SecureRandom.hex(8)}"
+        self.channel_id = channel_id.presence || "#{platform}_#{SecureRandom.hex(8)}"
       end
     end
   end

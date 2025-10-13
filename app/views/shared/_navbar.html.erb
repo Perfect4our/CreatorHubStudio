@@ -1,12 +1,5 @@
-<nav class="navbar navbar-expand-lg navbar-dark nav-sticky theme-navbar" data-controller="theme sticky-nav">
+<nav class="navbar navbar-expand-lg navbar-dark nav-sticky theme-navbar" data-controller="theme sticky-nav" data-turbo-permanent id="main-navbar">
   <div class="container-fluid">
-    <!-- Mobile Sidebar Toggle (for dashboard pages) -->
-    <% if user_signed_in? && (current_page?(dashboard_path) || request.path.start_with?('/dashboard') || request.path.start_with?('/subscriptions') || request.path.start_with?('/videos') || request.path.start_with?('/analytics') || request.path.start_with?('/settings')) %>
-      <button class="navbar-toggler d-lg-none me-2" type="button" id="mobileSidebarToggle" aria-label="Toggle sidebar"
-              data-action="click->mobile#toggleSidebar">
-        <span class="navbar-toggler-icon"></span>
-      </button>
-    <% end %>
     
     <a class="navbar-brand d-flex align-items-center" href="<%= root_path %>">
       <i class="fas fa-chart-line me-2"></i>
@@ -14,13 +7,24 @@
     </a>
     
     <!-- Standard navbar toggle (for non-dashboard pages) -->
+    <!-- Theme Toggle (Always visible, outside collapse) -->
+    <div class="d-flex align-items-center ms-auto order-lg-2">
+      <!-- Dark Mode Toggle -->
+      <div class="form-check form-switch me-3 d-flex align-items-center">
+        <input class="form-check-input" type="checkbox" id="darkModeSwitch" data-theme-target="toggle" data-action="change->theme#toggle">
+        <label class="form-check-label ms-2 text-light" for="darkModeSwitch">
+          <i class="fas fa-moon"></i>
+        </label>
+      </div>
+    </div>
+    
     <% unless user_signed_in? && (current_page?(dashboard_path) || request.path.start_with?('/dashboard') || request.path.start_with?('/subscriptions') || request.path.start_with?('/videos') || request.path.start_with?('/analytics') || request.path.start_with?('/settings')) %>
       <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent" aria-controls="navbarContent" aria-expanded="false" aria-label="Toggle navigation">
         <span class="navbar-toggler-icon"></span>
       </button>
     <% end %>
     
-    <div class="collapse navbar-collapse" id="navbarContent">
+    <div class="collapse navbar-collapse order-lg-1" id="navbarContent">
       <ul class="navbar-nav me-auto mb-2 mb-lg-0">
         <% if user_signed_in? %>
           <li class="nav-item">
@@ -72,23 +76,6 @@
         <% end %>
       </ul>
       
-      <% if user_signed_in? %>
-        <!-- Connection status indicator -->
-        <div class="tooltip-wrapper connection-tooltip me-3">
-          <div id="connection-status-indicator" class="connection-status">
-            <span class="connection-dot"></span>
-          </div>
-          <div class="connection-tooltip-content">Real-time status</div>
-        </div>
-      <% end %>
-      
-      <div class="form-check form-switch me-3 d-flex align-items-center">
-        <input class="form-check-input" type="checkbox" id="darkModeSwitch" data-theme-target="toggle" data-action="change->theme#toggle">
-        <label class="form-check-label ms-2 text-light" for="darkModeSwitch">
-          <i class="fas fa-moon"></i>
-        </label>
-      </div>
-      
       <ul class="navbar-nav">
         <% if user_signed_in? %>
           <li class="nav-item dropdown">
@@ -101,11 +88,6 @@
               <li><a class="dropdown-item" href="<%= settings_path %>"><i class="fas fa-cog me-1"></i>Settings</a></li>
               <% if admin_user? %>
                 <li><a class="dropdown-item" href="<%= admin_analytics_path %>"><i class="fas fa-chart-line me-2"></i>Analytics</a></li>
-                <li><a class="dropdown-item" href="<%= posthog_test_path %>"
-                       data-analytics-event="admin_posthog_test_access"
-                       data-analytics-location="navbar_dropdown">
-                  <i class="fas fa-flask me-2"></i>PostHog Testing
-                </a></li>
               <% end %>
               <li><hr class="dropdown-divider"></li>
               <% if current_user.stripe_subscribed? %>

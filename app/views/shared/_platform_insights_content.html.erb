@@ -1,50 +1,50 @@
 <% if platform == 'youtube' %>
-  <!-- YouTube Performance Metrics -->
+  <!-- YouTube Performance Metrics (Last 28 Days - Matches Chart) -->
   <div class="insight-metrics">
     <div class="metric-item">
       <span class="metric-label">Total Views:</span>
-      <span class="metric-value" data-insight="total-views"><%= number_with_delimiter(platform_stats['youtube']&.dig(:views) || 0) %></span>
+      <span class="metric-value" data-insight="total-views"><%= number_with_delimiter(filtered_platform_stats['youtube']&.dig(:views) || 0) %></span>
     </div>
     <div class="metric-item">
       <span class="metric-label">Watch Time:</span>
-      <span class="metric-value" data-insight="watch-time"><%= sprintf('%.1f', platform_stats['youtube']&.dig(:watch_time_hours) || 0) %>h</span>
+      <span class="metric-value" data-insight="watch-time"><%= sprintf('%.1f', filtered_platform_stats['youtube']&.dig(:watch_time_hours) || 0) %>h</span>
     </div>
     <div class="metric-item">
       <span class="metric-label">Subscribers:</span>
-      <span class="metric-value" data-insight="subscribers"><%= number_with_delimiter(platform_stats['youtube']&.dig(:followers) || 0) %></span>
+      <span class="metric-value" data-insight="subscribers">+<%= number_with_delimiter(filtered_platform_stats['youtube']&.dig(:net_subscribers) || 0) %></span>
     </div>
     <div class="metric-item">
       <span class="metric-label">Revenue:</span>
-      <span class="metric-value" data-insight="revenue">$<%= sprintf('%.2f', platform_stats['youtube']&.dig(:revenue) || 0) %></span>
+      <span class="metric-value" data-insight="revenue">$<%= sprintf('%.2f', filtered_platform_stats['youtube']&.dig(:revenue) || 0) %></span>
     </div>
   </div>
 
 <% elsif platform == 'tiktok' %>
-  <!-- TikTok Performance Metrics -->
+  <!-- TikTok Performance Metrics (Last 28 Days - Matches Chart) -->
   <div class="insight-metrics">
     <div class="metric-item">
       <span class="metric-label">Total Views:</span>
-      <span class="metric-value" data-insight="total-views"><%= number_with_delimiter(platform_stats['tiktok']&.dig(:views) || 0) %></span>
+      <span class="metric-value" data-insight="total-views"><%= number_with_delimiter(filtered_platform_stats['tiktok']&.dig(:views) || 0) %></span>
     </div>
     <div class="metric-item">
       <span class="metric-label">Followers:</span>
-      <span class="metric-value" data-insight="followers"><%= number_with_delimiter(platform_stats['tiktok']&.dig(:followers) || 0) %></span>
+      <span class="metric-value" data-insight="followers"><%= number_with_delimiter(filtered_platform_stats['tiktok']&.dig(:followers) || 0) %></span>
     </div>
     <div class="metric-item">
       <span class="metric-label">Likes:</span>
-      <span class="metric-value" data-insight="likes"><%= number_with_delimiter(platform_stats['tiktok']&.dig(:likes) || 0) %></span>
+      <span class="metric-value" data-insight="likes"><%= number_with_delimiter(filtered_platform_stats['tiktok']&.dig(:likes) || 0) %></span>
     </div>
     <div class="metric-item">
       <span class="metric-label">Shares:</span>
-      <span class="metric-value" data-insight="shares"><%= number_with_delimiter(platform_stats['tiktok']&.dig(:shares) || 0) %></span>
+      <span class="metric-value" data-insight="shares"><%= number_with_delimiter(filtered_platform_stats['tiktok']&.dig(:shares) || 0) %></span>
     </div>
   </div>
 
 <% else %>
-  <!-- All Platforms Overview -->
+  <!-- All Platforms Overview (Last 28 Days - Matches Chart) -->
   <div class="platform-performance-overview">
-    <% if platform_stats.any? %>
-      <% platform_stats.each do |platform_name, data| %>
+    <% if filtered_platform_stats.any? %>
+      <% filtered_platform_stats.each do |platform_name, data| %>
         <div class="platform-row mb-3 p-3 rounded bg-light">
           <div class="d-flex align-items-center justify-content-between">
             <div class="platform-info d-flex align-items-center">
@@ -81,7 +81,7 @@
             <div class="progress" style="height: 4px;">
               <% 
                 # Calculate relative performance (simplified)
-                max_views = platform_stats.values.map { |p| p[:views] || 0 }.max
+                max_views = filtered_platform_stats.values.map { |p| p[:views] || 0 }.max
                 percentage = max_views > 0 ? ((data[:views] || 0).to_f / max_views * 100) : 0
               %>
               <div class="progress-bar bg-<%= platform_name == 'youtube' ? 'danger' : 'primary' %>" 

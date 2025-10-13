@@ -182,19 +182,34 @@
         <div class="row g-3">
           <!-- Platform Comparison -->
       <div class="col-md-8">
-        <div class="insight-card">
-          <div class="insight-header">
-            <i class="fas fa-balance-scale text-primary"></i>
-            <h6>Platform Performance</h6>
+        <div class="insight-card" style="position: relative; min-height: 300px; overflow: hidden;">
+          
+          <!-- Full card loading overlay (visible by default on page load, matches views chart & KPI cards pattern) -->
+          <div data-platform-insights-target="loading" 
+               class="position-absolute top-0 start-0 w-100 h-100 d-flex flex-column justify-content-center align-items-center rounded"
+               style="z-index: 10; background-color: <%= cookies[:theme] == 'dark' ? '#1a1a1c' : '#f8f9fa' %> !important;">
+            <div class="spinner-border text-primary mb-3" role="status" style="width: 3.5rem; height: 3.5rem; <%= cookies[:theme] == 'dark' ? 'color: #BD93F9 !important; border-width: 3px !important;' : '' %>">
+              <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="mb-0 fw-semibold" style="color: <%= cookies[:theme] == 'dark' ? '#94a3b8' : '#6c757d' %>;">Loading platform data...</p>
           </div>
-          <div class="insight-content" data-platform-insights-target="content">
-            <%= render "shared/platform_insights_content", 
-                platform: platform,
-                platform_stats: platform_stats,
-                filtered_platform_stats: defined?(@filtered_platform_stats) ? @filtered_platform_stats : nil,
-                stats: stats,
-                analytics_data: analytics_data,
-                time_window: time_window %>
+          
+          <!-- Real Content -->
+          <div data-platform-insights-target="content">
+            <div class="insight-header">
+              <i class="fas fa-balance-scale text-primary"></i>
+              <h6>Platform Performance</h6>
+            </div>
+            
+            <div class="insight-content">
+              <%= render "shared/platform_insights_content", 
+                  platform: platform,
+                  platform_stats: platform_stats,
+                  filtered_platform_stats: defined?(@filtered_platform_stats) ? @filtered_platform_stats : nil,
+                  stats: stats,
+                  analytics_data: analytics_data,
+                  time_window: time_window %>
+            </div>
           </div>
         </div>
       </div>

@@ -12,11 +12,25 @@ body {
   z-index: 1030;
   padding: 0.5rem 1rem;
   box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
   height: 56px;
+  display: block !important;
+  visibility: visible !important;
+  background-color: #212529 !important; /* Dark navbar background for light theme */
+  border-bottom: 1px solid #000 !important;
+}
+
+.navbar-brand,
+.navbar-nav .nav-link {
+  color: #ffffff !important;
+}
+
+.navbar-nav .nav-link:hover {
+  color: #f8f9fa !important;
 }
 
 /* Connection status indicator */
@@ -72,23 +86,40 @@ body {
   }
 }
 
+/* === Connection Status - Dracula semantic colors === */
 .dark-mode .connection-status {
-  background-color: #343a40;
+  background-color: var(--bg-surface-2);
 }
 
 .dark-mode .connection-status.connected .connection-dot {
-  background-color: #5cb85c;
-  box-shadow: 0 0 0 3px rgba(92, 184, 92, 0.2);
+  background-color: var(--accent-success);
+  box-shadow: 0 0 0 3px rgba(80, 250, 123, 0.2);
 }
 
 .dark-mode .connection-status.disconnected .connection-dot {
-  background-color: #d9534f;
-  box-shadow: 0 0 0 3px rgba(217, 83, 79, 0.2);
+  background-color: var(--accent-danger);
+  box-shadow: 0 0 0 3px rgba(255, 85, 85, 0.2);
 }
 
 .dark-mode .connection-status.active .connection-dot {
-  background-color: #5cb85c;
-  box-shadow: 0 0 0 3px rgba(92, 184, 92, 0.4);
+  background-color: var(--accent-success);
+  box-shadow: 0 0 0 3px rgba(80, 250, 123, 0.4);
+  animation: pulse-dot-dracula 1s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite;
+}
+
+@keyframes pulse-dot-dracula {
+  0% {
+    transform: scale(0.8);
+    box-shadow: 0 0 0 0 rgba(80, 250, 123, 0.7);
+  }
+  70% {
+    transform: scale(1);
+    box-shadow: 0 0 0 5px rgba(80, 250, 123, 0);
+  }
+  100% {
+    transform: scale(0.8);
+    box-shadow: 0 0 0 0 rgba(80, 250, 123, 0);
+  }
 }
 
 /* Sidebar */
@@ -138,22 +169,26 @@ body {
   text-align: center;
 }
 
+/* === Sidebar - Dracula themed === */
 .dark-mode .sidebar {
-  background-color: #2d3748;
+  background-color: var(--bg-surface-1);
+  border-right: 1px solid var(--border-subtle);
 }
 
 .dark-mode .sidebar .nav-link {
-  color: #e2e8f0;
+  color: var(--fg-secondary);
+  transition: all 0.2s ease;
 }
 
 .dark-mode .sidebar .nav-link:hover {
-  background-color: rgba(66, 153, 225, 0.1);
-  color: #63b3ed;
+  background-color: var(--bg-elevated);
+  color: var(--fg-primary);
 }
 
 .dark-mode .sidebar .nav-link.active {
-  color: #63b3ed;
-  background-color: rgba(66, 153, 225, 0.15);
+  color: var(--accent-brand);
+  background-color: rgba(189, 147, 249, 0.15);
+  border-left: 3px solid var(--accent-brand);
 }
 
 /* Main content area */
@@ -174,11 +209,13 @@ body {
   margin-bottom: 1.5rem;
   border-radius: 0.5rem;
   border: 1px solid rgba(0, 0, 0, 0.125);
+  overflow: hidden; /* Ensure content respects rounded corners */
 }
 
 .card:hover {
   box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
   transform: translateY(-2px);
+  border-color: #10b981 !important; /* Beautiful emerald green accent */
 }
 
 /* Subscription cards */
@@ -360,6 +397,7 @@ body {
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
   -webkit-box-orient: vertical;
 }
 
@@ -447,6 +485,7 @@ body {
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
   -webkit-box-orient: vertical;
   transition: color 0.2s ease;
 }
@@ -853,49 +892,79 @@ body {
   color: #ffffff;
 }
 
-/* Dark Mode Notifications */
+/* Dark Mode Notifications - Modern Dracula themed */
 .dark-mode .notification {
-  background: linear-gradient(135deg, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.95) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: linear-gradient(135deg, #1e1f29 0%, #1a1a1c 100%);
+  border: 1px solid rgba(189, 147, 249, 0.2);
+  color: #f8f8f2;
   box-shadow: 
-    0 8px 32px rgba(0, 0, 0, 0.3),
-    0 4px 16px rgba(0, 0, 0, 0.15),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    0 12px 48px rgba(0, 0, 0, 0.6),
+    0 6px 24px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(189, 147, 249, 0.1);
 }
 
 .dark-mode .notification:hover {
+  border-color: rgba(189, 147, 249, 0.3);
   box-shadow: 
-    0 12px 40px rgba(0, 0, 0, 0.4),
-    0 6px 20px rgba(0, 0, 0, 0.2),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    0 16px 56px rgba(0, 0, 0, 0.7),
+    0 8px 28px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(189, 147, 249, 0.15);
+  transform: translateX(-8px) scale(1.02);
+}
+
+.dark-mode .notification-close {
+  color: #f8f8f2;
+  opacity: 0.6;
 }
 
 .dark-mode .notification-close:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(189, 147, 249, 0.2);
+  color: #bd93f9;
+  opacity: 1;
 }
 
 .dark-mode .notification-success {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(16, 185, 129, 0.08) 100%);
-  border-color: rgba(16, 185, 129, 0.3);
-  color: #6ee7b7;
+  --notification-accent: #50fa7b;
+  background: linear-gradient(135deg, rgba(80, 250, 123, 0.15) 0%, rgba(80, 250, 123, 0.05) 100%), linear-gradient(135deg, #1e1f29 0%, #1a1a1c 100%);
+  border-color: rgba(80, 250, 123, 0.3);
+  color: #50fa7b;
+}
+
+.dark-mode .notification-success .notification-message {
+  color: #f8f8f2;
 }
 
 .dark-mode .notification-error {
-  background: linear-gradient(135deg, rgba(239, 68, 68, 0.15) 0%, rgba(239, 68, 68, 0.08) 100%);
-  border-color: rgba(239, 68, 68, 0.3);
-  color: #fca5a5;
+  --notification-accent: #ff5555;
+  background: linear-gradient(135deg, rgba(255, 85, 85, 0.15) 0%, rgba(255, 85, 85, 0.05) 100%), linear-gradient(135deg, #1e1f29 0%, #1a1a1c 100%);
+  border-color: rgba(255, 85, 85, 0.3);
+  color: #ff5555;
+}
+
+.dark-mode .notification-error .notification-message {
+  color: #f8f8f2;
 }
 
 .dark-mode .notification-info {
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.15) 0%, rgba(59, 130, 246, 0.08) 100%);
-  border-color: rgba(59, 130, 246, 0.3);
-  color: #93c5fd;
+  --notification-accent: #8be9fd;
+  background: linear-gradient(135deg, rgba(139, 233, 253, 0.15) 0%, rgba(139, 233, 253, 0.05) 100%), linear-gradient(135deg, #1e1f29 0%, #1a1a1c 100%);
+  border-color: rgba(139, 233, 253, 0.3);
+  color: #8be9fd;
+}
+
+.dark-mode .notification-info .notification-message {
+  color: #f8f8f2;
 }
 
 .dark-mode .notification-warning {
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.15) 0%, rgba(245, 158, 11, 0.08) 100%);
-  border-color: rgba(245, 158, 11, 0.3);
-  color: #fbbf24;
+  --notification-accent: #ffb86c;
+  background: linear-gradient(135deg, rgba(255, 184, 108, 0.15) 0%, rgba(255, 184, 108, 0.05) 100%), linear-gradient(135deg, #1e1f29 0%, #1a1a1c 100%);
+  border-color: rgba(255, 184, 108, 0.3);
+  color: #ffb86c;
+}
+
+.dark-mode .notification-warning .notification-message {
+  color: #f8f8f2;
 }
 
 /* Enhanced Animations */
@@ -951,7 +1020,6 @@ body {
   }
 }
 
-/* Mobile Responsiveness */
 @media (max-width: 768px) {
   .notification-container {
     top: 60px;
@@ -1054,22 +1122,6 @@ body {
   background: #555;
 }
 
-/* Mobile backdrop - always available */
-.mobile-backdrop {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0,0,0,0.5);
-  z-index: 1040;
-  display: none;
-}
-
-.mobile-backdrop.show {
-  display: block;
-}
-
 /* Desktop: Proper fixed sidebar layout */
 @media (min-width: 992px) {
   .sidebar {
@@ -1085,7 +1137,7 @@ body {
     transition: none !important;
     display: block !important;
   }
-  
+
   .main-content {
     margin-left: 240px !important;
     padding: 2rem !important;
@@ -1093,46 +1145,9 @@ body {
     min-height: calc(100vh - 56px);
     width: calc(100% - 240px) !important;
   }
-  
-  /* Prevent mobile classes from affecting desktop */
-  .sidebar.mobile-open {
-    left: 0 !important;
-  }
-  
-  .mobile-backdrop {
-    display: none !important;
-  }
-}
-
-/* Mobile: Only override when screen is small */
-@media (max-width: 991.98px) {
-  /* Hide sidebar by default on mobile */
-  .sidebar {
-    position: fixed !important;
-    top: 56px;
-    left: -100% !important;
-    width: 85%;
-    max-width: 350px;
-    height: calc(100vh - 56px);
-    z-index: 1050;
-    background-color: white !important;
-    box-shadow: 2px 0 15px rgba(0,0,0,0.3);
-    transition: left 0.3s ease !important;
-    display: block !important;
-  }
-  
-  /* Show sidebar when mobile-open class is added */
-  .sidebar.mobile-open {
-    left: 0 !important;
-  }
-  
-  .main-content {
-    margin-left: 0 !important;
-    width: 100% !important;
-  }
 }
   
-  /* Mobile-optimized cards */
+  
   .card {
     margin-bottom: 1rem;
     border-radius: 12px;
@@ -1147,7 +1162,7 @@ body {
     padding: 1rem;
   }
   
-  /* Mobile stats */
+  
   .stat-card h2 {
     font-size: 1.25rem;
   }
@@ -1165,12 +1180,12 @@ body {
     font-size: 0.8rem;
   }
   
-  /* Mobile realtime panel */
+  
   .realtime-panel {
     margin-top: 1rem;
   }
   
-  /* Mobile dashboard header */
+  
   .d-flex.justify-content-between {
     flex-direction: column;
     align-items: flex-start !important;
@@ -1195,7 +1210,7 @@ body {
     min-height: 40px;
   }
   
-  /* Mobile dashboard cards */
+  
   .dashboard-row {
     margin: 0 -0.5rem;
   }
@@ -1205,7 +1220,7 @@ body {
     margin-bottom: 1rem;
   }
   
-  /* Mobile chart containers */
+  
   .chart-container {
     position: relative;
     height: 300px !important;
@@ -1216,7 +1231,7 @@ body {
     padding: 0.75rem;
   }
   
-  /* Mobile KPI cards */
+  
   .kpi-card {
     padding: 1rem 0.75rem;
     text-align: center;
@@ -1235,7 +1250,7 @@ body {
     letter-spacing: 0.5px;
   }
   
-  /* Mobile platform selector */
+  
   .platform-selector {
     width: 100%;
     margin-bottom: 1rem;
@@ -1245,7 +1260,7 @@ body {
     width: 100%;
   }
   
-  /* Mobile export/share buttons */
+  
   .action-buttons {
     display: flex;
     flex-direction: column;
@@ -1258,7 +1273,7 @@ body {
     justify-content: center;
   }
   
-  /* Mobile navigation improvements */
+  
   .navbar-brand {
     font-size: 1.1rem;
   }
@@ -1267,7 +1282,7 @@ body {
     font-size: 1rem;
   }
   
-  /* Mobile time selector */
+  
   .time-selector-btn {
     font-size: 0.8rem !important;
     padding: 0.5rem 0.75rem !important;
@@ -1280,25 +1295,21 @@ body {
     margin: 0 1rem;
   }
   
-  /* Mobile tooltips - hide to reduce clutter */
+  
   .tooltip-wrapper .tooltip-content {
     display: none;
   }
   
-  /* Mobile connection status */
+  
   .connection-tooltip-content {
     display: none;
   }
-}
 
-/* ===== COMPREHENSIVE MOBILE OPTIMIZATIONS ===== */
-
-/* Mobile auth page optimizations */
 @media (max-width: 767.98px) {
   .auth-page {
     padding: 1rem;
     min-height: 100vh;
-    min-height: 100dvh; /* Dynamic viewport height for mobile */
+    min-height: 100dvh; 
   }
   
   .auth-card {
@@ -1343,7 +1354,7 @@ body {
     padding: 0.75rem;
   }
   
-  /* Mobile navigation improvements */
+  
   .navbar {
     padding: 0.5rem 1rem;
   }
@@ -1379,7 +1390,6 @@ body {
   }
 }
 
-/* Mobile-specific touch improvements */
 @media (max-width: 767.98px) {
   /* Larger touch targets */
   .btn {
@@ -1403,7 +1413,7 @@ body {
     height: 1.25rem;
   }
   
-  /* Mobile notification system */
+  
   .notification-container {
     top: 70px;
     right: 10px;
@@ -1431,12 +1441,8 @@ body {
     margin: -0.25rem -0.25rem -0.25rem 0.5rem;
   }
   
-  /* Mobile notification animations */
-  @keyframes mobile-notification-slide-in {
-    from {
-      opacity: 0;
-      transform: translateY(-100%) scale(0.9);
-    }
+  
+  
     to {
       opacity: 1;
       transform: translateY(0) scale(1);
@@ -1444,10 +1450,9 @@ body {
   }
   
   .notification {
-    animation: mobile-notification-slide-in 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
   
-    /* Mobile touch optimizations */
+    
   .navbar-toggler {
     padding: 0.5rem;
     min-width: 44px;
@@ -1477,7 +1482,6 @@ body {
   }
 }
 
-/* Mobile landscape optimizations */
 @media (max-width: 767.98px) and (orientation: landscape) {
   .auth-page {
     padding: 0.5rem;
@@ -1518,26 +1522,9 @@ body {
   }
 }
 
-/* ===== MOBILE TOUCH INTERACTIONS ===== */
-
 /* Touch feedback for interactive elements */
-.touch-active {
-  transform: scale(0.98);
-  opacity: 0.8;
-  transition: all 0.1s ease;
-}
-
-/* Mobile device-specific styles */
-.mobile-device {
-  -webkit-text-size-adjust: 100%;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
 
 /* iOS-specific fixes */
-.ios-device {
-  -webkit-overflow-scrolling: touch;
-}
 
 .ios-device input[type="email"],
 .ios-device input[type="password"],
@@ -1547,15 +1534,8 @@ body {
 }
 
 /* Android-specific fixes */
-.android-device {
-  /* Android-specific optimizations */
-}
 
 /* Keyboard open state */
-.keyboard-open {
-  position: fixed;
-  width: 100%;
-}
 
 .keyboard-open .navbar {
   position: absolute;
@@ -1591,7 +1571,6 @@ body {
   }
 }
 
-/* Loading states for mobile */
 .auth-card .btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
@@ -1602,7 +1581,6 @@ body {
   height: 1rem;
 }
 
-/* Enhanced error display for mobile */
 @media (max-width: 767.98px) {
   .alert {
     border-radius: 0.75rem;
@@ -2010,8 +1988,9 @@ body {
   color: var(--bs-success) !important;
 }
 
-.insight-tips {
-  space-y: 0.5rem;
+/* Vertical spacing between tip items using adjacent sibling selector */
+.insight-tips > * + * {
+  margin-top: 0.5rem;
 }
 
 .tip-item {
@@ -2417,20 +2396,12 @@ body {
 }
 
 .dark-mode .custom-date-modal-content {
-  background: #2d3748;
-  color: #e2e8f0;
+  background: var(--bg-elevated);
+  color: var(--fg-primary);
+  border: 1px solid var(--border-strong);
 }
 
-.dark-mode .form-control {
-  background: #4a5568;
-  border-color: #718096;
-  color: #e2e8f0;
-}
-
-.dark-mode .form-control:focus {
-  border-color: #90cdf4;
-  box-shadow: 0 0 0 3px rgba(144, 205, 244, 0.1);
-}
+/* Form controls within modals use same Dracula theme (handled by global .form-control styles) */
 
 /* ===== PERFORMANCE IMPROVEMENTS ===== */
 
@@ -2461,52 +2432,7 @@ body {
   to { transform: rotate(360deg); }
 }
 
-/* Instant Navigation Loading Overlay */
-#global-loading-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(2px);
-  z-index: 9999;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  transition: opacity 0.2s ease-in-out;
-}
-
-#global-loading-overlay .loading-content {
-  text-align: center;
-  padding: 2rem;
-  background: rgba(255, 255, 255, 0.95);
-  border-radius: 0.5rem;
-  box-shadow: 0 0.25rem 0.5rem rgba(0, 0, 0, 0.1);
-}
-
-#global-loading-overlay .loading-spinner {
-  margin-bottom: 1rem;
-}
-
-#global-loading-overlay .loading-text {
-  color: #6c757d;
-  font-size: 0.9rem;
-  font-weight: 500;
-}
-
-.dark-mode #global-loading-overlay {
-  background: rgba(33, 37, 41, 0.9);
-}
-
-.dark-mode #global-loading-overlay .loading-content {
-  background: rgba(33, 37, 41, 0.95);
-  color: #e9ecef;
-}
-
-.dark-mode #global-loading-overlay .loading-text {
-  color: #adb5bd;
-}
+/* OLD GLOBAL OVERLAY REMOVED - Dashboard components use realtime_loading.css instead */
 
 /* Loading states for navigation links */
 .nav-link.loading {
@@ -2740,29 +2666,31 @@ body {
   border-bottom-color: #3b82f6;
 }
 
-/* Dark mode tooltip support */
+/* === Tooltips - Dracula themed === */
 .dark-mode .tooltip-content {
-  background-color: rgba(255, 255, 255, 0.95);
-  color: #1a202c;
-  border: 1px solid rgba(0, 0, 0, 0.1);
+  background-color: var(--bg-elevated);
+  color: var(--fg-primary);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
 }
 
 .dark-mode .tooltip-content::after {
-  border-color: rgba(255, 255, 255, 0.95) transparent transparent transparent;
+  border-color: var(--bg-elevated) transparent transparent transparent;
 }
 
 .dark-mode .connection-tooltip-content {
-  background: linear-gradient(135deg, #f7fafc 0%, #edf2f7 100%);
-  color: #2d3748;
-  border-color: rgba(0, 0, 0, 0.1);
+  background: var(--bg-elevated);
+  color: var(--fg-primary);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6);
 }
 
 .dark-mode .connection-tooltip-content::before {
-  border-color: transparent transparent #f7fafc transparent;
+  border-color: transparent transparent var(--border-strong) transparent;
 }
 
 .dark-mode .connection-tooltip-content::after {
-  border-color: transparent transparent #edf2f7 transparent;
+  border-color: transparent transparent var(--bg-elevated) transparent;
 }
 
 /* Responsive tooltip adjustments */
@@ -2821,18 +2749,62 @@ body {
 
 /* ===== END PERFORMANCE IMPROVEMENTS ===== */
 
-/* ===== COMPREHENSIVE DARK MODE DASHBOARD STYLES ===== */
+/* ===== DRACULA DARK MODE THEME ===== */
+/* Single source of truth for all dark mode colors */
+/* Palette: https://draculatheme.com/contribute */
 
-/* Root dark mode variables */
-.dark-mode {
-  --bs-body-bg: #1a202c;
-  --bs-body-color: #e2e8f0;
-  --bs-border-color: #2d3748;
-  --bs-card-bg: #2d3748;
-  --bs-card-border-color: #4a5568;
-  --bs-text-muted: #a0aec0;
-  --bs-link-color: #63b3ed;
-  --bs-link-hover-color: #90cdf4;
+/* Root dark mode variables - Dracula palette with semantic roles */
+.dark-mode,
+[data-theme="dark"] {
+  /* === Background Layers === */
+  --bg-base: #282A36;              /* Dracula Background - App page background */
+  --bg-surface-1: #1F2130;         /* Darkened ~8% - Cards, panels */
+  --bg-surface-2: #232436;         /* Darkened ~4% - Inputs, secondary panels */
+  --bg-elevated: #2F3244;          /* Mixed with Current Line - Popovers, dropdowns */
+  --bg-overlay: rgba(0, 0, 0, 0.5); /* Modal overlays */
+  
+  /* === Text Colors === */
+  --fg-primary: #F8F8F2;           /* Dracula Foreground - Primary text */
+  --fg-secondary: #E2E2DE;         /* Dimmed ~10% - Secondary text */
+  --fg-muted: #C9CBD1;             /* Muted/tertiary text */
+  --fg-inverse: #0B0C12;           /* Text on bright badges */
+  
+  /* === Borders & Dividers === */
+  --border-subtle: #2E3040;        /* Blend base & Current Line - Subtle borders */
+  --border-strong: #44475A;        /* Dracula Current Line - Strong borders */
+  
+  /* === Accent Colors (use intentionally) === */
+  --accent-brand: #BD93F9;         /* Purple - Primary brand, buttons, focus */
+  --accent-info: #8BE9FD;          /* Cyan - Info states */
+  --accent-success: #50FA7B;       /* Green - Success states */
+  --accent-warn: #FFB86C;          /* Orange - Warning states */
+  --accent-danger: #FF5555;        /* Red - Danger/error states */
+  --accent-pink: #FF79C6;          /* Pink - Optional highlights */
+  
+  /* === Chart Colors === */
+  --chart-line-1: #BD93F9;         /* Purple for primary series */
+  --chart-line-2: #8BE9FD;         /* Cyan for secondary series */
+  --chart-line-3: #50FA7B;         /* Green for tertiary series */
+  --chart-grid: #2E3040;           /* Subtle grid lines */
+  --chart-text: #F8F8F2;           /* Chart labels */
+  
+  /* === Bootstrap Compatibility (mapped to Dracula tokens) === */
+  --bs-body-bg: var(--bg-base);
+  --bs-body-color: var(--fg-primary);
+  --bs-card-bg: var(--bg-surface-1);
+  --bs-card-border-color: var(--border-subtle);
+  --bs-border-color: var(--border-subtle);
+  --bs-text-muted: var(--fg-muted);
+  --bs-link-color: var(--accent-brand);
+  --bs-link-hover-color: #D4AFF9;
+  
+  /* === Legacy Aliases (to be removed after migration) === */
+  --surface-1: var(--bg-surface-1);
+  --surface-2: var(--bg-surface-2);
+  --surface-3: var(--border-subtle);
+  --surface-4: var(--border-strong);
+  --text-secondary: var(--fg-secondary);
+  --text-tertiary: var(--fg-muted);
 }
 
 /* Body and main containers */
@@ -2848,144 +2820,187 @@ body {
 
 /* Dashboard title and headers */
 .dark-mode h1, .dark-mode h2, .dark-mode h3, .dark-mode h4, .dark-mode h5, .dark-mode h6 {
-  color: #f7fafc !important;
+  color: #ffffff !important;
+  font-weight: 600;
 }
 
 .dark-mode .h2 {
-  color: #f7fafc !important;
+  color: #ffffff !important;
+  font-weight: 600;
 }
 
-/* Cards - Main dashboard cards */
+/* === Cards - Dashboard cards (Dracula themed) === */
 .dark-mode .card {
-  background-color: var(--bs-card-bg) !important;
-  border-color: var(--bs-card-border-color) !important;
-  color: var(--bs-body-color) !important;
-  box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.3) !important;
+  background-color: var(--bg-surface-1) !important;
+  border: 1px solid var(--border-subtle) !important;
+  color: var(--fg-primary) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3), 0 1px 3px rgba(0, 0, 0, 0.2) !important;
+  transition: all 0.2s ease;
+  overflow: hidden; /* Ensure content respects rounded corners */
 }
 
 .dark-mode .card:hover {
-  box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.4) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.3) !important;
+  border-color: var(--accent-brand) !important;
+  transform: translateY(-2px);
 }
 
 .dark-mode .card-header {
-  background-color: rgba(255, 255, 255, 0.05) !important;
-  border-bottom-color: var(--bs-card-border-color) !important;
-  color: #f7fafc !important;
+  background-color: rgba(189, 147, 249, 0.05) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  color: var(--fg-primary) !important;
+  font-weight: 600;
 }
 
 .dark-mode .card-body {
-  background-color: var(--bs-card-bg) !important;
-  color: var(--bs-body-color) !important;
+  background-color: var(--bg-surface-1) !important;
+  color: var(--fg-primary) !important;
 }
 
-/* Alert styles for subscription status */
+/* === Alerts - Dracula semantic colors === */
 .dark-mode .alert-info {
-  background-color: rgba(59, 130, 246, 0.15) !important;
-  border-color: rgba(59, 130, 246, 0.3) !important;
-  color: #bfdbfe !important;
+  background-color: rgba(139, 233, 253, 0.15) !important;
+  border-color: var(--accent-info) !important;
+  color: var(--accent-info) !important;
 }
 
 .dark-mode .alert-success {
-  background-color: rgba(34, 197, 94, 0.15) !important;
-  border-color: rgba(34, 197, 94, 0.3) !important;
-  color: #bbf7d0 !important;
+  background-color: rgba(80, 250, 123, 0.15) !important;
+  border-color: var(--accent-success) !important;
+  color: var(--accent-success) !important;
 }
 
 .dark-mode .alert-warning {
-  background-color: rgba(245, 158, 11, 0.15) !important;
-  border-color: rgba(245, 158, 11, 0.3) !important;
-  color: #fde68a !important;
+  background-color: rgba(255, 184, 108, 0.15) !important;
+  border-color: var(--accent-warn) !important;
+  color: var(--accent-warn) !important;
 }
 
 .dark-mode .alert-danger {
-  background-color: rgba(239, 68, 68, 0.15) !important;
-  border-color: rgba(239, 68, 68, 0.3) !important;
-  color: #fecaca !important;
+  background-color: rgba(255, 85, 85, 0.15) !important;
+  border-color: var(--accent-danger) !important;
+  color: var(--accent-danger) !important;
 }
 
 .dark-mode .alert-heading {
   color: #f7fafc !important;
 }
 
-/* Buttons */
+/* === Buttons - Dracula themed === */
 .dark-mode .btn-primary {
-  background-color: #3b82f6 !important;
-  border-color: #3b82f6 !important;
-  color: #ffffff !important;
+  background-color: var(--accent-brand) !important;
+  border-color: var(--accent-brand) !important;
+  color: var(--fg-inverse) !important;
+  font-weight: 600;
+  transition: all 0.2s ease;
 }
 
 .dark-mode .btn-primary:hover {
-  background-color: #2563eb !important;
-  border-color: #2563eb !important;
+  background-color: #D4AFF9 !important;
+  border-color: #D4AFF9 !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(189, 147, 249, 0.4) !important;
 }
 
 .dark-mode .btn-outline-secondary {
-  color: #e2e8f0 !important;
-  border-color: #4a5568 !important;
+  color: var(--fg-primary) !important;
+  border-color: var(--border-strong) !important;
+  background-color: transparent !important;
 }
 
 .dark-mode .btn-outline-secondary:hover {
-  background-color: #4a5568 !important;
-  border-color: #4a5568 !important;
-  color: #ffffff !important;
+  background-color: var(--bg-elevated) !important;
+  border-color: var(--border-strong) !important;
+  color: var(--fg-primary) !important;
 }
 
 .dark-mode .btn-outline-success {
-  color: #22c55e !important;
-  border-color: #22c55e !important;
+  color: var(--accent-success) !important;
+  border-color: var(--accent-success) !important;
 }
 
 .dark-mode .btn-outline-success:hover {
-  background-color: #22c55e !important;
-  border-color: #22c55e !important;
-  color: #ffffff !important;
+  background-color: var(--accent-success) !important;
+  border-color: var(--accent-success) !important;
+  color: var(--fg-inverse) !important;
+  box-shadow: 0 4px 12px rgba(80, 250, 123, 0.4) !important;
 }
 
 .dark-mode .btn-sm {
   font-size: 0.875rem !important;
 }
 
-/* Badges and platform indicators */
+/* === Badges - Dracula semantic colors === */
 .dark-mode .badge.bg-primary {
-  background-color: #3b82f6 !important;
-  color: #ffffff !important;
+  background-color: var(--accent-brand) !important;
+  color: var(--fg-inverse) !important;
+  font-weight: 600;
+}
+
+.dark-mode .badge.bg-success {
+  background-color: var(--accent-success) !important;
+  color: var(--fg-inverse) !important;
+}
+
+.dark-mode .badge.bg-warning {
+  background-color: var(--accent-warn) !important;
+  color: var(--fg-inverse) !important;
+}
+
+.dark-mode .badge.bg-danger {
+  background-color: var(--accent-danger) !important;
+  color: var(--fg-primary) !important;
+}
+
+.dark-mode .badge.bg-info {
+  background-color: var(--accent-info) !important;
+  color: var(--fg-inverse) !important;
 }
 
 .dark-mode .badge {
-  color: #000000 !important;
+  background-color: var(--bg-surface-2) !important;
+  color: var(--fg-primary) !important;
+  border: 1px solid var(--border-subtle);
 }
 
-/* Summary metrics styling */
+/* === Summary Metrics - Dracula themed === */
 .dark-mode .summary-metric {
-  background-color: #374151 !important;
-  border: 1px solid #4b5563 !important;
-  color: var(--bs-body-color) !important;
+  background-color: var(--bg-surface-1) !important;
+  border: 1px solid var(--border-subtle) !important;
+  color: var(--fg-primary) !important;
+  transition: all 0.2s ease;
+}
+
+.dark-mode .summary-metric:hover {
+  border-color: var(--accent-brand) !important;
+  background-color: var(--bg-surface-2) !important;
+  box-shadow: 0 4px 12px rgba(189, 147, 249, 0.2) !important;
 }
 
 .dark-mode .summary-metric .metric-value h3 {
-  color: #f9fafb !important;
+  color: var(--fg-primary) !important;
   font-weight: 700 !important;
 }
 
 .dark-mode .summary-metric .metric-label {
-  color: #d1d5db !important;
+  color: var(--fg-secondary) !important;
   font-weight: 600 !important;
 }
 
 .dark-mode .summary-metric .metric-sublabel {
-  color: var(--bs-text-muted) !important;
+  color: var(--fg-muted) !important;
 }
 
 .dark-mode .summary-metric .metric-change.positive {
-  color: #10b981 !important;
+  color: var(--accent-success) !important;
 }
 
 .dark-mode .summary-metric .metric-change.negative {
-  color: #ef4444 !important;
+  color: var(--accent-danger) !important;
 }
 
 .dark-mode .summary-metric .metric-change.coming-soon {
-  color: #6b7280 !important;
+  color: var(--fg-muted) !important;
 }
 
 /* Text colors */
@@ -2998,7 +3013,7 @@ body {
 }
 
 .dark-mode .text-center.py-5 h5 {
-  color: #d1d5db !important;
+  color: var(--fg-secondary) !important;
 }
 
 .dark-mode .text-center.py-5 p {
@@ -3014,86 +3029,100 @@ body {
   border-color: var(--bs-border-color) !important;
 }
 
-/* Dropdown and time selector - enhanced */
+/* === Dropdowns - Dracula elevated surface === */
 .dark-mode .dropdown-menu {
-  background-color: #374151 !important;
-  border-color: #4b5563 !important;
-  color: var(--bs-body-color) !important;
+  background-color: var(--bg-elevated) !important;
+  border: 1px solid var(--border-strong) !important;
+  color: var(--fg-primary) !important;
   box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.5) !important;
 }
 
 .dark-mode .dropdown-item {
-  color: var(--bs-body-color) !important;
+  color: var(--fg-primary) !important;
+  transition: all 0.15s ease;
 }
 
 .dark-mode .dropdown-item:hover {
-  background-color: #4b5563 !important;
-  color: #ffffff !important;
+  background-color: var(--bg-surface-2) !important;
+  color: var(--fg-primary) !important;
 }
 
 .dark-mode .dropdown-item:focus {
-  background-color: #4b5563 !important;
-  color: #ffffff !important;
+  background-color: var(--bg-surface-2) !important;
+  color: var(--fg-primary) !important;
 }
 
 .dark-mode .dropdown-item.active {
-  background-color: #3b82f6 !important;
-  color: #ffffff !important;
+  background-color: var(--accent-brand) !important;
+  color: var(--fg-inverse) !important;
 }
 
-/* Time selector specific styling */
+/* === Time Selector - Dracula themed === */
 .dark-mode .time-selector-btn {
-  background-color: #374151 !important;
-  border-color: #4b5563 !important;
-  color: var(--bs-body-color) !important;
+  background-color: var(--bg-surface-2) !important;
+  border-color: var(--border-strong) !important;
+  color: var(--fg-primary) !important;
 }
 
 .dark-mode .time-selector-btn:hover {
-  background-color: #4b5563 !important;
-  border-color: #6b7280 !important;
-  color: #ffffff !important;
+  background-color: var(--bg-elevated) !important;
+  border-color: var(--accent-brand) !important;
+  color: var(--fg-primary) !important;
 }
 
 .dark-mode .time-selector-menu {
-  background-color: #374151 !important;
-  border-color: #4b5563 !important;
+  background-color: var(--bg-elevated) !important;
+  border-color: var(--border-strong) !important;
   box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.5) !important;
 }
 
 .dark-mode .time-selector-item {
-  color: var(--bs-body-color) !important;
+  color: var(--fg-primary) !important;
 }
 
 .dark-mode .time-selector-item:hover {
-  background-color: #4b5563 !important;
-  color: #ffffff !important;
+  background-color: var(--bg-surface-2) !important;
+  color: var(--fg-primary) !important;
 }
 
 .dark-mode .time-selector-item.active {
-  background-color: #3b82f6 !important;
-  color: #ffffff !important;
+  background-color: var(--accent-brand) !important;
+  color: var(--fg-inverse) !important;
 }
 
 .dark-mode .time-selector-divider {
-  background-color: #4b5563 !important;
+  background-color: var(--border-strong) !important;
 }
 
-/* Form controls */
+/* === Form Controls - Dracula themed === */
 .dark-mode .form-control {
-  background-color: #374151 !important;
-  border-color: #4b5563 !important;
-  color: var(--bs-body-color) !important;
+  background-color: var(--bg-surface-2) !important;
+  border: 1px solid var(--border-subtle) !important;
+  color: var(--fg-primary) !important;
+}
+
+.dark-mode .form-control::placeholder {
+  color: var(--fg-muted) !important;
+  opacity: 0.7;
 }
 
 .dark-mode .form-control:focus {
-  background-color: #374151 !important;
-  border-color: #3b82f6 !important;
-  color: var(--bs-body-color) !important;
-  box-shadow: 0 0 0 0.2rem rgba(59, 130, 246, 0.25) !important;
+  background-color: var(--bg-surface-2) !important;
+  border-color: var(--accent-brand) !important;
+  color: var(--fg-primary) !important;
+  box-shadow: 0 0 0 0.2rem rgba(189, 147, 249, 0.25) !important;
+  outline: none;
+}
+
+.dark-mode .form-control:disabled {
+  background-color: var(--bg-base) !important;
+  color: var(--fg-muted) !important;
+  opacity: 0.6;
 }
 
 .dark-mode .form-label {
-  color: #d1d5db !important;
+  color: var(--fg-secondary) !important;
+  font-weight: 500;
 }
 
 /* Chart container */
@@ -3107,50 +3136,58 @@ body {
 }
 
 .dark-mode .insight-card {
-  background-color: #374151 !important;
-  border-color: #4b5563 !important;
+  background-color: var(--bg-surface-1) !important;
+  border-color: var(--border-subtle) !important;
 }
 
 .dark-mode .insight-header h6 {
-  color: #f9fafb !important;
+  color: var(--fg-primary) !important;
 }
 
 .dark-mode .metric-small .value {
-  color: #f9fafb !important;
+  color: var(--fg-primary) !important;
+  font-weight: 600;
 }
 
 .dark-mode .metric-small .label {
-  color: var(--bs-text-muted) !important;
+  color: var(--fg-muted) !important;
 }
 
-/* Table styling */
+/* === Tables - Dracula themed with zebra striping === */
 .dark-mode table {
-  color: var(--bs-body-color) !important;
+  color: var(--fg-primary) !important;
 }
 
 .dark-mode .table {
-  --bs-table-bg: #374151;
-  --bs-table-striped-bg: #4b5563;
-  --bs-table-hover-bg: #4b5563;
-  --bs-table-border-color: #4b5563;
-  color: var(--bs-body-color) !important;
+  --bs-table-bg: var(--bg-surface-1);
+  --bs-table-striped-bg: var(--bg-surface-2);
+  --bs-table-hover-bg: var(--bg-elevated);
+  --bs-table-border-color: var(--border-subtle);
+  color: var(--fg-primary) !important;
 }
 
 .dark-mode .table-dark {
-  --bs-table-bg: #2d3748;
-  --bs-table-striped-bg: #374151;
-  --bs-table-hover-bg: #374151;
-  --bs-table-border-color: #4b5563;
+  --bs-table-bg: var(--bg-base);
+  --bs-table-striped-bg: var(--bg-surface-1);
+  --bs-table-hover-bg: var(--bg-surface-2);
+  --bs-table-border-color: var(--border-subtle);
 }
 
+.dark-mode thead,
 .dark-mode th {
-  color: #f9fafb !important;
-  border-color: #4b5563 !important;
+  background-color: var(--bg-surface-2) !important;
+  color: var(--fg-primary) !important;
+  border-color: var(--border-subtle) !important;
+  font-weight: 600;
 }
 
 .dark-mode td {
-  color: var(--bs-body-color) !important;
-  border-color: #4b5563 !important;
+  color: var(--fg-primary) !important;
+  border-color: var(--border-subtle) !important;
+}
+
+.dark-mode tbody tr:hover {
+  background-color: var(--bg-elevated) !important;
 }
 
 /* Icon colors */
@@ -3158,41 +3195,43 @@ body {
   color: inherit !important;
 }
 
+/* === Semantic Text Colors - Dracula palette === */
 .dark-mode .text-primary {
-  color: #63b3ed !important;
+  color: var(--accent-brand) !important;
 }
 
 .dark-mode .text-success {
-  color: #68d391 !important;
+  color: var(--accent-success) !important;
 }
 
 .dark-mode .text-warning {
-  color: #f6e05e !important;
+  color: var(--accent-warn) !important;
 }
 
 .dark-mode .text-danger {
-  color: #fc8181 !important;
+  color: var(--accent-danger) !important;
 }
 
 .dark-mode .text-info {
-  color: #63b3ed !important;
+  color: var(--accent-info) !important;
 }
 
-/* Empty state styling */
+/* === Empty State - Dracula themed === */
 .dark-mode .empty-state {
-  color: var(--bs-text-muted) !important;
+  color: var(--fg-muted) !important;
 }
 
 .dark-mode .empty-state-icon {
-  color: #6b7280 !important;
+  color: var(--fg-muted) !important;
+  opacity: 0.6;
 }
 
 .dark-mode .empty-state-text h4 {
-  color: #d1d5db !important;
+  color: var(--fg-secondary) !important;
 }
 
 .dark-mode .empty-state-text p {
-  color: var(--bs-text-muted) !important;
+  color: var(--fg-muted) !important;
 }
 
 /* Links */
@@ -3204,10 +3243,10 @@ body {
   color: var(--bs-link-hover-color) !important;
 }
 
-/* Video cards and media */
+/* === Video Cards - Dracula themed === */
 .dark-mode .video-card {
-  background-color: #374151 !important;
-  border-color: #4b5563 !important;
+  background-color: var(--bg-surface-1) !important;
+  border-color: var(--border-subtle) !important;
 }
 
 .dark-mode .video-card:hover {
@@ -3273,27 +3312,133 @@ body {
   color: #f9fafb !important;
 }
 
-/* Custom modal styling */
-.dark-mode .modal-content {
-  background-color: #374151 !important;
-  border-color: #4b5563 !important;
-  color: var(--bs-body-color) !important;
+/* === CUSTOM MODAL - DARK MODE === */
+/* Dark mode styles for custom modal */
+
+.dark-mode .custom-modal-backdrop {
+  background-color: rgba(0, 0, 0, 0.75);
 }
 
-.dark-mode .modal-header {
-  border-bottom-color: #4b5563 !important;
+.dark-mode .custom-modal-content {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
 }
 
-.dark-mode .modal-footer {
-  border-top-color: #4b5563 !important;
+.dark-mode .custom-modal-header {
+  background: var(--bg-surface-2);
+  border-bottom-color: var(--border-strong);
 }
 
-.dark-mode .modal-title {
-  color: #f9fafb !important;
+.dark-mode .custom-modal-title {
+  color: var(--fg-primary);
+}
+
+.dark-mode .custom-modal-close {
+  color: var(--fg-secondary);
+}
+
+.dark-mode .custom-modal-close:hover {
+  background: var(--bg-surface-3);
+  color: var(--fg-primary);
+}
+
+.dark-mode .custom-modal-body {
+  background: var(--bg-elevated);
+}
+
+.dark-mode .modal-description {
+  color: var(--fg-secondary);
+}
+
+.dark-mode .form-label {
+  color: var(--fg-primary);
+}
+
+.dark-mode .form-input {
+  background: var(--bg-surface-1);
+  border-color: var(--border-subtle);
+  color: var(--fg-primary);
+}
+
+.dark-mode .form-input:focus {
+  border-color: #3b82f6;
+  background: var(--bg-surface-2);
+}
+
+.dark-mode .validation-message.success {
+  background-color: rgba(16, 185, 129, 0.1);
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.3);
+}
+
+.dark-mode .validation-message.error {
+  background-color: rgba(239, 68, 68, 0.1);
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.3);
+}
+
+.dark-mode .custom-modal-footer {
+  background: var(--bg-surface-2);
+  border-top-color: var(--border-strong);
+}
+
+.dark-mode .btn-cancel {
+  background: var(--bg-surface-1);
+  color: var(--fg-primary);
+  border-color: var(--border-strong);
+}
+
+.dark-mode .btn-cancel:hover {
+  background: var(--bg-surface-3);
+}
+
+.dark-mode .btn-save {
+  background: #10b981;
+  color: #ffffff;
+}
+
+.dark-mode .btn-save:hover {
+  background: #059669;
+}
+
+/* Hide old Bootstrap modals */
+.modal-backdrop,
+.dark-mode .modal-backdrop {
+  display: none !important;
+}
+
+/* Subscriber edit button styling */
+.subscriber-edit-btn {
+  background: transparent;
+  border: none;
+  padding: 4px 8px;
+  cursor: pointer;
+  color: #6c757d;
+  font-size: 0.9rem;
+  transition: all 0.2s ease;
+}
+
+.subscriber-edit-btn:hover {
+  color: #0d6efd;
+  transform: scale(1.1);
+}
+
+.dark-mode .subscriber-edit-btn {
+  color: var(--fg-secondary);
+}
+
+.dark-mode .subscriber-edit-btn:hover {
+  color: var(--accent-brand);
 }
 
 .dark-mode .btn-close {
   filter: invert(1) grayscale(100%) brightness(200%) !important;
+  opacity: 0.8;
+  transition: opacity 0.2s ease;
+}
+
+.dark-mode .btn-close:hover {
+  opacity: 1;
 }
 
 /* Responsive design for dark mode */
@@ -3302,8 +3447,11 @@ body {
     background-color: #1f2937 !important;
   }
   
+  /* Sidebar backdrop REMOVED - no backgrounds per user request */
   .dark-mode .sidebar-backdrop {
-    background-color: rgba(0, 0, 0, 0.7) !important;
+    display: none !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
   }
 }
 
@@ -3472,9 +3620,10 @@ body {
 
 /* Table improvements for dark mode */
 .dark-mode .table thead th {
-  background-color: #374151 !important;
-  color: #f9fafb !important;
-  border-color: #4b5563 !important;
+  background-color: var(--bg-surface-1) !important; /* Match card background */
+  color: var(--fg-primary) !important;
+  border-color: var(--border-subtle) !important;
+  font-weight: 600;
 }
 
 /* Better focus states */
@@ -3641,13 +3790,59 @@ body {
   color: var(--bs-body-color) !important;
 }
 
-/* Spinner improvements */
+/* Spinner improvements - Dracula Purple Theme */
 .dark-mode .spinner-border {
-  color: #3b82f6 !important;
+  color: var(--accent-brand) !important; /* Purple spinner */
+  border-width: 3px !important;
 }
 
 .dark-mode .spinner-grow {
-  color: #3b82f6 !important;
+  color: var(--accent-brand) !important; /* Purple spinner */
+}
+
+/* Loading overlays - match card background */
+.dark-mode .bg-light-subtle {
+  background-color: var(--bg-surface-1) !important;
+}
+
+/* Specific loading overlay styling for dark mode */
+.dark-mode [data-realtime-subscribers-target="loading"],
+.dark-mode [data-realtime-videos-target="loading"],
+.dark-mode [data-platform-insights-target="loading"],
+.dark-mode [data-views-chart-target="loading"],
+.dark-mode .loading-overlay {
+  background-color: var(--bg-surface-1) !important;
+}
+
+/* Loading text in dark mode */
+.dark-mode .loading-overlay .text-muted,
+.dark-mode [data-realtime-subscribers-target="loading"] .text-muted,
+.dark-mode [data-realtime-videos-target="loading"] .text-muted,
+.dark-mode [data-platform-insights-target="loading"] .text-muted,
+.dark-mode [data-views-chart-target="loading"] .text-muted {
+  color: var(--fg-muted) !important;
+}
+
+/* KPI skeleton loaders in dark mode */
+.dark-mode .kpi-skeleton,
+.dark-mode [data-realtime-kpi-target*="Skeleton"] {
+  background-color: var(--bg-surface-1) !important;
+}
+
+/* KPI cards background in dark mode */
+.dark-mode .kpi-card.bg-light-subtle {
+  background-color: var(--bg-surface-1) !important;
+}
+
+/* Dark loading background class - applied from server side to prevent flash */
+.dark-loading-bg {
+  background-color: var(--bg-surface-1) !important;
+}
+
+/* Ensure dark loading backgrounds work even without dark-mode class (for initial render) */
+body[data-theme="dark"] .dark-loading-bg,
+[data-theme="dark"] .dark-loading-bg {
+  background-color: #1a1a1c !important; /* Card background - matches --card-bg */
 }
 
 /* Input group improvements */
@@ -4629,9 +4824,8 @@ body {
   box-shadow: 0 0 0 0.2rem rgba(96, 165, 250, 0.25);
 }
 
-/* Mobile Responsive Design Enhancements */
 @media (max-width: 768px) {
-  /* Mobile auth pages */
+  
   .auth-page {
     padding: 1rem 0;
   }
@@ -4664,7 +4858,7 @@ body {
     padding: 1.5rem 1.25rem;
   }
   
-  /* Mobile pricing pages */
+  
   .pricing-page {
     padding: 1rem 0;
   }
@@ -4707,7 +4901,7 @@ body {
     padding: 0.75rem;
   }
   
-  /* Mobile security badges */
+  
   .security-badges {
     padding: 1.5rem 1rem !important;
   }
@@ -4725,7 +4919,7 @@ body {
     font-size: 0.8rem !important;
   }
   
-  /* Mobile notifications */
+  
   .notification-container {
     padding: 0 1rem;
   }
@@ -4750,7 +4944,7 @@ body {
     font-size: 1rem;
   }
   
-  /* Mobile footer */
+  
   .footer {
     padding: 1.5rem 0;
   }
@@ -4774,7 +4968,7 @@ body {
     margin: 0 0.25rem;
   }
   
-  /* Mobile subscription pages */
+  
   .subscription-status-card {
     margin-bottom: 1rem;
   }
@@ -4787,7 +4981,7 @@ body {
     font-size: 0.9rem;
   }
   
-  /* Mobile videos and analytics pages */
+  
   .video-card {
     margin-bottom: 1rem;
   }
@@ -4801,7 +4995,7 @@ body {
     font-size: 0.8rem;
   }
   
-  /* Mobile form improvements */
+  
   .form-control {
     font-size: 16px; /* Prevents iOS zoom */
   }
@@ -4810,14 +5004,14 @@ body {
     min-height: 44px; /* iOS touch target */
   }
   
-  /* Mobile chart responsiveness */
+  
   .chart-container {
     position: relative;
     height: 250px !important;
     margin-bottom: 1rem;
   }
   
-  /* Mobile table responsiveness */
+  
   .table-responsive {
     border: none;
   }
@@ -4826,7 +5020,7 @@ body {
     font-size: 0.9rem;
   }
   
-  /* Mobile accordion improvements */
+  
   .accordion-button {
     padding: 1rem 0.75rem;
     font-size: 0.9rem;
@@ -4934,7 +5128,6 @@ body {
   font-size: 0.875rem !important;
 }
 
-/* Mobile sidebar content optimization */
 @media (max-width: 991.98px) {
   .sidebar .sidebar-sticky {
     flex: 1;
@@ -4948,143 +5141,54 @@ body {
     flex: 1;
   }
 
-  /* Mobile sidebar bottom section */
-  .mobile-sidebar-bottom {
-    padding: 20px 15px;
-    border-top: 1px solid rgba(0, 0, 0, 0.1);
-    background: rgba(255, 255, 255, 0.1);
-    backdrop-filter: blur(10px);
-  }
+  
+  
 
-  /* Mobile Connection Status */
-  .mobile-connection-status {
-    text-align: center;
-  }
+  
+  
 
-  .mobile-connection-status .connection-status {
-    display: inline-flex;
-    align-items: center;
-  }
+  
 
-  .mobile-connection-status .connection-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background-color: #28a745;
-    display: inline-block;
-    animation: pulse 2s infinite;
-  }
+  
 
-  .mobile-connection-status .connection-label {
-    font-size: 0.85rem;
-    color: #6c757d;
-    font-weight: 500;
-  }
+  
 
-  /* Mobile Theme Toggle */
-  .mobile-theme-section {
-    text-align: center;
-    padding: 10px 0;
-  }
+  
+  
 
-  .mobile-theme-section .form-check {
-    display: inline-flex;
-    align-items: center;
-    margin: 0;
-  }
+  
 
-  .mobile-theme-section .form-check-label {
-    color: #6c757d;
-    font-weight: 500;
-    font-size: 0.9rem;
-    cursor: pointer;
-  }
+  
 
-  /* Mobile User Section */
-  .mobile-user-section {
-    border-top: 1px solid rgba(0, 0, 0, 0.1);
-    padding-top: 15px;
-  }
+  
+  
 
-  .mobile-user-header {
-    cursor: pointer;
-    padding: 10px;
-    border-radius: 8px;
-    transition: background-color 0.2s ease;
-  }
+  
 
-  .mobile-user-header:hover {
-    background-color: rgba(0, 0, 0, 0.05);
-  }
+  
 
-  .mobile-user-header .user-avatar i {
-    color: #6c757d;
-  }
+  
 
-  .mobile-user-header .user-email {
-    font-weight: 500;
-    font-size: 0.9rem;
-    color: #212529;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 150px;
-  }
+  
 
-  .mobile-user-header .user-role {
-    font-size: 0.8rem;
-  }
+  
 
-  .mobile-user-header .dropdown-arrow {
-    transition: transform 0.2s ease;
-  }
+  
 
-  .mobile-user-header[aria-expanded="true"] .dropdown-arrow {
-    transform: rotate(180deg);
-  }
+  
 
-  /* Mobile Dropdown Content */
-  .mobile-user-dropdown {
-    margin-top: 10px;
-  }
+  
+  
 
-  .mobile-dropdown-content {
-    background: rgba(255, 255, 255, 0.9);
-    border-radius: 8px;
-    padding: 8px 0;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-    backdrop-filter: blur(10px);
-  }
+  
 
-  .mobile-dropdown-item {
-    display: flex;
-    align-items: center;
-    padding: 12px 16px;
-    color: #212529;
-    text-decoration: none;
-    font-size: 0.9rem;
-    transition: all 0.2s ease;
-    border: none;
-    background: none;
-    width: 100%;
-    text-align: left;
-  }
+  
 
-  .mobile-dropdown-item:hover {
-    background-color: rgba(0, 123, 255, 0.1);
-    color: #0056b3;
-  }
+  
 
-  .mobile-dropdown-item i {
-    width: 20px;
-    text-align: center;
-  }
+  
 
-  .mobile-dropdown-divider {
-    height: 1px;
-    background-color: rgba(0, 0, 0, 0.1);
-    margin: 8px 0;
-  }
+  
 
   .sign-out-btn {
     border-top: 1px solid rgba(0, 0, 0, 0.1);
@@ -5097,58 +5201,33 @@ body {
     color: #dc3545;
   }
 
-  /* Dark mode mobile sidebar */
+  
   [data-theme="dark"] .sidebar {
     background: rgba(52, 58, 64, 0.95) !important;
     color: #e9ecef;
   }
 
-  [data-theme="dark"] .mobile-sidebar-bottom {
-    border-top-color: rgba(255, 255, 255, 0.1);
-    background: rgba(0, 0, 0, 0.2);
-  }
+  [data-theme="dark"] 
 
-  [data-theme="dark"] .mobile-connection-status .connection-label {
-    color: #adb5bd;
-  }
+  [data-theme="dark"] 
 
-  [data-theme="dark"] .mobile-theme-section .form-check-label {
-    color: #adb5bd;
-  }
+  [data-theme="dark"] 
 
-  [data-theme="dark"] .mobile-user-section {
-    border-top-color: rgba(255, 255, 255, 0.1);
-  }
+  [data-theme="dark"] 
 
-  [data-theme="dark"] .mobile-user-header:hover {
-    background-color: rgba(255, 255, 255, 0.1);
-  }
+  [data-theme="dark"] 
 
-  [data-theme="dark"] .mobile-user-header .user-avatar i {
-    color: #adb5bd;
-  }
+  [data-theme="dark"] 
 
-  [data-theme="dark"] .mobile-user-header .user-email {
-    color: #e9ecef;
-  }
+  [data-theme="dark"] 
 
-  [data-theme="dark"] .mobile-dropdown-content {
-    background: rgba(33, 37, 41, 0.95);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
-  }
+  [data-theme="dark"] 
 
-  [data-theme="dark"] .mobile-dropdown-item {
-    color: #e9ecef;
-  }
+  [data-theme="dark"] 
 
-  [data-theme="dark"] .mobile-dropdown-item:hover {
-    background-color: rgba(13, 110, 253, 0.2);
-    color: #66b3ff;
-  }
+  [data-theme="dark"] 
 
-  [data-theme="dark"] .mobile-dropdown-divider {
-    background-color: rgba(255, 255, 255, 0.1);
-  }
+  [data-theme="dark"] 
 
   [data-theme="dark"] .sign-out-btn {
     border-top-color: rgba(255, 255, 255, 0.1);
@@ -5187,7 +5266,7 @@ body {
   font-size: 28px;
   cursor: pointer;
   box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
-  z-index: 100000;
+  z-index: 150000;
   transition: all 0.3s ease;
   display: flex;
   align-items: center;
@@ -5214,7 +5293,7 @@ body {
   background: #1a1a1a;
   border-radius: 20px;
   box-shadow: 0 20px 60px rgba(0,0,0,0.5);
-  z-index: 100001;
+  z-index: 150001;
   color: white;
   overflow: hidden;
   transition: opacity 0.3s ease, transform 0.3s ease-out;
@@ -5320,13 +5399,12 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.2) !important;
 }
 
-/* Mobile responsiveness for demo indicator */
 @media (max-width: 991.98px) {
   .demo-mode-indicator,
   [data-demo-indicator],
   .floating-demo-toggle,
   .demo-toggle-floating {
-    right: 25px !important; /* On mobile, no sidebar so normal positioning */
+    right: 25px !important; 
   }
 }
 
@@ -5353,7 +5431,7 @@ body {
 
 @media (max-width: 991.98px) {
   .position-fixed[style*="top"][style*="right"]:not(.chat-toggle-button):not(.chat-window):not(.recording-indicator) {
-    right: 25px !important; /* On mobile, normal positioning */
+    right: 25px !important; 
   }
 }
 

@@ -5,9 +5,9 @@ class DailyStatTest < ActiveSupport::TestCase
     @user = users(:one)
     @subscription = Subscription.create!(
       user: @user,
-      tiktok_uid: "test_uid_#{Time.now.to_i}",
+      channel_id: "test_channel_#{Time.now.to_i}",
       auth_token: "test_token",
-      platform: "tiktok"
+      platform: "youtube"
     )
   end
   
@@ -18,7 +18,7 @@ class DailyStatTest < ActiveSupport::TestCase
       views: 1000,
       followers: 500,
       revenue: 50.25,
-      platform: "tiktok"
+      platform: "youtube"
     )
     
     assert daily_stat.valid?
@@ -31,7 +31,7 @@ class DailyStatTest < ActiveSupport::TestCase
       views: 1000,
       followers: 500,
       revenue: 50.25,
-      platform: "tiktok"
+      platform: "youtube"
     )
     
     assert_not daily_stat.valid?
@@ -58,7 +58,7 @@ class DailyStatTest < ActiveSupport::TestCase
       views: -10,
       followers: 500,
       revenue: 50.25,
-      platform: "tiktok"
+      platform: "youtube"
     )
     
     assert_not daily_stat.valid?
@@ -72,7 +72,7 @@ class DailyStatTest < ActiveSupport::TestCase
       views: 1000,
       followers: -10,
       revenue: 50.25,
-      platform: "tiktok"
+      platform: "youtube"
     )
     
     assert_not daily_stat.valid?
@@ -86,7 +86,7 @@ class DailyStatTest < ActiveSupport::TestCase
       views: 1000,
       followers: 500,
       revenue: -10.25,
-      platform: "tiktok"
+      platform: "youtube"
     )
     
     assert_not daily_stat.valid?
@@ -101,7 +101,7 @@ class DailyStatTest < ActiveSupport::TestCase
       views: 1000,
       followers: 500,
       revenue: 50.25,
-      platform: "tiktok"
+      platform: "youtube"
     )
     
     DailyStat.create!(
@@ -110,7 +110,7 @@ class DailyStatTest < ActiveSupport::TestCase
       views: 2000,
       followers: 600,
       revenue: 75.50,
-      platform: "tiktok"
+      platform: "youtube"
     )
     
     assert_equal 3000, DailyStat.total_views
@@ -124,7 +124,7 @@ class DailyStatTest < ActiveSupport::TestCase
       views: 1000,
       followers: 500,
       revenue: 50.25,
-      platform: "tiktok"
+      platform: "youtube"
     )
     
     DailyStat.create!(
@@ -133,7 +133,7 @@ class DailyStatTest < ActiveSupport::TestCase
       views: 2000,
       followers: 600,
       revenue: 75.50,
-      platform: "tiktok"
+      platform: "youtube"
     )
     
     DailyStat.create!(
@@ -142,7 +142,7 @@ class DailyStatTest < ActiveSupport::TestCase
       views: 3000,
       followers: 700,
       revenue: 100.75,
-      platform: "tiktok"
+      platform: "youtube"
     )
     
     assert_equal 700, DailyStat.total_followers

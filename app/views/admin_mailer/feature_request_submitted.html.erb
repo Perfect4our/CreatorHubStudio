@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <style>
+      body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; }
+      .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+      .header { background: #3b82f6; color: white; padding: 20px; border-radius: 8px 8px 0 0; }
+      .content { background: #f8fafc; padding: 20px; border-radius: 0 0 8px 8px; }
+      .priority { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; text-transform: uppercase; }
+      .priority-low { background: #e0f2fe; color: #0277bd; }
+      .priority-medium { background: #fff3e0; color: #f57c00; }
+      .priority-high { background: #ffebee; color: #d32f2f; }
+      .user-info { background: white; padding: 15px; border-radius: 6px; margin: 15px 0; }
+      .description { background: white; padding: 15px; border-radius: 6px; margin: 15px 0; border-left: 4px solid #3b82f6; }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>🚀 New Feature Request</h1>
+        <p><strong><%= @feedback.title %></strong></p>
+      </div>
+      
+      <div class="content">
+        <div class="user-info">
+          <h3>👤 Submitted by:</h3>
+          <p><strong>User:</strong> <%= @user.email %></p>
+          <p><strong>User ID:</strong> <%= @user.id %></p>
+          <p><strong>Submitted:</strong> <%= @feedback.created_at.strftime("%B %d, %Y at %I:%M %p %Z") %></p>
+          <p><strong>Priority:</strong> 
+            <span class="priority priority-<%= @priority %>"><%= @priority.humanize %></span>
+          </p>
+        </div>
+        
+        <div class="description">
+          <h3>📝 Description:</h3>
+          <p><%= simple_format(@description) %></p>
+        </div>
+        
+        <hr style="margin: 20px 0; border: none; border-top: 1px solid #e2e8f0;">
+        
+        <p style="font-size: 14px; color: #64748b;">
+          <strong>Next steps:</strong><br>
+          • Review the request and assess feasibility<br>
+          • Add to product roadmap if approved<br>
+          • Respond to user via the admin dashboard<br>
+          • Update status in the feedback system
+        </p>
+        
+        <p style="text-align: center; margin-top: 20px;">
+          <a href="<%= Rails.application.routes.url_helpers.root_url %>" 
+             style="background: #3b82f6; color: white; padding: 10px 20px; text-decoration: none; border-radius: 6px;">
+            View in Admin Dashboard
+          </a>
+        </p>
+      </div>
+    </div>
+  </body>
+</html>

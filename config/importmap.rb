@@ -9,7 +9,6 @@ pin_all_from "app/javascript/controllers", under: "controllers"
 pin "channels", to: "channels/index.js"
 pin "channels/consumer", to: "channels/consumer.js"
 pin "channels/data_sync_channel", to: "channels/data_sync_channel.js"
-pin "channels/live_counter_channel", to: "channels/live_counter_channel.js"
 pin "@rails/ujs", to: "https://ga.jspm.io/npm:@rails/ujs@7.1.3/app/assets/javascripts/rails-ujs.js"
 pin "@rails/actioncable", to: "actioncable.esm.js"
 
@@ -28,6 +27,7 @@ pin "@kurkle/color", to: "https://ga.jspm.io/npm:@kurkle/color@0.3.2/dist/color.
 pin "jspdf", to: "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"
 pin "html2canvas", to: "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"
 
-# Custom JS
+# Custom JS and React components
 pin_all_from "app/javascript/components", under: "components"
+pin_all_from "app/javascript/hooks", under: "hooks"
 pin_all_from "app/javascript/utils", under: "utils"

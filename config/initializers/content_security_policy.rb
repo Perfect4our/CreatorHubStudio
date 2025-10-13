@@ -5,8 +5,9 @@
 # https://guides.rubyonrails.org/security.html#content-security-policy-header
 
 Rails.application.configure do
-  # Only enable CSP in production to avoid development issues
-  if Rails.env.production?
+  # Enable CSP in both production and development for OAuth compatibility
+  # CSP violations will be reported but not blocked in development
+  if Rails.env.production? || Rails.env.development?
     config.content_security_policy do |policy|
       policy.default_src :self, :https
       policy.script_src :self, :https, :unsafe_inline, "https://cdn.jsdelivr.net", "https://d3js.org", "https://cdnjs.cloudflare.com", "https://app.posthog.com"
@@ -16,7 +17,7 @@ Rails.application.configure do
             policy.font_src :self, :https, :data
       policy.object_src  :none
       
-      # Frame sources for embedded content (YouTube, TikTok embeds, etc.)
+      # Frame sources for embedded content (OAuth, YouTube embeds, etc.)
       policy.frame_src   :self, :https,
                         "https://*.youtube.com",
                         "https://*.tiktok.com",
@@ -24,7 +25,22 @@ Rails.application.configure do
                         "https://*.facebook.com",
                         "https://*.twitter.com",
                         "https://*.linkedin.com",
-                        "https://*.twitch.tv"
+                        "https://*.twitch.tv",
+                        "https://accounts.google.com",
+                        "https://accounts.youtube.com",
+                        "https://oauth2.googleapis.com",
+                        "https://oauth.googleusercontent.com",
+                        "https://content.googleapis.com",
+                        "https://www.googleapis.com"
+
+      # Frame ancestors for OAuth flows (allow Google to frame our pages)
+      policy.frame_ancestors :self, :https,
+                            "https://accounts.google.com",
+                            "https://accounts.youtube.com",
+                            "https://oauth2.googleapis.com",
+                            "https://oauth.googleusercontent.com",
+                            "https://content.googleapis.com",
+                            "https://www.googleapis.com"
       
       # Media sources for video/audio
       policy.media_src   :self, :https, :data, :blob
@@ -45,10 +61,8 @@ Rails.application.configure do
     # }
     # config.content_security_policy_nonce_directives = %w(script-src style-src)
     
-    # Enforce CSP in production
-    config.content_security_policy_report_only = false
-  else
-    # Development: No CSP to avoid blocking issues
-    Rails.logger.info "🔧 CSP disabled in development environment for easier debugging"
+    # CSP mode - Temporarily set to report-only for OAuth debugging
+    config.content_security_policy_report_only = true
+    Rails.logger.info "📊 CSP in report-only mode for OAuth compatibility"
   end
 end

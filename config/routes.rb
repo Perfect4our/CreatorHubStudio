@@ -20,8 +20,13 @@ Rails.application.routes.draw do
   # Root path
   root "pages#home"
   
-  # Custom dashboard route
-  get "/dashboard", to: "pages#dashboard"
+  # OAuth v2 YouTube flow (distinct routes to avoid legacy collisions)
+  get "/auth/youtube/v2",          to: "oauth/youtube#start",    as: :auth_youtube_v2
+  get "/auth/youtube/v2/callback", to: "oauth/youtube#callback", as: :auth_youtube_v2_callback
+
+  # Dashboard: New controller with presenter pattern for fast render + realtime updates
+  # This route takes precedence over any legacy pages#dashboard
+  get "/dashboard", to: "dashboard#show", as: :dashboard
   
   # Revenue route
   get "/revenue", to: "pages#revenue", as: :revenue
@@ -56,16 +61,32 @@ Rails.application.routes.draw do
   post "/chat/predict_video", to: "chat#predict_video", as: :predict_video
   post "/chat/compare_videos", to: "chat#compare_videos", as: :compare_videos
   get "/chat/coaching_notifications", to: "chat#get_coaching_notifications", as: :coaching_notifications
+  post "/chat/analytics", to: "chat#analytics", as: :chat_analytics
+  post "/chat/trending", to: "chat#trending", as: :chat_trending
+  get "/api/user_videos", to: "chat#user_videos", as: :user_videos
+  get "/api/usage_stats", to: "chat#usage_stats", as: :usage_stats
+  post "/chat/refresh_analytics", to: "chat#refresh_analytics", as: :refresh_analytics
+  post "/chat/analyze_image", to: "chat#analyze_image", as: :analyze_image
+  
+  # Feedback Routes
+  post "/feedback", to: "feedback#create", as: :feedback
+  
+  # Admin Feedback Management
+  namespace :admin do
+    resources :feedback, only: [:index, :show] do
+      member do
+        patch :update_status
+        patch :mark_complete
+        delete :delete_feedback
+      end
+    end
+  end
   
   # CSP violation reporting for production security monitoring
   post '/csp-violation-report-endpoint', to: 'application#csp_report'
-  
+
   # Dark mode styles partial route
   get '/shared/dark_mode_styles', to: 'application#dark_mode_styles'
-  
-  # OAuth start routes (redirect to provider)
-  get "/auth/youtube", to: "subscriptions#youtube_oauth_start", as: :auth_youtube
-  get "/auth/tiktok", to: "subscriptions#tiktok_oauth_start", as: :auth_tiktok
   
   # OAuth callbacks (handle provider response)
   get "/auth/tiktok/callback", to: "subscriptions#tiktok_callback", as: :auth_tiktok_callback
@@ -102,10 +123,16 @@ Rails.application.routes.draw do
   # Settings routes
   get "/settings", to: "settings#index"
   patch "/settings/update_realtime", to: "settings#update_realtime"
-  post "/settings/toggle_demo_mode", to: "settings#toggle_demo_mode", as: :toggle_demo_mode_settings
   
   # API endpoints for AJAX updates
   namespace :api do
+    # HTTP polling endpoints (replacement for ActionCable)
+    get 'realtime/charts', to: 'realtime#charts'
+    get 'realtime/kpis', to: 'realtime#kpis'
+    get 'realtime/videos', to: 'realtime#videos'
+    get 'realtime/data_status', to: 'realtime#data_status'
+    get 'realtime/job_status', to: 'realtime#job_status'
+    
     namespace :v1 do
       resources :analytics, only: [:index] do
         collection do
@@ -118,6 +145,9 @@ Rails.application.routes.draw do
       resources :videos, only: [:index, :show]
       
       resources :strategy_profiles, only: [:index, :create, :show, :update, :destroy]
+      
+      # Sync sessions for post-OAuth state tracking
+      resources :sync_sessions, only: [:create, :show]
 
       # YouTube daily metrics endpoints
       get 'youtube_daily_metrics', to: 'youtube_daily_metrics#index'
@@ -132,6 +162,15 @@ Rails.application.routes.draw do
       get 'dashboard/kpi_summary', to: 'dashboard#kpi_summary'
       get 'dashboard/top_videos', to: 'dashboard#top_videos'
       get 'dashboard/platform_insights', to: 'dashboard#platform_insights'
+      get 'dashboard/live_subscribers', to: 'dashboard#live_subscribers'
+      post 'dashboard/update_subscriber_count', to: 'dashboard#update_subscriber_count'
+      
+      # Real-time polling endpoints (replacing ActionCable)
+      get 'realtime/charts', to: 'realtime#charts'
+      get 'realtime/kpis', to: 'realtime#kpis'
+      get 'realtime/videos', to: 'realtime#videos'
+      get 'realtime/data_status', to: 'realtime#data_status'
+      get 'realtime/job_status', to: 'realtime#job_status'
       post 'dashboard/trigger_refresh', to: 'dashboard#trigger_refresh'
       
       # Share links for dashboard
@@ -165,14 +204,15 @@ Rails.application.routes.draw do
   # Pages
   get 'privacy', to: 'pages#privacy'
   get 'terms', to: 'pages#terms'
-  get 'posthog_test', to: 'pages#posthog_test'
-  get 'button_test', to: 'pages#button_test'
 
   if Rails.env.development?
     namespace :admin do
       get 'fetch_youtube_data', to: 'youtube_data#fetch'
     end
+    
+    # Debug routes for development
+    get "/__debug/dashboard_status", to: "pages#debug_dashboard_status"
+    get "/__debug/stimulus_order", to: "pages#debug_stimulus_order"
   end
-
 
 end

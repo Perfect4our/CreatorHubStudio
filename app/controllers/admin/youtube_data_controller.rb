@@ -10,7 +10,7 @@ module Admin
       end
 
       YoutubeTokenRefresherService.refresh!(user)
-      metrics = YoutubeAnalyticsFetcherService.new(user).fetch_views(start_date: Date.yesterday, end_date: Date.yesterday)
+      metrics = YoutubeService.fetch_views_for_user(user, start_date: Date.yesterday, end_date: Date.yesterday)
       render json: { success: true, fetched: metrics.size }
     end
 

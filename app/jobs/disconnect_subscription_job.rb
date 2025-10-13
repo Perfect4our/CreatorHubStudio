@@ -80,8 +80,6 @@ class DisconnectSubscriptionJob
           Rails.logger.warn "[Disconnect] Failed to revoke YouTube token: #{e.message}"
         end
       end
-    when 'tiktok'
-      # TODO: Implement TikTok revoke if needed
     else
       # No-op for other platforms
     end

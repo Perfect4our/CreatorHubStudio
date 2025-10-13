@@ -1,15 +1,31 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
-  static targets = ["content"]
+  static targets = ["content", "loading"]
   static values = { 
     selectedChannel: String,
     refreshEndpoint: String
   }
 
   connect() {
-    console.log('🎯 Platform Insights controller connected');
-    console.log('🎯 Selected channel:', this.selectedChannelValue);
+    console.log('🎯 [PlatformInsights] Controller connected');
+    console.log('🎯 [PlatformInsights] Selected channel:', this.selectedChannelValue);
+    
+    // Loading overlay is visible by default in HTML (matches views chart & KPI cards pattern)
+    // Check if we have server-rendered content and hide loading if so
+    const hasContent = this.hasContentTarget && this.contentTarget.innerHTML.trim().length > 0;
+    
+    console.log('🎯 [PlatformInsights] Has content:', hasContent);
+    console.log('🎯 [PlatformInsights] Content length:', this.hasContentTarget ? this.contentTarget.innerHTML.trim().length : 0);
+    
+    if (hasContent) {
+      // We have server-rendered content - hide loading with smooth fade
+      console.log('✅ [PlatformInsights] Server-rendered content detected - hiding loading animation');
+      this.hideLoading();
+    } else {
+      // No content yet - keep loading visible
+      console.log('⏳ [PlatformInsights] No content yet - keeping loading animation visible');
+    }
     
     // Listen for channel selection changes from dashboard controller
     this.boundHandleChannelChange = this.handleChannelChange.bind(this);
@@ -40,7 +56,10 @@ export default class extends Controller {
 
   async refreshData() {
     try {
-      console.log('🎯 Platform Insights: Refreshing data for channel:', this.selectedChannelValue);
+      console.log('🎯 [PlatformInsights] Refreshing data for channel:', this.selectedChannelValue);
+      
+      // Show loading animation while fetching (matches views chart pattern)
+      this.showLoading();
       
       // Build URL with current channel and time window parameters
       const urlParams = new URLSearchParams(window.location.search);
@@ -69,14 +88,37 @@ export default class extends Controller {
       if (data.success && data.html) {
         // Update the content with new filtered data
         this.contentTarget.innerHTML = data.html;
-        console.log('✅ Platform Insights: Updated with new data');
+        console.log('✅ [PlatformInsights] Updated with new data');
+        
+        // Hide loading animation after successful update (matches views chart pattern)
+        this.hideLoading();
       } else {
-        console.warn('⚠️ Platform Insights: Invalid response format:', data);
+        console.warn('⚠️ [PlatformInsights] Invalid response format:', data);
+        this.hideLoading();
       }
       
     } catch (error) {
-      console.error('❌ Platform Insights: Failed to refresh data:', error);
-      // Optionally show error state in UI
+      console.error('❌ [PlatformInsights] Failed to refresh data:', error);
+      this.hideLoading();
+    }
+  }
+
+  // Show loading animation (matches views chart & KPI cards pattern)
+  showLoading() {
+    if (this.hasLoadingTarget) {
+      this.loadingTarget.classList.remove('d-none');
+      console.log('⏳ [PlatformInsights] Loading overlay shown - covering entire card');
+    }
+  }
+
+  // Hide loading animation with delay (matches views chart & KPI cards pattern - 300ms delay for smooth fade)
+  hideLoading() {
+    if (this.hasLoadingTarget) {
+      // Small delay to ensure animation is visible and smooth (like views chart & KPI cards)
+      setTimeout(() => {
+        this.loadingTarget.classList.add('d-none');
+        console.log('✅ [PlatformInsights] Loading overlay hidden - revealing platform data');
+      }, 300);
     }
   }
 

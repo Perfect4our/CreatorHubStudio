@@ -1,177 +1,138 @@
-import { Controller } from "@hotwired/stimulus"
-import React from "react"
-import { createRoot } from "react-dom/client"
-import ViewsChartWithRealtime from "components/ViewsChartWithRealtime"
-// VideoListWithRealtime component removed
-import dataSyncManager from "channels/data_sync_channel"
+// realtime_dashboard_controller.js
+// Purpose: Handle real-time KPI and chart updates via ActionCable for dashboard
+// Listens for "kpi_update" and "chart_update" messages and updates DOM accordingly
 
-// Connects to data-controller="realtime-dashboard"
+import { Controller } from "@hotwired/stimulus"
+import consumer from "../channels/consumer"
+
 export default class extends Controller {
-  static targets = ["viewsChart"]
-  static values = { 
+  static targets = ["subscribers", "views", "watchTime", "revenue", "lastUpdate"]
+  static values = {
     userId: Number,
-    initialMetrics: Array,
-    multiChannelData: Object,
-    theme: String,
-    forceInitialLoading: Boolean,
-    usingCachedData: Boolean,
-    cacheTimestamp: String
+    accountId: Number
   }
 
   connect() {
-    console.log('[RealtimeDashboard] Controller connected for user:', this.userIdValue)
+    console.log("[RealtimeDashboard] Connected", { 
+      userId: this.userIdValue, 
+      accountId: this.accountIdValue 
+    })
     
-    // Debug Stimulus values in development
-    if (window.DEBUG_VIEWS || new URLSearchParams(window.location.search).get('debug') === 'true') {
-      console.log('[RealtimeDashboard] Debug - Raw data attributes:');
-      console.log('  userId:', this.data.get('userId'));
-      console.log('  initialMetrics:', this.data.get('initialMetrics'));
-      // initialVideos removed
-      console.log('  theme:', this.data.get('theme'));
-    }
-    
-    this.viewsChartRoot = null
-    // Video list component removed
-    
-    // Initialize components with error handling
-    try {
-      this.initializeComponents()
-    } catch (error) {
-      console.error('[RealtimeDashboard] Error during initialization:', error);
-      // Continue anyway - individual components have their own error handling
-      setTimeout(() => this.initializeComponents(), 100);
-    }
+    this.subscription = consumer.subscriptions.create(
+      { channel: "DataSyncChannel", user_id: this.userIdValue },
+      {
+        received: (data) => this.handleMessage(data)
+      }
+    )
   }
 
   disconnect() {
-    console.log('[RealtimeDashboard] Controller disconnecting')
-    
-    // Cleanup React roots
-    if (this.viewsChartRoot) {
-      this.viewsChartRoot.unmount()
-      this.viewsChartRoot = null
+    if (this.subscription) {
+      consumer.subscriptions.remove(this.subscription)
     }
-    
-    // Video list component removed
-    
-    // Cleanup data sync manager
-    dataSyncManager.cleanup()
   }
 
-  initializeComponents() {
-    // Initialize Views Chart
-    if (this.hasViewsChartTarget) {
-      this.initializeViewsChart()
-    }
+  handleMessage(data) {
+    console.log("[RealtimeDashboard] Message received:", data)
     
-    // Video list component removed
+    switch(data.type) {
+      case "kpi_update":
+        this.updateKPIs(data)
+        break
+      case "chart_update":
+        this.updateChart(data)
+        break
+      default:
+        console.log("[RealtimeDashboard] Unknown message type:", data.type)
+    }
   }
 
-  initializeViewsChart() {
-    console.log('[RealtimeDashboard] Initializing Views Chart')
+  updateKPIs(message) {
+    // Only update if the account_id matches (for multi-account support)
+    if (this.hasAccountIdValue && message.account_id !== this.accountIdValue) {
+      console.log("[RealtimeDashboard] Ignoring KPI update for different account")
+      return
+    }
+
+    const kpi = message.data
+    console.log("[RealtimeDashboard] Updating KPIs:", kpi)
+
+    // Update DOM elements if targets exist
+    if (this.hasSubscribersTarget) {
+      this.subscribersTarget.textContent = this.formatNumber(kpi.subscribers || 0)
+      this.animateElement(this.subscribersTarget)
+    }
     
+    if (this.hasViewsTarget) {
+      this.viewsTarget.textContent = this.formatNumber(kpi.views || 0)
+      this.animateElement(this.viewsTarget)
+    }
+    
+    if (this.hasWatchTimeTarget) {
+      this.watchTimeTarget.textContent = this.formatNumber(kpi.watch_time || 0)
+      this.animateElement(this.watchTimeTarget)
+    }
+    
+    if (this.hasRevenueTarget) {
+      this.revenueTarget.textContent = `$${(kpi.revenue || 0).toFixed(2)}`
+      this.animateElement(this.revenueTarget)
+    }
+
+    if (this.hasLastUpdateTarget && kpi.last_updated_at) {
+      this.lastUpdateTarget.textContent = this.formatTimestamp(kpi.last_updated_at)
+    }
+
+    // Dispatch custom event for other controllers to react
+    this.element.dispatchEvent(new CustomEvent('dashboard:kpi-updated', {
+      detail: kpi,
+      bubbles: true
+    }))
+  }
+
+  updateChart(message) {
+    // Only update if the account_id matches
+    if (this.hasAccountIdValue && message.account_id !== this.accountIdValue) {
+      console.log("[RealtimeDashboard] Ignoring chart update for different account")
+      return
+    }
+
+    const chartData = message.data
+    console.log("[RealtimeDashboard] Updating chart:", chartData)
+
+    // Dispatch event for chart controllers to handle
+    this.element.dispatchEvent(new CustomEvent('dashboard:chart-updated', {
+      detail: chartData,
+      bubbles: true
+    }))
+  }
+
+  // Utility methods
+
+  formatNumber(num) {
+    return new Intl.NumberFormat('en-US').format(num)
+  }
+
+  formatTimestamp(isoString) {
     try {
-      // Clear existing content
-      this.viewsChartTarget.innerHTML = ''
+      const date = new Date(isoString)
+      const now = new Date()
+      const seconds = Math.floor((now - date) / 1000)
       
-      // Safely get metrics with validation
-      let safeMetrics = [];
-      try {
-        safeMetrics = this.initialMetricsValue || [];
-        console.log('[RealtimeDashboard] Metrics from Stimulus:', safeMetrics);
-        
-        // Validate metrics data structure
-        if (Array.isArray(safeMetrics)) {
-          safeMetrics = safeMetrics.filter(item => 
-            item && 
-            typeof item === 'object' && 
-            item.date && 
-            typeof item.views === 'number'
-          );
-          console.log('[RealtimeDashboard] Filtered valid metrics:', safeMetrics.length);
-        } else {
-          console.warn('[RealtimeDashboard] Initial metrics is not an array, resetting to empty');
-          safeMetrics = [];
-        }
-      } catch (e) {
-        console.error('[RealtimeDashboard] Error accessing initialMetricsValue:', e);
-        safeMetrics = [];
-      }
-      
-      // Create React root
-      this.viewsChartRoot = createRoot(this.viewsChartTarget)
-      
-      // Get multi-channel data safely
-      let multiChannelData = null;
-      try {
-        // Check if the attribute exists first
-        if (this.data.has('multiChannelData')) {
-          multiChannelData = this.multiChannelDataValue;
-          console.log('[RealtimeDashboard] Multi-channel data found:', multiChannelData);
-        } else {
-          console.log('[RealtimeDashboard] No multi-channel data attribute - single channel mode');
-          multiChannelData = null;
-        }
-      } catch (e) {
-        console.log('[RealtimeDashboard] Error parsing multi-channel data:', e);
-        multiChannelData = null;
-      }
-
-      // Render component with safe data and cache information
-      this.viewsChartRoot.render(
-        React.createElement(ViewsChartWithRealtime, {
-          initialMetrics: safeMetrics,
-          multiChannelData: multiChannelData,
-          theme: this.themeValue || 'light',
-          userId: this.userIdValue,
-          forceInitialLoading: this.forceInitialLoadingValue || false,
-          usingCachedData: this.usingCachedDataValue || false,
-          cacheTimestamp: this.cacheTimestampValue || null
-        })
-      )
-    } catch (error) {
-      console.error('[RealtimeDashboard] Error initializing views chart:', error);
-      // Render error state
-      this.viewsChartTarget.innerHTML = `
-        <div class="text-center py-5">
-          <div class="text-muted">
-            <i class="fas fa-exclamation-triangle mb-2"></i>
-            <p>Chart temporarily unavailable</p>
-            <small>Check console for details</small>
-          </div>
-        </div>
-      `;
+      if (seconds < 60) return "Just now"
+      if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`
+      if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`
+      return date.toLocaleDateString()
+    } catch (e) {
+      return isoString
     }
   }
 
-  // initializeVideoList method removed - component no longer used
-
-  // Called when theme changes
-  themeValueChanged() {
-    console.log('[RealtimeDashboard] Theme changed to:', this.themeValue)
-    
-    // Re-render components with new theme
-    this.initializeComponents()
-  }
-
-  // Called when initial data changes
-  initialMetricsValueChanged() {
-    if (this.hasViewsChartTarget && this.viewsChartRoot) {
-      console.log('[RealtimeDashboard] Initial metrics updated, re-rendering views chart')
-      this.initializeViewsChart()
-    }
-  }
-
-  // initialVideosValueChanged method removed - component no longer used
-
-  // Method to manually trigger data refresh
-  refreshData() {
-    console.log('[RealtimeDashboard] Manually refreshing data')
-    dataSyncManager.requestStatus()
-  }
-
-  // Method to check if data sync is connected
-  isConnected() {
-    return dataSyncManager.subscription !== null
+  animateElement(element) {
+    // Add pulse animation class
+    element.classList.add('counter-pulse')
+    setTimeout(() => {
+      element.classList.remove('counter-pulse')
+    }, 600)
   }
 }
+

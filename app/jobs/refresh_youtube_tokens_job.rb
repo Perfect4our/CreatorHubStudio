@@ -10,16 +10,16 @@ class RefreshYoutubeTokensJob
   # Refresh YouTube OAuth tokens for all users with expiring tokens
   # Runs every 10 minutes via Sidekiq Scheduler
   def perform
-    # Skip in demo mode - no real token refresh needed
-    if demo_mode_active?
-      Rails.logger.info "[YouTube::TokenRefresh] 🏃 Skipping token refresh in demo mode"
-      return
-    end
 
     # Check if required ENV variables are present
     unless youtube_credentials_available?
       Rails.logger.warn "[YouTube::TokenRefresh] ⚠️ Skipping - YouTube credentials not configured"
       return
+    end
+
+    # V2 PATH: Use YoutubeAccount when feature flag is enabled
+    if defined?(OAUTH_V2_PIPELINE) && OAUTH_V2_PIPELINE
+      return perform_v2
     end
 
     start_time = Time.current
@@ -141,9 +141,6 @@ class RefreshYoutubeTokensJob
 
   private
 
-  def demo_mode_active?
-    ENV['DEMO_MODE'] == 'true' || ENV['CREATORHUB_DEMO_MODE'] == 'true'
-  end
 
   def youtube_credentials_available?
     client_id = ENV['YOUTUBE_CLIENT_ID'] || Rails.application.credentials.dig(:youtube, :client_id)
@@ -166,8 +163,7 @@ class RefreshYoutubeTokensJob
     
     Rails.logger.warn "[YouTube::TokenRefresh] 🚫 Disabled subscription ##{subscription.id} due to unrecoverable error: #{error_result[:error]}"
     
-    # TODO: Send user notification email about needing to reconnect
-    # UserMailer.youtube_reconnection_required(subscription.user, error_result[:message]).deliver_later
+    # User notification emails not implemented - user must manually check subscription status
   end
 
   # Handle recoverable errors with exponential backoff
@@ -194,13 +190,39 @@ class RefreshYoutubeTokensJob
       
       Rails.logger.warn "[YouTube::TokenRefresh] 🚫 Disabled subscription ##{subscription.id} after #{current_failures} recoverable failures"
       
-      # TODO: Send user notification email about connection issues
-      # UserMailer.youtube_connection_issues(subscription.user).deliver_later
+      # User notification emails not implemented - user must manually check subscription status
     end
   end
 
   # Handle recoverable errors - legacy method for compatibility
   def handle_recoverable_token_error(subscription, error_result)
     handle_recoverable_token_error_with_backoff(subscription, error_result)
+  end
+
+  # ============== V2 RESILIENT PATH ==============
+  def perform_v2
+    Rails.logger.info "[YouTube::TokenRefresh::V2] Using YoutubeAccount for token refresh"
+    
+    # Find all YoutubeAccounts needing refresh (expiring within 10 minutes)
+    expiring_accounts = YoutubeAccount.where("expires_at < ?", REFRESH_THRESHOLD.from_now)
+    Rails.logger.info "[YouTube::TokenRefresh::V2] Found #{expiring_accounts.count} accounts needing refresh"
+    
+    refreshed = 0
+    failed = 0
+    
+    expiring_accounts.find_each do |acct|
+      begin
+        client = Google::YoutubeClient.new(youtube_account: acct)
+        client.refresh!
+        refreshed += 1
+        Rails.logger.info "[YouTube::TokenRefresh::V2] Refreshed token for account #{acct.id}"
+      rescue => e
+        failed += 1
+        Rails.logger.error "[YouTube::TokenRefresh::V2] Failed to refresh account #{acct.id}: #{e.message}"
+        acct.update_columns(connection_state: "error") rescue nil
+      end
+    end
+    
+    Rails.logger.info "[YouTube::TokenRefresh::V2] Completed: #{refreshed} refreshed, #{failed} failed"
   end
 end 

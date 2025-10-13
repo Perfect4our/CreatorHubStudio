@@ -32,7 +32,6 @@ export default class extends Controller {
     // Handle escape key
     document.addEventListener('keydown', this.handleEscapeKey.bind(this))
     
-    // Mobile touch events for better mobile experience
     if ('ontouchstart' in window) {
       document.addEventListener('touchstart', this.handleTouchStart.bind(this), { passive: true })
       document.addEventListener('touchend', this.handleTouchEnd.bind(this), { passive: true })
@@ -43,7 +42,6 @@ export default class extends Controller {
     document.removeEventListener('click', this.handleOutsideClick.bind(this))
     document.removeEventListener('keydown', this.handleEscapeKey.bind(this))
     
-    // Remove mobile touch events
     if ('ontouchstart' in window) {
       document.removeEventListener('touchstart', this.handleTouchStart.bind(this))
       document.removeEventListener('touchend', this.handleTouchEnd.bind(this))

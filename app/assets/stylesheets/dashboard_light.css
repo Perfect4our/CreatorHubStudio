@@ -1,0 +1,709 @@
+  /* ===== DASHBOARD LIGHT THEME ===== */
+  /* Clean light theme styles for dashboard and authenticated pages only */
+  
+  [data-theme="light"] {
+    /* ===== CORE LIGHT MODE VARIABLES ===== */
+    --dashboard-bg: #ffffff;
+    --card-bg: #ffffff;
+    --card-background: #ffffff;
+    --surface-bg: #f9fafb;
+    --surface-2: #f1f5f9;
+    --surface-3: #e2e8f0;
+    --surface-4: #cbd5e1;
+    
+    /* Text Colors - Enhanced distinction from dark theme */
+    --text-primary: #111827;          /* Very dark for primary text */
+    --text-secondary: #374151;        /* Dark gray for secondary text */
+    --text-tertiary: #6b7280;         /* Medium gray for tertiary text */
+    --text-muted: #9ca3af;            /* Light gray for muted text */
+    --text-bright: #000000;           /* Pure black for emphasized text */
+    --text-inverse: #ffffff;
+    
+    /* Border and Dividers */
+    --border-color: #e5e7eb;
+    --border-light: #f3f4f6;
+    --divider-color: #e5e7eb;
+    
+    /* Navigation */
+    --nav-bg: #343a40;
+    --nav-text: #ffffff;
+    --nav-hover: rgba(255, 255, 255, 0.1);
+    --nav-active: #0d6efd;
+    
+    /* Form Elements */
+    --input-bg: #ffffff;
+    --input-border: #d1d5db;
+    --input-border-focus: #3b82f6;
+    --input-text: #1f2937;
+    --input-placeholder: #9ca3af;
+    --input-focus-bg: #ffffff;
+    
+    /* Buttons */
+    --btn-primary-bg: #3b82f6;
+    --btn-primary-text: #ffffff;
+    --btn-secondary-bg: #6b7280;
+    --btn-secondary-text: #ffffff;
+    
+    /* Status Colors */
+    --success: #10b981;
+    --warning: #f59e0b;
+    --error: #ef4444;
+    --info: #3b82f6;
+    
+    /* Modal and Overlay */
+    --modal-bg: #ffffff;
+    --modal-header-bg: #f8fafc;
+    --modal-border: #e5e7eb;
+    --modal-overlay: rgba(0, 0, 0, 0.5);
+    
+    /* Dropdowns - Enhanced */
+    --dropdown-bg: #ffffff;
+    --dropdown-border: #e5e7eb;
+    --dropdown-hover: #f9fafb;
+    --dropdown-active: #2563eb;
+    --dropdown-text: #374151;
+    --dropdown-text-muted: #6b7280;
+    
+    /* Card enhancements */
+    --card-bg-hover: #f8fafc;
+    --border-accent: #d1d5db;
+    
+    /* Shadows */
+    --shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+    --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+    --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  }
+  
+  /* ===== LIGHT MODE BODY AND LAYOUT ===== */
+  [data-theme="light"] body {
+    background-color: var(--dashboard-bg) !important;
+    color: var(--text-primary) !important;
+  }
+  
+  /* ===== LIGHT MODE NAVBAR ===== */
+  [data-theme="light"] .theme-navbar {
+    background-color: var(--nav-bg) !important;
+    border-bottom: 1px solid var(--border-color);
+  }
+  
+  [data-theme="light"] .theme-navbar .navbar-brand,
+  [data-theme="light"] .theme-navbar .navbar-nav .nav-link {
+    color: var(--nav-text) !important;
+  }
+  
+  [data-theme="light"] .theme-navbar .navbar-nav .nav-link:hover {
+    background-color: var(--nav-hover);
+    border-radius: 6px;
+  }
+  
+  [data-theme="light"] .theme-navbar .navbar-nav .nav-link.active {
+    background-color: var(--nav-active);
+    color: white !important;
+    border-radius: 6px;
+  }
+  
+  /* ===== COMPREHENSIVE DROPDOWN STYLING ===== */
+  /* All dropdown menus in light mode */
+  [data-theme="light"] .dropdown-menu {
+    background-color: var(--dropdown-bg) !important;
+    border: 1px solid var(--dropdown-border) !important;
+    border-radius: 8px !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1) !important;
+    padding: 0.5rem 0 !important;
+    margin-top: 0.25rem !important;
+  }
+  
+  /* Dropdown items */
+  [data-theme="light"] .dropdown-item {
+    color: var(--dropdown-text) !important;
+    background: transparent !important;
+    padding: 0.5rem 1rem !important;
+    border: none !important;
+    transition: all 0.2s ease !important;
+  }
+  
+  [data-theme="light"] .dropdown-item:hover,
+  [data-theme="light"] .dropdown-item:focus {
+    background-color: var(--dropdown-hover) !important;
+    color: var(--text-bright) !important;
+  }
+  
+  [data-theme="light"] .dropdown-item:active,
+  [data-theme="light"] .dropdown-item.active {
+    background-color: var(--dropdown-active) !important;
+    color: #ffffff !important;
+  }
+  
+  /* Dropdown headers */
+  [data-theme="light"] .dropdown-header {
+    color: var(--dropdown-text-muted) !important;
+    background: transparent !important;
+    font-size: 0.75rem !important;
+    font-weight: 600 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.05em !important;
+    padding: 0.5rem 1rem 0.25rem !important;
+  }
+  
+  /* Dropdown dividers */
+  [data-theme="light"] .dropdown-divider {
+    border-color: var(--dropdown-border) !important;
+    margin: 0.5rem 0 !important;
+    opacity: 1 !important;
+  }
+  
+  /* Dropdown icons */
+  [data-theme="light"] .dropdown-item i,
+  [data-theme="light"] .dropdown-item .fas,
+  [data-theme="light"] .dropdown-item .fab {
+    color: var(--dropdown-text-muted) !important;
+    margin-right: 0.5rem !important;
+  }
+  
+  [data-theme="light"] .dropdown-item:hover i,
+  [data-theme="light"] .dropdown-item:hover .fas,
+  [data-theme="light"] .dropdown-item:hover .fab {
+    color: var(--text-bright) !important;
+  }
+  
+  /* ===== LIGHT MODE CARDS AND PANELS ===== */
+  [data-theme="light"] .card,
+  [data-theme="light"] .card-body,
+  [data-theme="light"] .widget,
+  [data-theme="light"] .panel,
+  [data-theme="light"] .dashboard-panel {
+    background: var(--card-bg) !important;
+    border: 1px solid var(--border-color) !important;
+    color: var(--text-primary) !important;
+    border-radius: 8px !important;
+  }
+  
+  [data-theme="light"] .card-header {
+    background: var(--card-bg) !important;
+    border-bottom: none !important;
+    color: var(--text-primary) !important;
+    font-weight: 600 !important;
+  }
+  
+  /* ===== LIGHT MODE FORM ELEMENTS ===== */
+  [data-theme="light"] .form-control {
+    background-color: var(--input-bg) !important;
+    border-color: var(--input-border) !important;
+    color: var(--input-text) !important;
+  }
+  
+  [data-theme="light"] .form-control:focus {
+    background-color: var(--input-focus-bg) !important;
+    border-color: var(--input-border-focus) !important;
+    color: var(--input-text) !important;
+  }
+  
+  [data-theme="light"] .form-control::placeholder {
+    color: var(--input-placeholder) !important;
+  }
+  
+  [data-theme="light"] .form-select {
+    background-color: var(--input-bg) !important;
+    border-color: var(--input-border) !important;
+    color: var(--input-text) !important;
+  }
+  
+  /* ===== LIGHT MODE BUTTONS ===== */
+  [data-theme="light"] .btn-primary {
+    background-color: var(--btn-primary-bg) !important;
+    border-color: var(--btn-primary-bg) !important;
+    color: var(--btn-primary-text) !important;
+  }
+  
+  [data-theme="light"] .btn-secondary {
+    background-color: var(--btn-secondary-bg) !important;
+    border-color: var(--btn-secondary-bg) !important;
+    color: var(--btn-secondary-text) !important;
+  }
+  
+  [data-theme="light"] .btn-outline-primary {
+    background-color: transparent !important;
+    border-color: var(--btn-primary-bg) !important;
+    color: var(--btn-primary-bg) !important;
+  }
+  
+  [data-theme="light"] .btn-outline-primary:hover {
+    background-color: var(--btn-primary-bg) !important;
+    border-color: var(--btn-primary-bg) !important;
+    color: var(--btn-primary-text) !important;
+  }
+  
+  /* ===== LIGHT MODE UTILITIES ===== */
+  [data-theme="light"] .bg-white {
+    background-color: var(--card-bg) !important;
+    color: var(--text-primary) !important;
+  }
+  
+  [data-theme="light"] .bg-light {
+    background-color: var(--surface-bg) !important;
+    color: var(--text-primary) !important;
+  }
+  
+  [data-theme="light"] .text-muted {
+    color: var(--text-muted) !important;
+  }
+  
+  [data-theme="light"] .text-primary {
+    color: var(--text-primary) !important;
+  }
+  
+  [data-theme="light"] .text-secondary {
+    color: var(--text-secondary) !important;
+  }
+  
+  /* ===== LIGHT MODE CHARTS AND VISUALIZATIONS ===== */
+  [data-theme="light"] .chart-container,
+  [data-theme="light"] .views-chart,
+  [data-theme="light"] .analytics-chart,
+  [data-theme="light"] canvas {
+    background-color: var(--card-bg) !important;
+  }
+  
+  /* ===== LIGHT MODE TABLES ===== */
+  [data-theme="light"] .table {
+    color: var(--text-primary) !important;
+  }
+  
+  [data-theme="light"] .table th,
+  [data-theme="light"] .table td {
+    border-color: var(--border-color) !important;
+  }
+  
+  [data-theme="light"] .table-striped tbody tr:nth-of-type(odd) {
+    background-color: var(--surface-bg) !important;
+  }
+  
+  /* ===== LIGHT MODE MODALS ===== */
+  [data-theme="light"] .modal-content {
+    background-color: var(--card-bg) !important;
+    border-color: var(--border-color) !important;
+  }
+  
+  [data-theme="light"] .modal-header {
+    background-color: var(--surface-bg) !important;
+    border-bottom-color: var(--border-color) !important;
+  }
+  
+  [data-theme="light"] .modal-footer {
+    background-color: var(--surface-bg) !important;
+    border-top-color: var(--border-color) !important;
+  }
+  
+  /* ===== ENHANCED MODAL STYLING ===== */
+  [data-theme="light"] .modal {
+    color: var(--text-primary) !important;
+  }
+  
+  [data-theme="light"] .modal-content {
+    background: var(--modal-bg) !important;
+    border: 1px solid var(--modal-border) !important;
+    border-radius: 12px !important;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15) !important;
+  }
+  
+  [data-theme="light"] .modal-header {
+    background: var(--modal-header-bg) !important;
+    border-bottom: 1px solid var(--modal-border) !important;
+    color: var(--text-bright) !important;
+    border-radius: 12px 12px 0 0 !important;
+  }
+  
+  [data-theme="light"] .modal-title {
+    color: var(--text-bright) !important;
+    font-weight: 600 !important;
+  }
+  
+  [data-theme="light"] .modal-body {
+    background: transparent !important;
+    color: var(--text-primary) !important;
+  }
+  
+  [data-theme="light"] .modal-footer {
+    background: transparent !important;
+    border-top: 1px solid var(--modal-border) !important;
+    border-radius: 0 0 12px 12px !important;
+  }
+  
+  [data-theme="light"] .modal-backdrop {
+    background: var(--modal-overlay) !important;
+  }
+  
+  /* Settings/Configuration boxes */
+  [data-theme="light"] .settings-box,
+  [data-theme="light"] .config-box,
+  [data-theme="light"] .data-settings {
+    background: var(--card-bg) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 12px !important;
+    color: var(--text-primary) !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1) !important;
+  }
+  
+  [data-theme="light"] .settings-box h3,
+  [data-theme="light"] .settings-box h4,
+  [data-theme="light"] .config-box h3,
+  [data-theme="light"] .config-box h4,
+  [data-theme="light"] .data-settings h3,
+  [data-theme="light"] .data-settings h4 {
+    color: var(--text-bright) !important;
+    font-weight: 600 !important;
+  }
+  
+  [data-theme="light"] .settings-box p,
+  [data-theme="light"] .config-box p,
+  [data-theme="light"] .data-settings p {
+    color: var(--text-secondary) !important;
+  }
+  
+  /* Table styling in modals/settings */
+  [data-theme="light"] .modal .table,
+  [data-theme="light"] .settings-box .table,
+  [data-theme="light"] .config-box .table {
+    color: var(--text-primary) !important;
+    background: transparent !important;
+  }
+  
+  [data-theme="light"] .modal .table th,
+  [data-theme="light"] .settings-box .table th,
+  [data-theme="light"] .config-box .table th {
+    color: var(--text-bright) !important;
+    background: transparent !important;
+    border-color: var(--border-color) !important;
+    font-weight: 600 !important;
+  }
+  
+  [data-theme="light"] .modal .table td,
+  [data-theme="light"] .settings-box .table td,
+  [data-theme="light"] .config-box .table td {
+    color: var(--text-primary) !important;
+    border-color: var(--border-color) !important;
+  }
+  
+  /* ===== DASHBOARD SPECIFIC OVERRIDES ===== */
+  /* Hide any ambient orbs or decorative elements on dashboard */
+  [data-theme="light"] .ambient-orbs,
+  [data-theme="light"] .orb,
+  [data-theme="light"] .ambient-orb {
+    display: none !important;
+  }
+  
+  /* ===== ROUNDED CORNERS ===== */
+  /* Add rounded corners to all cards in light mode */
+  [data-theme="light"] .card,
+  [data-theme="light"] .col-md-3 > div,
+  [data-theme="light"] .col-lg-3 > div,
+  [data-theme="light"] .col-sm-6 > div,
+  [data-theme="light"] .row > div > div,
+  [data-theme="light"] .dashboard-section,
+  [data-theme="light"] .stat-card,
+  [data-theme="light"] .metric-card {
+    border-radius: 16px !important;
+  }
+  
+  /* ===== LIGHT MODE SIDEBAR STYLING ===== */
+  /* Force clean realtime sidebar container - no background */
+  [data-theme="light"] .realtime-stats,
+  [data-theme="light"] .realtime-stats > *:not(.card) {
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    box-shadow: none !important;
+  }
+  
+  /* Individual sidebar cards - seamless single elements */
+  [data-theme="light"] .realtime-stats .card {
+    background: var(--card-bg) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 12px !important;
+    margin-bottom: 1.5rem !important;
+    padding: 0 !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08) !important;
+    overflow: hidden !important;
+  }
+  
+  [data-theme="light"] .realtime-stats .card:hover {
+    background: var(--card-bg-hover) !important;
+    border-color: var(--border-accent) !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12) !important;
+  }
+  
+  /* Seamless card headers and bodies - no visual separation */
+  [data-theme="light"] .realtime-stats .card-header {
+    background: var(--card-bg) !important;
+    border-bottom: none !important;
+    border-radius: 12px 12px 0 0 !important;
+    color: var(--text-bright) !important;
+    margin-bottom: 0 !important;
+    padding-bottom: 0.5rem !important;
+  }
+  
+  [data-theme="light"] .realtime-stats .card-body {
+    background: var(--card-bg) !important;
+    color: var(--text-primary) !important;
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+    border-radius: 0 0 12px 12px !important;
+  }
+  
+  /* Ensure hover applies to both header and body */
+  [data-theme="light"] .realtime-stats .card:hover .card-header,
+  [data-theme="light"] .realtime-stats .card:hover .card-body {
+    background: var(--card-bg-hover) !important;
+  }
+  
+  /* Remove ALL parent container backgrounds that create boxes */
+  [data-theme="light"] .col-lg-3,
+  [data-theme="light"] .sticky-top,
+  [data-theme="light"] .col-lg-3 *:not(.card):not(.card-header):not(.card-body),
+  [data-theme="light"] .sticky-top *:not(.card):not(.card-header):not(.card-body) {
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+  }
+  
+  /* AGGRESSIVE background removal for entire sidebar column */
+  [data-theme="light"] .col-lg-3 > *,
+  [data-theme="light"] .sticky-top > *,
+  [data-theme="light"] .col-lg-3 > div,
+  [data-theme="light"] .sticky-top > div {
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+  
+  /* Platform breakdown table styling */
+  [data-theme="light"] .realtime-stats .table {
+    background: transparent !important;
+    margin-bottom: 0 !important;
+  }
+  
+  [data-theme="light"] .realtime-stats .table td,
+  [data-theme="light"] .realtime-stats .table th {
+    background: transparent !important;
+    border-color: var(--border-color) !important;
+    color: var(--text-primary) !important;
+  }
+  
+  /* ===== LIGHT MODE TOOLBAR STYLING ===== */
+  /* Remove background from dashboard toolbar sections */
+  [data-theme="light"] .d-flex.justify-content-between.border-bottom,
+  [data-theme="light"] .d-flex.justify-content-between.flex-wrap.flex-md-nowrap {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+  
+  [data-theme="light"] .border-bottom {
+    border-color: var(--border-color) !important;
+  }
+  
+  /* Clean toolbar styling without background boxes */
+  [data-theme="light"] .btn-toolbar {
+    background: transparent !important;
+  }
+  
+  [data-theme="light"] .btn-outline-secondary,
+  [data-theme="light"] .btn-outline-info,
+  [data-theme="light"] .btn-outline-primary {
+    background: var(--card-bg) !important;
+    border-color: var(--border-color) !important;
+    color: var(--text-primary) !important;
+    border-radius: 6px !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1) !important;
+  }
+  
+  [data-theme="light"] .btn-outline-secondary:hover,
+  [data-theme="light"] .btn-outline-info:hover,
+  [data-theme="light"] .btn-outline-primary:hover {
+    background: var(--surface-2) !important;
+    border-color: var(--border-accent) !important;
+    color: var(--text-bright) !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15) !important;
+  }
+  
+  /* Hide Videos and Accounts links from header navbar */
+  [data-theme="light"] .navbar .nav-link[href*="videos"],
+  [data-theme="light"] .navbar .nav-link[href*="accounts"],
+  [data-theme="light"] .navbar-nav li:has(.nav-link[href*="videos"]),
+  [data-theme="light"] .navbar-nav li:has(.nav-link[href*="accounts"]) {
+    display: none !important;
+  }
+</style>
+
+<script>
+  // Chart color configuration for light theme
+  document.addEventListener('DOMContentLoaded', function() {
+    // Function to update chart colors when theme changes
+    function updateChartColors() {
+      const isLightTheme = document.documentElement.getAttribute('data-theme') === 'light';
+      
+      if (isLightTheme) {
+        // Configure Chart.js defaults for light theme
+        // Update existing charts safely - Chart.js v3+ compatibility
+        let chartInstances = [];
+        
+        if (window.Chart) {
+          Chart.defaults.color = '#374151'; // Dark text for labels
+          Chart.defaults.borderColor = '#e5e7eb'; // Grid lines
+          Chart.defaults.backgroundColor = 'transparent';
+          
+          // Chart.js v3+ uses Chart.instances differently
+          if (Chart.instances && typeof Chart.instances === 'object') {
+              // Try to get instances from the instances object
+              if (Array.isArray(Chart.instances)) {
+                chartInstances = Chart.instances;
+              } else {
+                // In some versions, instances is an object with numeric keys
+                chartInstances = Object.values(Chart.instances).filter(chart => chart && chart.data);
+              }
+          }
+          
+          // Alternative: check for global chart registry
+          if (chartInstances.length === 0 && window.chartRegistry) {
+            chartInstances = Object.values(window.chartRegistry);
+          }
+          
+          chartInstances.forEach(chart => {
+            if (chart && chart.data && chart.data.datasets) {
+              chart.data.datasets.forEach((dataset, index) => {
+                if (dataset.label && dataset.label.toLowerCase().includes('official')) {
+                  // Blue for official views in light theme
+                  dataset.borderColor = '#3b82f6';
+                  dataset.backgroundColor = 'rgba(59, 130, 246, 0.1)';
+                } else if (dataset.label && dataset.label.toLowerCase().includes('estimated')) {
+                  // Orange for estimated views in light theme
+                  dataset.borderColor = '#f59e0b';
+                  dataset.backgroundColor = 'rgba(245, 158, 11, 0.1)';
+                }
+              });
+                
+              // Update grid and text colors
+              if (chart.options && chart.options.scales) {
+                if (chart.options.scales.x) {
+                  chart.options.scales.x.grid = { color: '#e5e7eb' };
+                  chart.options.scales.x.ticks = { color: '#374151' };
+                }
+                if (chart.options.scales.y) {
+                  chart.options.scales.y.grid = { color: '#e5e7eb' };
+                  chart.options.scales.y.ticks = { color: '#374151' };
+                }
+              }
+                
+              chart.update();
+            }
+          });
+        }
+        
+        // Alternative approach for newer Chart.js versions
+        if (chartInstances.length === 0 && window.Chart && Chart.registry) {
+            // Alternative approach for newer Chart.js versions
+            Object.keys(Chart.registry.controllers.items).forEach(type => {
+              const instances = Chart.registry.controllers.get(type).instances || [];
+              instances.forEach(chart => {
+                if (chart && chart.data && chart.data.datasets) {
+                  chart.data.datasets.forEach((dataset, index) => {
+                    if (dataset.label && dataset.label.toLowerCase().includes('official')) {
+                      dataset.borderColor = '#3b82f6';
+                      dataset.backgroundColor = 'rgba(59, 130, 246, 0.1)';
+                    } else if (dataset.label && dataset.label.toLowerCase().includes('estimated')) {
+                      dataset.borderColor = '#f59e0b';
+                      dataset.backgroundColor = 'rgba(245, 158, 11, 0.1)';
+                    }
+                  });
+                  chart.update();
+                }
+              });
+            });
+        }
+      }
+    }
+    
+    // Update on theme change
+    document.addEventListener('theme:changed', updateChartColors);
+    
+    // Initial update
+    updateChartColors();
+  });
+</script>
+
+<!-- ===== SPECIFIC DROPDOWN TARGETS ===== -->
+<style>
+  /* Time period dropdown */
+  [data-theme="light"] [data-controller="time-period"] .dropdown-menu {
+    background-color: var(--dropdown-bg) !important;
+    border: 1px solid var(--dropdown-border) !important;
+    min-width: 200px !important;
+  }
+  
+  /* Channel filter dropdown */
+  [data-theme="light"] .btn-outline-info + .dropdown-menu,
+  [data-theme="light"] .btn-outline-secondary + .dropdown-menu {
+    background-color: var(--dropdown-bg) !important;
+    border: 1px solid var(--dropdown-border) !important;
+  }
+  
+  /* Share/Export dropdown */
+  [data-theme="light"] .btn-outline-secondary[data-bs-toggle="dropdown"] + .dropdown-menu {
+    background-color: var(--dropdown-bg) !important;
+    border: 1px solid var(--dropdown-border) !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1) !important;
+  }
+  
+  /* Profile/Settings dropdown in navbar */
+  [data-theme="light"] .navbar .dropdown-menu {
+    background-color: var(--dropdown-bg) !important;
+    border: 1px solid var(--dropdown-border) !important;
+  }
+  
+  /* Any other Bootstrap dropdowns */
+  [data-theme="light"] .btn-group .dropdown-menu,
+  [data-theme="light"] .dropup .dropdown-menu,
+  [data-theme="light"] .dropstart .dropdown-menu,
+  [data-theme="light"] .dropend .dropdown-menu {
+    background-color: var(--dropdown-bg) !important;
+    border: 1px solid var(--dropdown-border) !important;
+  }
+  
+  /* ===== ADDITIONAL DROPDOWN ELEMENTS ===== */
+  /* Custom select elements that look like dropdowns */
+  [data-theme="light"] .form-select {
+    background-color: var(--dropdown-bg) !important;
+    border: 1px solid var(--dropdown-border) !important;
+    color: var(--dropdown-text) !important;
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23374151' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m1 6 7 7 7-7'/%3e%3c/svg%3e") !important;
+  }
+  
+  [data-theme="light"] .form-select:focus {
+    border-color: var(--dropdown-active) !important;
+    box-shadow: 0 0 0 0.2rem rgba(37, 99, 235, 0.25) !important;
+  }
+  
+  /* Dropdown toggle buttons */
+  [data-theme="light"] .dropdown-toggle::after {
+    border-top-color: var(--dropdown-text-muted) !important;
+  }
+  
+  /* Nav dropdown items */
+  [data-theme="light"] .nav .dropdown-menu .dropdown-item {
+    color: var(--dropdown-text) !important;
+  }
+  
+  [data-theme="light"] .nav .dropdown-menu .dropdown-item:hover {
+    background-color: var(--dropdown-hover) !important;
+    color: var(--text-bright) !important;
+  }
+  
+  /* Ensure dropdown appears above other elements */
+  [data-theme="light"] .dropdown-menu {
+    z-index: 1050 !important;
+  }
+</style>
+

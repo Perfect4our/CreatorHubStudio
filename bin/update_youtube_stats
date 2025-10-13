@@ -55,4 +55,4 @@ youtube_subscriptions.each do |subscription|
 end
 
 puts "\n🎉 YouTube stats update completed!"
-puts "💡 Tip: This script runs automatically every day at 2am via TrackDailyViewsJob" 
+puts "💡 Tip: This script runs automatically every day at 3am via FetchYoutubeAnalyticsJob" 

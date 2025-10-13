@@ -5,14 +5,22 @@
  */
 
 /*
- *= require home_glass
- *= require auth_modern
  *= require subscription_cards
  *= require subscription_themes
  *= require dashboard_empty_state
- *= require chart_animations
  *= require skeleton_loaders
- *= require realtime_loading
+ */
+
+/* 
+ * Note: The following are loaded conditionally via stylesheet_link_tag in application layout:
+ * - home_glass.css (home page only)
+ * - auth_modern.css (sign in/password pages)
+ * - ai_chat_light.css (always loaded)
+ * - ai_chat_dark.css (always loaded)
+ * - dashboard_light.css (dashboard pages only)
+ * - dashboard_dark.css (dashboard pages only)
+ * - custom.css (non-home pages)
+ * - multi_platform.css (non-home pages)
  */
 
 /* ===== GLOBAL APPLICATION STYLES ===== */
@@ -116,7 +124,6 @@
 }
 
 /* ===== MOBILE RESPONSIVENESS ===== */
-/* Global mobile styles */
 
 @media (max-width: 768px) {
   /* Orbs already removed globally */
@@ -128,13 +135,236 @@
   }
 }
 
+/* OLD LOADING OVERLAY REMOVED - Dashboard components use realtime_loading.css instead */
+
+/* ===== CUSTOM MODAL STYLES ===== */
+/* Production-ready custom modal - no Bootstrap dependencies */
+
+/* Modal container - full viewport overlay */
+.custom-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 9999;
+  display: none; /* Hidden by default */
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.custom-modal.modal-open {
+  opacity: 1;
+}
+
+/* Backdrop - behind everything */
+.custom-modal-backdrop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  z-index: 1;
+}
+
+.custom-modal-backdrop.show {
+  opacity: 1;
+}
+
+/* Modal dialog - centered container */
+.custom-modal-dialog {
+  position: relative;
+  z-index: 2;
+  max-width: 500px;
+  width: 90%;
+  margin: 20px;
+  transform: scale(0.9) translateY(-20px);
+  opacity: 0;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.custom-modal-dialog.show {
+  transform: scale(1) translateY(0);
+  opacity: 1;
+}
+
+/* Modal content - the actual modal box */
+.custom-modal-content {
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+}
+
+/* Modal header */
+.custom-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px;
+  border-bottom: 1px solid #e5e7eb;
+  background: #f9fafb;
+}
+
+.custom-modal-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #1f2937;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.custom-modal-close {
+  background: none;
+  border: none;
+  font-size: 20px;
+  color: #6b7280;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+}
+
+.custom-modal-close:hover {
+  background: #e5e7eb;
+  color: #1f2937;
+}
+
+/* Modal body */
+.custom-modal-body {
+  padding: 24px;
+}
+
+.modal-description {
+  color: #6b7280;
+  font-size: 14px;
+  margin: 0 0 20px 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.form-group {
+  margin-bottom: 0;
+}
+
+.form-label {
+  display: block;
+  font-weight: 500;
+  color: #374151;
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+
+.form-input {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 16px;
+  transition: all 0.2s ease;
+  box-sizing: border-box;
+}
+
+.form-input:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.validation-message {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  display: none;
+}
+
+.validation-message.success {
+  display: block;
+  background-color: #d1fae5;
+  color: #065f46;
+  border: 1px solid #6ee7b7;
+}
+
+.validation-message.error {
+  display: block;
+  background-color: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fca5a5;
+}
+
+/* Modal footer */
+.custom-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 16px 24px;
+  border-top: 1px solid #e5e7eb;
+  background: #f9fafb;
+}
+
+.btn-cancel,
+.btn-save {
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-weight: 500;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-cancel {
+  background: #ffffff;
+  color: #374151;
+  border: 1px solid #d1d5db;
+}
+
+.btn-cancel:hover {
+  background: #f3f4f6;
+}
+
+.btn-save {
+  background: #10b981;
+  color: #ffffff;
+}
+
+.btn-save:hover {
+  background: #059669;
+}
+
+.btn-save:disabled {
+  background: #9ca3af;
+  cursor: not-allowed;
+}
+
+/* Hide old Bootstrap modals completely */
+.modal-backdrop,
+.modal-backdrop.show {
+  display: none !important;
+}
+
 /* ===== PRINT STYLES ===== */
 /* Global print optimizations */
 
 @media print {
   .chat-overlay,
   .chat-container,
-  .loading-spinner {
+  .loading-spinner,
+  #subscriberEditModal {
     display: none !important;
   }
   

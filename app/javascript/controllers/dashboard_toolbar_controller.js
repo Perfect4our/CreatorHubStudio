@@ -6,6 +6,7 @@ export default class extends Controller {
 
   connect() {
     console.log("🛠️ Dashboard Toolbar connected")
+    window.__paintProbeLog && window.__paintProbeLog.push({ at: `${performance.now().toFixed(1)}ms`, event: "stimulus-connect", ctrl: "dashboard_toolbar", theme: document.documentElement.getAttribute("data-theme") });
   }
 
   // Share dashboard link

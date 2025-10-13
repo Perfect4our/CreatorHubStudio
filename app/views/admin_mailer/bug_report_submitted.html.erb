@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <style>
+      body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; }
+      .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+      .header { background: #dc2626; color: white; padding: 20px; border-radius: 8px 8px 0 0; }
+      .content { background: #f8fafc; padding: 20px; border-radius: 0 0 8px 8px; }
+      .user-info { background: white; padding: 15px; border-radius: 6px; margin: 15px 0; }
+      .bug-details { background: white; padding: 15px; border-radius: 6px; margin: 15px 0; border-left: 4px solid #dc2626; }
+      .screenshot { text-align: center; margin: 15px 0; }
+      .priority-urgent { background: #fee2e2; color: #dc2626; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>🐛 New Bug Report</h1>
+        <p><strong><%= @feedback.title %></strong></p>
+        <span class="priority-urgent">URGENT</span>
+      </div>
+      
+      <div class="content">
+        <div class="user-info">
+          <h3>👤 Reported by:</h3>
+          <p><strong>User:</strong> <%= @user.email %></p>
+          <p><strong>User ID:</strong> <%= @user.id %></p>
+          <p><strong>Reported:</strong> <%= @feedback.created_at.strftime("%B %d, %Y at %I:%M %p %Z") %></p>
+          <p><strong>Browser:</strong> <%= @browser %></p>
+        </div>
+        
+        <div class="bug-details">
+          <h3>🔍 What happened:</h3>
+          <p><%= simple_format(@description) %></p>
+          
+          <h3>✅ Expected behavior:</h3>
+          <p><%= simple_format(@expected_behavior) %></p>
+        </div>
+        
+        <% if @screenshot_url.present? %>
+        <div class="screenshot">
+          <h3>📸 Screenshot:</h3>
+          <p><strong>Screenshot available:</strong> <%= @screenshot_url %></p>
+          <p style="font-size: 12px; color: #64748b;">
+            Screenshot stored locally. Access via admin dashboard.
+          </p>
+        </div>
+        <% end %>
+        
+        <hr style="margin: 20px 0; border: none; border-top: 1px solid #e2e8f0;">
+        
+        <p style="font-size: 14px; color: #64748b;">
+          <strong>Next steps:</strong><br>
+          • Reproduce the issue in development environment<br>
+          • Assign priority level and developer<br>
+          • Create fix and test thoroughly<br>
+          • Deploy fix and notify user<br>
+          • Update bug status to resolved
+        </p>
+        
+        <p style="text-align: center; margin-top: 20px;">
+          <a href="<%= Rails.application.routes.url_helpers.root_url %>" 
+             style="background: #dc2626; color: white; padding: 10px 20px; text-decoration: none; border-radius: 6px;">
+            View in Admin Dashboard
+          </a>
+        </p>
+      </div>
+    </div>
+  </body>
+</html>

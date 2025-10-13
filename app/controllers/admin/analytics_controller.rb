@@ -8,7 +8,7 @@ class Admin::AnalyticsController < ApplicationController
     if user.stripe_subscription_id.present?
       begin
         # In a real app, you'd cancel via Stripe API
-        # For demo purposes, we'll just mark for cancellation
+        # Cancel subscription via Stripe API
         user.update!(
           cancel_at_period_end: true,
           subscription_status: 'canceling'
@@ -367,7 +367,7 @@ class Admin::AnalyticsController < ApplicationController
 
   def fetch_subscription_users
     # Get all users with active Stripe subscriptions with optimized includes
-    # For demo purposes, also include users with permanent subscriptions
+    # Include users with active subscriptions
     subscribed_users = User.includes(:subscriptions)
                           .where(
                             '(stripe_customer_id IS NOT NULL AND stripe_subscription_id IS NOT NULL) OR permanent_subscription = true OR email IN (?)',

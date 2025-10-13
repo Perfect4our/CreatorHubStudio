@@ -157,10 +157,6 @@ class EnhancedDisconnectJob
       YoutubeDailyMetric.where(subscription_id: subscription.id).delete_all
       YoutubeVideo.where(subscription_id: subscription.id).delete_all
       DailyViewTracking.where(subscription_id: subscription.id).delete_all
-    when 'tiktok'
-      # Clean up TikTok-specific data
-      TikTokVideo.where(subscription_id: subscription.id).delete_all if defined?(TikTokVideo)
-      DailyViewTracking.where(subscription_id: subscription.id).delete_all
     end
     
     # Delete the subscription record itself
@@ -186,8 +182,6 @@ class EnhancedDisconnectJob
           Rails.logger.warn "[EnhancedDisconnect] Failed to revoke YouTube token: #{e.message}"
         end
       end
-    when 'tiktok'
-      # TODO: Implement TikTok revoke if needed
     else
       # No-op for other platforms
     end

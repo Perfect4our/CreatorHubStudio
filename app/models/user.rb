@@ -5,10 +5,14 @@ class User < ApplicationRecord
          :recoverable, :rememberable, :validatable
   has_many :subscriptions, dependent: :destroy
   has_many :daily_stats, through: :subscriptions
-  has_many :daily_view_trackings, through: :subscriptions
-  has_many :tik_tok_videos, through: :subscriptions
+  # Removed: daily_view_trackings (consolidated into youtube_daily_metrics)
+  # Removed: tik_tok_videos (TikTok support removed)
   has_many :youtube_daily_metrics, dependent: :destroy
   has_many :youtube_summaries, dependent: :destroy
+  has_many :youtube_channel_snapshots, dependent: :destroy
+  
+  # Sync sessions for OAuth progress tracking
+  has_many :sync_sessions, dependent: :destroy
   
   # AI Memory and Strategy Profile associations
   has_many :strategy_profiles, dependent: :destroy
@@ -17,6 +21,10 @@ class User < ApplicationRecord
   
   # Share Links for dashboard sharing
   has_many :share_links, dependent: :destroy
+  
+  # Phase 4: Multi-account support via polymorphic ConnectedAccount
+  has_many :connected_accounts, dependent: :destroy
+  has_many :youtube_accounts, dependent: :destroy
 
   validates :email, presence: true, uniqueness: true
   validates :name, presence: true
@@ -29,9 +37,21 @@ class User < ApplicationRecord
     # Add more emails as needed
   ].freeze
   
+  # Admin emails (you can add more admin emails here)
+  ADMIN_EMAILS = [
+    'perfect4ouryt@gmail.com', # Aden's email - admin access
+    ENV['ADMIN_EMAIL'], # Admin email from environment variable
+    # Add more admin emails as needed
+  ].compact.freeze
+  
   # Check if user has permanent subscription access
   def has_permanent_subscription?
     permanent_subscription? || PERMANENT_SUBSCRIPTION_EMAILS.include?(email.downcase)
+  end
+  
+  # Check if user has admin access
+  def admin?
+    ADMIN_EMAILS.include?(email.downcase)
   end
   
   # Check if user has any active subscription or permanent access
@@ -57,7 +77,7 @@ class User < ApplicationRecord
   end
   
   def needs_subscription_selection?
-    !user_has_active_subscription? && !demo_mode?
+    !user_has_active_subscription?
   end
   
   # Activate free plan for user
@@ -342,12 +362,12 @@ class User < ApplicationRecord
     if total_views.zero?
       youtube_subscription = subscriptions.active.find_by(platform: 'youtube')
       if youtube_subscription
-        latest_tracking = youtube_subscription.daily_view_trackings
-                                            .where(tracked_date: start_date..end_date)
-                                            .order(:tracked_date)
+        latest_metrics = youtube_subscription.youtube_daily_metrics
+                                            .where(analytics_date: start_date..end_date)
+                                            .order(:analytics_date)
                                             .last
         
-        total_views = latest_tracking&.total_views || 0
+        total_views = latest_metrics&.views || 0
       end
     end
     
@@ -359,10 +379,12 @@ class User < ApplicationRecord
   end
 
   # Allow name to be updated through Devise
+  # Optimized authentication query - single database call instead of double where() chain
   def self.find_for_database_authentication(warden_conditions)
     conditions = warden_conditions.dup
     if login = conditions.delete(:login)
-      where(conditions.to_h).where(["lower(email) = :value", { value: login.downcase }]).first
+      # Use case-insensitive email lookup for login
+      where(["lower(email) = :value", { value: login.downcase }]).first
     elsif conditions.has_key?(:email)
       where(conditions.to_h).first
     end
@@ -371,29 +393,10 @@ class User < ApplicationRecord
   # Default scope to exclude deleted users
   scope :active, -> { where(deleted_at: nil) }
   
-  # Seed demo data for new users when demo mode is enabled
-  after_create :seed_demo_data, if: -> { 
-    begin
-      DemoMode.enabled?
-    rescue NameError
-      ENV['CREATORHUB_DEMO_MODE'] == 'true'
-    end
-  }
-
+  
   public
 
-  def demo_mode?
-    # Handle case where demo_mode column doesn't exist yet (migration not applied)
-    return false unless respond_to?(:demo_mode) && has_attribute?(:demo_mode)
-    !!self.demo_mode
-  end
-
+  
   private
-  def seed_demo_data
-    Rails.logger.info "🌱 Seeding demo data for user ##{id}"
-    seed_file = Rails.root.join('db', 'seeds', 'demo_youtube_data.rb')
-    load(seed_file) if File.exist?(seed_file)
-  rescue => e
-    Rails.logger.error "Error seeding demo data: #{e.message}"
-  end
+  
 end
