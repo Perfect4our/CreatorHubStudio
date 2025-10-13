@@ -1,10 +1,9 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
-# encoding: UTF-8
 
 # Production credential bypass for database operations
 if ENV['RAILS_ENV'] == 'production' && (ARGV.include?('db:prepare') || ARGV.include?('db:migrate') || ARGV.include?('db:setup'))
-  puts "🔧 Production DB operation: bypassing credentials system"
+  puts "[Production DB] Bypassing credentials system"
   
   # Set a temporary master key to prevent decryption attempts
   ENV['RAILS_MASTER_KEY'] = 'temporary_bypass_key_for_db_operations_only'
@@ -14,9 +13,9 @@ if ENV['RAILS_ENV'] == 'production' && (ARGV.include?('db:prepare') || ARGV.incl
   missing_vars = required_vars.select { |var| ENV[var].nil? || ENV[var].empty? }
   
   if missing_vars.any?
-    puts "⚠️  Missing required environment variables: #{missing_vars.join(', ')}"
-    puts "⚠️  Please set SECRET_KEY_BASE in Heroku config vars"
-    puts "   Generate one with: rails secret"
+    puts "[Warning] Missing required environment variables: #{missing_vars.join(', ')}"
+    puts "[Warning] Please set SECRET_KEY_BASE in Heroku config vars"
+    puts "Generate one with: rails secret"
     exit 1
   end
 end
