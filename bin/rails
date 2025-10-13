@@ -1,4 +1,6 @@
 #!/usr/bin/env ruby
+# frozen_string_literal: true
+# encoding: UTF-8
 
 # Production credential bypass for database operations
 if ENV['RAILS_ENV'] == 'production' && (ARGV.include?('db:prepare') || ARGV.include?('db:migrate') || ARGV.include?('db:setup'))
