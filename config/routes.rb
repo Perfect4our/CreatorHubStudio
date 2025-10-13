@@ -204,6 +204,8 @@ Rails.application.routes.draw do
   # Pages
   get "privacy", to: "pages#privacy"
   get "terms", to: "pages#terms"
+  get "posthog_test", to: "pages#posthog_test"
+  get "button_test", to: "pages#button_test"
 
   if Rails.env.development?
     namespace :admin do

@@ -94,6 +94,9 @@ class DailyStatTest < ActiveSupport::TestCase
   end
 
   test "should calculate total views" do
+    # Clear existing fixtures to test in isolation
+    DailyStat.delete_all
+    
     # Create multiple daily stats
     DailyStat.create!(
       subscription: @subscription,
@@ -117,6 +120,9 @@ class DailyStatTest < ActiveSupport::TestCase
   end
 
   test "should get latest followers" do
+    # Clear existing fixtures to test in isolation
+    DailyStat.delete_all
+    
     # Create multiple daily stats with increasing follower counts
     DailyStat.create!(
       subscription: @subscription,
