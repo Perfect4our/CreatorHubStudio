@@ -21,7 +21,7 @@
       </h1>
       <p class="text-muted mb-0">Real-time insights and performance metrics</p>
       <div class="mt-2">
-        <div class="alert alert-info border-0 py-2 px-3" style="font-size: 0.85rem;">
+        <div class="alert alert-info border-0 py-2 px-3 alert-small">
           <i class="fas fa-info-circle me-1"></i>
           <strong>Data Sources:</strong> User metrics, subscription data, and "Online Now" counter are real. 
           Page performance uses estimates based on actual user behavior. PostHog events reflect your live analytics tracking.
@@ -240,22 +240,22 @@
               <% @top_pages_data.each_with_index do |page, index| %>
                 <div class="page-item d-flex align-items-center mb-3 p-3 bg-light rounded">
                   <div class="page-rank me-3">
-                    <span class="badge bg-primary rounded-circle" style="width: 30px; height: 30px; display: flex; align-items: center; justify-content: center;">
+                    <span class="badge bg-primary rounded-circle badge-circle">
                       <%= index + 1 %>
                     </span>
                   </div>
                   <div class="page-info flex-grow-1">
-                    <div class="page-title fw-bold text-dark"><%= page&.dig(:title) %></div>
-                    <div class="page-path text-muted small"><%= page&.dig(:path) %></div>
+                    <div class="page-title fw-bold text-dark"><%= page[:title] %></div>
+                    <div class="page-path text-muted small"><%= page[:path] %></div>
                   </div>
                   <div class="page-metrics text-end">
-                    <div class="page-views fw-bold text-primary"><%= number_with_delimiter(page&.dig(:views)) %> views</div>
+                    <div class="page-views fw-bold text-primary"><%= number_with_delimiter(page[:views]) %> views</div>
                     <div class="page-stats small text-muted">
-                      <%= page&.dig(:unique_visitors) %> unique • <%= page&.dig(:avg_time) %> avg time
+                      <%= page[:unique_visitors] %> unique • <%= page[:avg_time] %> avg time
                     </div>
                     <div class="bounce-rate small">
-                      <span class="badge bg-<%= page&.dig(:bounce_rate) > 50 ? 'warning' : 'success' %>">
-                        <%= page&.dig(:bounce_rate) %>% bounce
+                      <span class="badge bg-<%= page[:bounce_rate] > 50 ? 'warning' : 'success' %>">
+                        <%= page[:bounce_rate] %>% bounce
                       </span>
                     </div>
                   </div>
@@ -412,11 +412,11 @@
                 <div class="event-item">
                   <div class="event-rank"><%= index + 1 %></div>
                   <div class="event-info">
-                    <div class="event-name"><%= event&.dig(:event)&.humanize %></div>
-                    <div class="event-count"><%= number_with_delimiter(event&.dig(:count)) %> events</div>
+                    <div class="event-name"><%= event[:event].humanize %></div>
+                    <div class="event-count"><%= number_with_delimiter(event[:count]) %> events</div>
                   </div>
                   <div class="event-bar">
-                    <div class="event-fill" style="width: <%= (event&.dig(:count).to_f / @posthog_top_events.first&.dig(:count)) * 100 %>%"></div>
+                    <div class="event-fill" data-width="<%= (event[:count].to_f / @posthog_top_events.first[:count]) * 100 %>"></div>
                   </div>
                 </div>
               <% end %>
@@ -445,19 +445,19 @@
             <div class="conversion-metrics">
               <div class="conversion-item">
                 <div class="conversion-label">Pricing → Signup</div>
-                <div class="conversion-rate"><%= @posthog_conversion_data&.dig(:pricing_to_signup) %>%</div>
+                <div class="conversion-rate"><%= @posthog_conversion_data[:pricing_to_signup] %>%</div>
               </div>
               <div class="conversion-item">
                 <div class="conversion-label">Signup → Trial</div>
-                <div class="conversion-rate"><%= @posthog_conversion_data&.dig(:signup_to_trial) %>%</div>
+                <div class="conversion-rate"><%= @posthog_conversion_data[:signup_to_trial] %>%</div>
               </div>
               <div class="conversion-item">
                 <div class="conversion-label">Trial → Paid</div>
-                <div class="conversion-rate"><%= @posthog_conversion_data&.dig(:trial_to_paid) %>%</div>
+                <div class="conversion-rate"><%= @posthog_conversion_data[:trial_to_paid] %>%</div>
               </div>
               <div class="conversion-item highlight">
                 <div class="conversion-label">Overall Conversion</div>
-                <div class="conversion-rate"><%= @posthog_conversion_data&.dig(:overall_conversion) %>%</div>
+                <div class="conversion-rate"><%= @posthog_conversion_data[:overall_conversion] %>%</div>
               </div>
             </div>
           <% end %>
@@ -493,8 +493,8 @@
             <div class="activity-feed">
               <% @recent_activity.each do |activity| %>
                 <div class="activity-item">
-                  <div class="activity-icon activity-<%= activity&.dig(:type) %>">
-                    <% case activity&.dig(:type) %>
+                  <div class="activity-icon activity-<%= activity[:type] %>">
+                    <% case activity[:type] %>
                     <% when 'signup' %>
                       <i class="fas fa-user-plus"></i>
                     <% when 'subscription' %>
@@ -504,9 +504,9 @@
                     <% end %>
                   </div>
                   <div class="activity-content">
-                    <div class="activity-description"><%= activity&.dig(:description) %></div>
-                    <div class="activity-user"><%= activity&.dig(:user) %></div>
-                    <div class="activity-time"><%= time_ago_in_words(activity&.dig(:timestamp)) %> ago</div>
+                    <div class="activity-description"><%= activity[:description] %></div>
+                    <div class="activity-user"><%= activity[:user] %></div>
+                    <div class="activity-time"><%= time_ago_in_words(activity[:timestamp]) %> ago</div>
                   </div>
                 </div>
               <% end %>
@@ -550,27 +550,27 @@
                 </thead>
                 <tbody>
                   <% @subscription_users.each do |user| %>
-                    <tr id="user-row-<%= user&.dig(:id) %>">
+                    <tr id="user-row-<%= user[:id] %>">
                       <td>
                         <div class="d-flex align-items-center">
                           <div class="user-avatar me-3">
                             <div class="avatar-circle bg-primary text-white">
-                              <%= user&.dig(:email)&.first&.upcase %>
+                              <%= user[:email].first.upcase %>
                             </div>
                           </div>
                           <div>
-                            <div class="fw-bold text-dark"><%= user&.dig(:name) %></div>
-                            <div class="text-muted small"><%= user&.dig(:email) %></div>
+                            <div class="fw-bold text-dark"><%= user[:name] %></div>
+                            <div class="text-muted small"><%= user[:email] %></div>
                           </div>
                         </div>
                       </td>
                       <td>
                         <span class="badge bg-info text-dark">
-                          <%= user&.dig(:plan) %>
+                          <%= user[:plan] %>
                         </span>
                       </td>
                       <td>
-                        <% if user&.dig(:cancel_at_period_end) %>
+                        <% if user[:cancel_at_period_end] %>
                           <span class="badge bg-warning text-dark">
                             <i class="fas fa-exclamation-triangle me-1"></i>
                             Canceling
@@ -583,16 +583,16 @@
                         <% end %>
                       </td>
                       <td>
-                        <span class="text-dark fw-medium"><%= user&.dig(:expires_at) %></span>
+                        <span class="text-dark fw-medium"><%= user[:expires_at] %></span>
                       </td>
                       <td>
-                        <span class="text-muted"><%= user&.dig(:created_at)&.strftime('%B %d, %Y') %></span>
+                        <span class="text-muted"><%= user[:created_at].strftime('%B %d, %Y') %></span>
                       </td>
                       <td class="text-end">
-                        <% unless user&.dig(:cancel_at_period_end) %>
+                        <% unless user[:cancel_at_period_end] %>
                           <button class="btn btn-outline-danger btn-sm cancel-subscription-btn" 
-                                  data-user-id="<%= user&.dig(:id) %>"
-                                  data-user-email="<%= user&.dig(:email) %>"
+                                  data-user-id="<%= user[:id] %>"
+                                  data-user-email="<%= user[:email] %>"
                                   title="Cancel subscription">
                             <i class="fas fa-times"></i>
                           </button>
@@ -927,7 +927,7 @@
 }
 </style>
 
-<script>
+<script nonce="<%= content_security_policy_nonce %>">
 document.addEventListener('DOMContentLoaded', function() {
   // Real-time user count updates
   function updateRealtimeCount() {
@@ -947,22 +947,7 @@ document.addEventListener('DOMContentLoaded', function() {
   }
   
   // Update every 30 seconds for real-time feel without overwhelming server
-  window.adminAnalyticsInterval = setInterval(updateRealtimeCount, 30000);
-  
-  // Clear interval when page is hidden or unloaded to prevent memory leaks
-  document.addEventListener('visibilitychange', function() {
-    if (document.hidden && window.adminAnalyticsInterval) {
-      clearInterval(window.adminAnalyticsInterval);
-    } else if (!document.hidden && !window.adminAnalyticsInterval) {
-      window.adminAnalyticsInterval = setInterval(updateRealtimeCount, 30000);
-    }
-  });
-  
-  window.addEventListener('beforeunload', function() {
-    if (window.adminAnalyticsInterval) {
-      clearInterval(window.adminAnalyticsInterval);
-    }
-  });
+  setInterval(updateRealtimeCount, 30000);
 
   // Subscription cancellation functionality
   document.querySelectorAll('.cancel-subscription-btn').forEach(button => {

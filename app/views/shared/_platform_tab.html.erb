@@ -119,8 +119,8 @@
                       <td><%= number_with_delimiter(video.comment_count) %></td>
                       <td>
                         <div class="d-flex align-items-center">
-                          <div class="progress flex-grow-1" style="height: 6px; width: 60px;">
-                            <div class="progress-bar bg-success" role="progressbar" style="width: <%= [video.engagement_rate, 100].min %>%"></div>
+                          <div class="progress flex-grow-1 progress-small">
+                            <div class="progress-bar bg-success" role="progressbar" data-width="<%= [video.engagement_rate, 100].min %>"></div>
                           </div>
                           <span class="ms-2"><%= video.engagement_rate %>%</span>
                         </div>
@@ -219,7 +219,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="<%= content_security_policy_nonce %>">
   document.addEventListener('DOMContentLoaded', function() {
     // Toggle collapsible sections
     const insightsHeader = document.getElementById('<%= platform %>-insights-header');

@@ -1,100 +1,160 @@
-<main class="glass-home">
-  <!-- Floating ambient background elements -->
-  <div class="ambient-layer">
-    <div class="ambient-orb ambient-orb--primary"></div>
-    <div class="ambient-orb ambient-orb--secondary"></div>
-    <div class="ambient-orb ambient-orb--accent"></div>
-  </div>
+<%# Homepage for CreatorHub Studio - Enhanced Version %>
+<% content_for :title, "CreatorHub Studio - Multi-Platform Creator Analytics" %>
 
-  <!-- Hero Section -->
-  <section class="hero-section" data-controller="reveal magnetic-button">
-    <div class="hero-container">
-      <div class="hero-content">
-        <div class="hero-badge" data-controller="reveal">
-          <span class="badge-text">🚀 Join 10,000+ Successful Creators</span>
+<!-- Floating CTA Button -->
+<div id="floating-cta" class="floating-cta">
+  <% if user_signed_in? %>
+    <%= link_to dashboard_path, class: "btn btn-warning btn-floating",
+                data: { 
+                  analytics_track: "cta_clicked",
+                  analytics_location: "floating_cta",
+                  analytics_type: "dashboard_access"
+                } do %>
+      <i class="fas fa-chart-line me-2"></i>
+      Dashboard
+    <% end %>
+  <% else %>
+    <%= link_to new_user_registration_path, class: "btn btn-warning btn-floating",
+                data: { 
+                  analytics_track: "cta_clicked",
+                  analytics_location: "floating_cta",
+                  analytics_type: "signup_start"
+                } do %>
+      <i class="fas fa-rocket me-2"></i>
+      Start Free
+    <% end %>
+  <% end %>
 </div>
 
-        <h1 class="hero-title" data-controller="reveal">
-          <span class="title-gradient">Turn Your Content Into</span>
-          <br>
-          <span class="title-primary">Your Next Success Story</span>
+<!-- Recording Indicator (appears when recording starts) -->
+<div id="recording-indicator" class="recording-indicator">
+  <div class="recording-indicator-content">
+    <div class="recording-dot"></div>
+    <span class="recording-text">Session Recording Active</span>
+  </div>
+</div>
+
+<!-- Hero Section with Animated Background -->
+<section class="hero-section animated-hero-bg text-white py-20" data-section="hero">
+  <div class="container">
+    <div class="row align-items-center">
+      <div class="col-lg-6 text-center" data-animate="fade-in-left">
+        <h1 class="display-4 fw-bold mb-4">
+          Your Creator Dashboard<br>
+          <span class="text-warning">All Platforms, One View</span>
         </h1>
-        
-        <p class="hero-description" data-controller="reveal">
-          Finally, understand what makes your content work. Get personalized insights, 
-          discover your best posting times, and watch your audience grow with confidence.
+        <p class="lead mb-4">
+          Track, analyze, and grow your content across YouTube, TikTok, Instagram, Twitter, LinkedIn, and Twitch with real-time analytics and powerful insights.
         </p>
-        
-        <div class="hero-actions" data-controller="reveal">
-          <%= link_to new_user_registration_path, 
-              class: "btn btn--primary btn--magnetic", 
+        <div class="hero-buttons floating-hero-buttons">
+          <% if user_signed_in? %>
+            <%= link_to dashboard_path, class: "btn btn-warning btn-lg me-3 animated-btn",
                         data: { 
-                controller: "magnetic-button",
-                action: "mousemove->magnetic-button#onMove mouseleave->magnetic-button#onLeave click->magnetic-button#onClick"
+                          analytics_track: "cta_clicked",
+                          analytics_location: "hero_primary",
+                          analytics_type: "dashboard_access",
+                          action: "click->analytics#trackCTA"
                         } do %>
-            <span class="btn-text">Start Free Today</span>
-            <span class="btn-icon">→</span>
+              <i class="fas fa-chart-line me-2"></i>
+              Go to Dashboard
             <% end %>
-          
-          <%= link_to new_user_session_path, 
-              class: "btn btn--ghost", 
-              data: { controller: "magnetic-button" } do %>
-            <span class="btn-text">Welcome Back</span>
+          <% else %>
+            <%= link_to new_user_registration_path, class: "btn btn-warning btn-lg me-3 animated-btn",
+                        data: { 
+                          analytics_track: "cta_clicked",
+                          analytics_location: "hero_primary",
+                          analytics_type: "signup_start",
+                          action: "click->analytics#trackCTA"
+                        } do %>
+              <i class="fas fa-rocket me-2"></i>
+              Get Started Free
+            <% end %>
+            <%= link_to new_user_session_path, class: "btn btn-outline-light btn-lg animated-btn",
+                        data: { 
+                          analytics_track: "cta_clicked",
+                          analytics_location: "hero_secondary",
+                          analytics_type: "signin_start",
+                          action: "click->analytics#trackCTA"
+                        } do %>
+              <i class="fas fa-sign-in-alt me-2"></i>
+              Sign In
+            <% end %>
           <% end %>
         </div>
-      </div>
-      
-      <div class="hero-visual" data-controller="reveal tilt">
-        <div class="glass-panel glass-panel--hero">
-          <div class="panel-header">
-            <div class="panel-dots">
-              <span class="dot dot--red"></span>
-              <span class="dot dot--yellow"></span>
-              <span class="dot dot--green"></span>
-            </div>
-            <span class="panel-title">CreatorHub Studio</span>
+        <% unless user_signed_in? %>
+          <div class="hero-features text-center mt-4">
+            <p class="text-white-75 mb-0">
+              <i class="fas fa-check me-2"></i>Free forever
+              <span class="mx-3">•</span>
+              <i class="fas fa-shield-alt me-2"></i>No credit card
+              <span class="mx-3">•</span>
+              <i class="fas fa-bolt me-2"></i>2-min setup
+            </p>
           </div>
-          
-          <div class="panel-content">
-            <div class="metric-grid">
-              <div class="metric-card">
-                <div class="metric-label">📹 Total Views</div>
-                <div class="metric-value" data-controller="countup" data-countup-to-value="2400000">0</div>
-                <div class="metric-trend">↗ +12.3% this month</div>
+        <% end %>
+      </div>
+      <div class="col-lg-6" data-animate="fade-in-right">
+        <div class="hero-demo-container">
+          <!-- Animated Demo Video/Animation -->
+          <div class="demo-animation-container">
+          <div class="dashboard-preview bg-white rounded-lg shadow-lg p-4">
+              <div class="demo-header mb-3">
+                <div class="d-flex align-items-center">
+                  <div class="demo-profile-pic"></div>
+                  <div class="ms-2">
+                    <h6 class="mb-0 text-dark">Creator Dashboard</h6>
+                    <small class="text-muted">Real-time analytics</small>
+                  </div>
+                  <div class="ms-auto">
+                    <div class="live-indicator-demo">
+                      <span class="live-dot"></span>
+                      <small class="text-success fw-bold">LIVE</small>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <div class="metric-card">
-                <div class="metric-label">👥 Subscribers</div>
-                <div class="metric-value" data-controller="countup" data-countup-to-value="156000">0</div>
-                <div class="metric-trend">↗ +8.7% this month</div>
+            <div class="row g-3">
+              <div class="col-6">
+                  <div class="metric-card bg-danger text-white rounded p-3 animated-metric" data-count="1200000">
+                  <i class="fab fa-youtube fa-2x mb-2"></i>
+                    <h4 class="counter">1.2M</h4>
+                  <small>YouTube Views</small>
+                </div>
               </div>
-              <div class="metric-card">
-                <div class="metric-label">💬 Engagement Rate</div>
-                <div class="metric-value" data-controller="countup" data-countup-format-value="percentage" data-countup-to-value="9.8">0%</div>
-                <div class="metric-trend">↗ +2.1% this month</div>
+              <div class="col-6">
+                  <div class="metric-card bg-dark text-white rounded p-3 animated-metric" data-count="850000">
+                  <i class="fab fa-tiktok fa-2x mb-2"></i>
+                    <h4 class="counter">850K</h4>
+                  <small>TikTok Views</small>
+                </div>
               </div>
-              <div class="metric-card">
-                <div class="metric-label">💰 Monthly Revenue</div>
-                <div class="metric-value" data-controller="countup" data-countup-format-value="currency" data-countup-to-value="28500">$0</div>
-                <div class="metric-trend">↗ +15.4% this month</div>
+              <div class="col-6">
+                  <div class="metric-card bg-primary text-white rounded p-3 animated-metric" data-count="45300">
+                  <i class="fab fa-twitter fa-2x mb-2"></i>
+                    <h4 class="counter">45.3K</h4>
+                  <small>Twitter Followers</small>
+                </div>
+              </div>
+              <div class="col-6">
+                  <div class="metric-card bg-info text-white rounded p-3 animated-metric" data-count="12800">
+                  <i class="fab fa-linkedin fa-2x mb-2"></i>
+                    <h4 class="counter">12.8K</h4>
+                  <small>LinkedIn Connections</small>
+                  </div>
+                </div>
+              </div>
+              <!-- Mini Chart Animation -->
+              <div class="demo-chart mt-3">
+                <div class="chart-bars">
+                  <div class="chart-bar" data-delay="0.1s" data-height="60%"></div>
+                  <div class="chart-bar" data-delay="0.2s" data-height="80%"></div>
+                  <div class="chart-bar" data-delay="0.3s" data-height="45%"></div>
+                  <div class="chart-bar" data-delay="0.4s" data-height="90%"></div>
+                  <div class="chart-bar" data-delay="0.5s" data-height="75%"></div>
+                  <div class="chart-bar" data-delay="0.6s" data-height="95%"></div>
+                </div>
               </div>
             </div>
-            
-            <div class="activity-feed">
-              <div class="activity-item">
-                <div class="activity-icon">📈</div>
-                <div class="activity-text">YouTube video gained 12K views</div>
-                <div class="activity-time">2m ago</div>
-              </div>
-              <div class="activity-item">
-                <div class="activity-icon">🎯</div>
-                <div class="activity-text">TikTok engagement up 34%</div>
-                <div class="activity-time">5m ago</div>
-              </div>
-              <div class="activity-item">
-                <div class="activity-icon">✨</div>
-                <div class="activity-text">New subscriber milestone reached</div>
-                <div class="activity-time">8m ago</div>
-              </div>
           </div>
         </div>
       </div>
@@ -102,244 +162,603 @@
   </div>
 </section>
 
-  <!-- Stats Section -->
-  <section class="stats-section" data-controller="reveal">
-    <div class="stats-container">
-      <div class="stats-grid">
-        <div class="stat-card glass-card" data-controller="reveal tilt">
-          <div class="stat-icon">👥</div>
-          <div class="stat-value" data-controller="countup" data-countup-to-value="50000" data-countup-suffix="+">0</div>
-          <div class="stat-label">Active Creators</div>
+<!-- Platform Integrations -->
+<section class="platforms-section py-16 bg-light" data-animate="fade-in-up">
+  <div class="container">
+    <div class="row">
+      <div class="col-lg-12 text-center mb-12">
+        <h2 class="display-5 fw-bold mb-4">Supported Platforms</h2>
+        <p class="lead text-muted">Connect all your social media accounts and get unified analytics</p>
+      </div>
+    </div>
+    <div class="row justify-content-center">
+      <div class="col-lg-10">
+        <div class="platform-grid row g-4">
+          <div class="col-md-4 col-sm-6" data-animate="slide-up" data-delay="0.1s">
+            <div class="platform-card text-center p-4 bg-white rounded-lg shadow-sm h-100 hover-lift">
+              <i class="fab fa-youtube fa-3x text-danger mb-3 hover-pop"></i>
+              <h5>YouTube</h5>
+              <p class="text-muted">Advanced YouTube Analytics API integration with real-time subscriber counts, video performance, and revenue tracking.</p>
+            </div>
+          </div>
+          <div class="col-md-4 col-sm-6" data-animate="slide-up" data-delay="0.2s">
+            <div class="platform-card text-center p-4 bg-white rounded-lg shadow-sm h-100 hover-lift">
+              <i class="fab fa-tiktok fa-3x text-dark mb-3 hover-pop"></i>
+              <h5>TikTok</h5>
+              <p class="text-muted">Track viral videos, engagement rates, and follower growth with TikTok's creator tools integration.</p>
+            </div>
+          </div>
+          <div class="col-md-4 col-sm-6" data-animate="slide-up" data-delay="0.3s">
+            <div class="platform-card text-center p-4 bg-white rounded-lg shadow-sm h-100 hover-lift">
+              <i class="fab fa-instagram fa-3x text-info mb-3 hover-pop"></i>
+              <h5>Instagram</h5>
+              <p class="text-muted">Monitor posts, stories, and reels performance with detailed audience insights and engagement metrics.</p>
+            </div>
+          </div>
+          <div class="col-md-4 col-sm-6" data-animate="slide-up" data-delay="0.4s">
+            <div class="platform-card text-center p-4 bg-white rounded-lg shadow-sm h-100 hover-lift">
+              <i class="fab fa-twitter fa-3x text-primary mb-3 hover-pop"></i>
+              <h5>Twitter</h5>
+              <p class="text-muted">Analyze tweet performance, follower growth, and engagement trends across your Twitter presence.</p>
+            </div>
+          </div>
+          <div class="col-md-4 col-sm-6" data-animate="slide-up" data-delay="0.5s">
+            <div class="platform-card text-center p-4 bg-white rounded-lg shadow-sm h-100 hover-lift">
+              <i class="fab fa-linkedin fa-3x text-primary mb-3 hover-pop"></i>
+              <h5>LinkedIn</h5>
+              <p class="text-muted">Professional network insights including post reach, connection growth, and industry engagement.</p>
+            </div>
+          </div>
+          <div class="col-md-4 col-sm-6" data-animate="slide-up" data-delay="0.6s">
+            <div class="platform-card text-center p-4 bg-white rounded-lg shadow-sm h-100 hover-lift">
+              <i class="fab fa-twitch fa-3x text-purple mb-3 hover-pop"></i>
+              <h5>Twitch</h5>
+              <p class="text-muted">Stream analytics, viewer engagement, subscriber tracking, and chat analysis for live content.</p>
+            </div>
+          </div>
         </div>
-        
-        <div class="stat-card glass-card" data-controller="reveal tilt">
-          <div class="stat-icon">📊</div>
-          <div class="stat-value" data-controller="countup" data-countup-to-value="1200000000">0</div>
-          <div class="stat-label">Data Points Analyzed</div>
-        </div>
-        
-        <div class="stat-card glass-card" data-controller="reveal tilt">
-          <div class="stat-icon">⚡</div>
-          <div class="stat-value" data-controller="countup" data-countup-to-value="24" data-countup-suffix="/7">0</div>
-          <div class="stat-label">Hours Monitoring</div>
-        </div>
-        
-        <div class="stat-card glass-card" data-controller="reveal tilt">
-          <div class="stat-icon">🔒</div>
-          <div class="stat-value" data-controller="countup" data-countup-to-value="99.9" data-countup-format-value="percentage">0</div>
-          <div class="stat-label">Uptime Guarantee</div>
-        </div>
+      </div>
     </div>
   </div>
 </section>
 
-  <!-- Platforms Section -->
-  <section class="platforms-section platforms-section-root" data-controller="reveal">
-    <div class="section-container">
-      <div class="section-header">
-        <h2 class="section-title" data-controller="reveal">
-          <span class="title-accent">Your Content,</span> Everywhere
-        </h2>
-        <p class="section-description" data-controller="reveal">
-          Whether you're on YouTube, TikTok, Instagram, or beyond - we've got you covered. 
-          Connect once, understand everything.
-        </p>
-      </div>
-      
-      <div class="platforms-grid">
-        <% [
-          { name: 'YouTube', icon: 'youtube', color: '#FF0000', users: '2B+' },
-          { name: 'TikTok', icon: 'tiktok', color: '#FE2C55', users: '1B+' },
-          { name: 'Instagram', icon: 'instagram', color: '#E4405F', users: '1.4B+' },
-          { name: 'Twitter', icon: 'twitter', color: '#1DA1F2', users: '450M+' },
-          { name: 'LinkedIn', icon: 'linkedin', color: '#0A66C2', users: '900M+' },
-          { name: 'Twitch', icon: 'twitch', color: '#9146FF', users: '140M+' }
-        ].each do |platform| %>
-          <div class="platform-card glass-card" 
-               data-controller="reveal tilt magnetic-button"
-               data-action="mousemove->tilt#onMove mouseleave->tilt#off mousemove->magnetic-button#onMove mouseleave->magnetic-button#onLeave">
-            <div class="platform-icon" style="background: <%= platform[:color] %>15;">
-              <svg class="platform-logo <%= platform[:icon] %>" viewBox="0 0 24 24" fill="currentColor">
-                <% case platform[:icon] 
-                   when 'youtube' %>
-                  <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
-                <% when 'tiktok' %>
-                  <path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/>
-                <% when 'instagram' %>
-                  <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/>
-                <% when 'twitter' %>
-                  <path d="M23.953 4.57a10 10 0 01-2.825.775 4.958 4.958 0 002.163-2.723c-.951.555-2.005.959-3.127 1.184a4.92 4.92 0 00-8.384 4.482C7.69 8.095 4.067 6.13 1.64 3.162a4.822 4.822 0 00-.666 2.475c0 1.71.87 3.213 2.188 4.096a4.904 4.904 0 01-2.228-.616v.06a4.923 4.923 0 003.946 4.827 4.996 4.996 0 01-2.212.085 4.936 4.936 0 004.604 3.417 9.867 9.867 0 01-6.102 2.105c-.39 0-.779-.023-1.17-.067a13.995 13.995 0 007.557 2.209c9.053 0 13.998-7.496 13.998-13.985 0-.21 0-.42-.015-.63A9.935 9.935 0 0024 4.59z"/>
-                <% when 'linkedin' %>
-                  <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
-                <% when 'twitch' %>
-                  <path d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z"/>
-                <% end %>
-              </svg>
-            </div>
-            <div class="platform-info">
-              <h3 class="platform-name"><%= platform[:name] %></h3>
-              <p class="platform-users"><%= platform[:users] %> users</p>
-              <p class="platform-description">Deep integration and real-time insights</p>
-            </div>
-            <div class="platform-status">
-              <span class="status-dot"></span>
-              <span class="status-text">Connected</span>
-            </div>
-          </div>
-        <% end %>
+<!-- How It Works Section -->
+<section class="how-it-works-section py-16" data-animate="fade-in-up">
+  <div class="container">
+    <div class="row">
+      <div class="col-lg-12 text-center mb-12">
+        <h2 class="display-5 fw-bold mb-4">How CreatorHub Works</h2>
+        <p class="lead text-muted">Get started in minutes and see your content performance like never before</p>
       </div>
     </div>
-    
-    <!-- Constellation animation container -->
-    <div class="ambient-constellation-container" aria-hidden="true" data-controller="constellation"></div>
-  </section>
+    <div class="row g-4">
+      <div class="col-lg-3 col-md-6" data-animate="slide-up" data-delay="0.1s">
+        <div class="how-it-works-card text-center p-4 h-100">
+          <div class="step-number">1</div>
+          <div class="step-animation connect-animation mb-3">
+            <i class="fas fa-plug fa-3x text-primary"></i>
+            <div class="connection-line"></div>
+            <i class="fab fa-youtube fa-2x text-danger"></i>
+          </div>
+          <h5>Connect Your Accounts</h5>
+          <p class="text-muted">Securely link your social media accounts with just a few clicks. We support all major platforms.</p>
+        </div>
+      </div>
+      <div class="col-lg-3 col-md-6" data-animate="slide-up" data-delay="0.2s">
+        <div class="how-it-works-card text-center p-4 h-100">
+          <div class="step-number">2</div>
+          <div class="step-animation analytics-animation mb-3">
+            <i class="fas fa-chart-line fa-3x text-success"></i>
+            <div class="pulse-ring"></div>
+          </div>
+          <h5>Track Real-Time Analytics</h5>
+          <p class="text-muted">Watch your views, followers, and engagement update live across all platforms in one unified dashboard.</p>
+        </div>
+      </div>
+      <div class="col-lg-3 col-md-6" data-animate="slide-up" data-delay="0.3s">
+        <div class="how-it-works-card text-center p-4 h-100">
+          <div class="step-number">3</div>
+          <div class="step-animation insights-animation mb-3">
+            <i class="fas fa-lightbulb fa-3x text-warning"></i>
+            <div class="sparkle sparkle-1"></div>
+            <div class="sparkle sparkle-2"></div>
+            <div class="sparkle sparkle-3"></div>
+          </div>
+          <h5>Get AI Insights</h5>
+          <p class="text-muted">Receive personalized recommendations and insights to optimize your content strategy and grow faster.</p>
+        </div>
+      </div>
+      <div class="col-lg-3 col-md-6" data-animate="slide-up" data-delay="0.4s">
+        <div class="how-it-works-card text-center p-4 h-100">
+          <div class="step-number">4</div>
+          <div class="step-animation export-animation mb-3">
+            <i class="fas fa-download fa-3x text-info"></i>
+            <div class="download-arrow"></div>
+          </div>
+          <h5>Export Professional Reports</h5>
+          <p class="text-muted">Generate beautiful, branded reports for clients, sponsors, or personal tracking with one click.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
 
-  <!-- Features Section -->
-  <section class="features-section" data-controller="reveal">
-    <div class="section-container">
-      <div class="section-header">
-        <h2 class="section-title" data-controller="reveal">
-          Your Success <span class="title-accent">Made Simple</span>
-        </h2>
-        <p class="section-description" data-controller="reveal">
-          We've made growing your channel as straightforward as possible. Here's how we help 
-          you turn insights into results, step by step.
-        </p>
-      </div>
-      
-      <div class="features-grid">
-        <% [
-          { 
-            title: 'Connect in Seconds', 
-            description: 'Link your social accounts safely and securely. No complex setup, just one click and you&apos;re ready to go.',
-            icon: 'link',
-            step: '01',
-            color: '#0ea5e9'
-          },
-          { 
-            title: 'See What\'s Working', 
-            description: 'Watch your content performance in real-time. Finally understand which posts drive engagement and growth.',
-            icon: 'analytics',
-            step: '02',
-            color: '#22c55e'
-          },
-          { 
-            title: 'Get Smart Recommendations', 
-            description: 'Our AI learns from your best content and suggests when, what, and how to post for maximum impact.',
-            icon: 'brain',
-            step: '03',
-            color: '#14b8a6'
-          },
-          { 
-            title: 'Share Your Success', 
-            description: 'Create stunning reports that showcase your growth to clients, sponsors, or just celebrate your wins.',
-            icon: 'export',
-            step: '04',
-            color: '#06b6d4'
-          }
-        ].each do |feature| %>
-          <div class="feature-card glass-card" 
-               data-controller="reveal tilt magnetic-button"
-               data-action="mousemove->tilt#onMove mouseleave->tilt#off mousemove->magnetic-button#onMove mouseleave->magnetic-button#onLeave">
-            <div class="feature-step">
-              <%= feature[:step] %>
-            </div>
-            <div class="feature-icon">
-              <svg class="feature-icon-svg" viewBox="0 0 24 24" fill="<%= feature[:color] %>" style="color: <%= feature[:color] %>;">
-                <% case feature[:icon] 
-                   when 'link' %>
-                  <!-- Professional Network Connection Icon -->
-                  <circle cx="7" cy="7" r="4" fill="none" stroke="currentColor" stroke-width="2"/>
-                  <circle cx="17" cy="7" r="4" fill="none" stroke="currentColor" stroke-width="2"/>
-                  <circle cx="7" cy="17" r="4" fill="none" stroke="currentColor" stroke-width="2"/>
-                  <circle cx="17" cy="17" r="4" fill="none" stroke="currentColor" stroke-width="2"/>
-                  <path d="M10.5 9.5L13.5 11.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                  <path d="M13.5 9.5L10.5 11.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                  <path d="M10.5 14.5L13.5 12.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                  <circle cx="7" cy="7" r="1.5" fill="currentColor"/>
-                  <circle cx="17" cy="7" r="1.5" fill="currentColor"/>
-                  <circle cx="7" cy="17" r="1.5" fill="currentColor"/>
-                  <circle cx="17" cy="17" r="1.5" fill="currentColor"/>
-                <% when 'analytics' %>
-                  <!-- Modern Analytics Dashboard -->
-                  <rect x="2" y="3" width="20" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
-                  <rect x="2" y="3" width="20" height="4" fill="currentColor" opacity="0.1"/>
-                  <circle cx="5" cy="5" r="0.5" fill="currentColor"/>
-                  <circle cx="7" cy="5" r="0.5" fill="currentColor"/>
-                  <circle cx="9" cy="5" r="0.5" fill="currentColor"/>
-                  <rect x="5" y="10" width="2" height="6" fill="currentColor" opacity="0.7"/>
-                  <rect x="8" y="12" width="2" height="4" fill="currentColor" opacity="0.7"/>
-                  <rect x="11" y="9" width="2" height="7" fill="currentColor" opacity="0.7"/>
-                  <rect x="14" y="11" width="2" height="5" fill="currentColor" opacity="0.7"/>
-                  <rect x="17" y="8" width="2" height="8" fill="currentColor"/>
-                  <path d="M6 14L9 12L12 10L15 13L18 9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-                <% when 'brain' %>
-                  <!-- Modern AI Lightbulb -->
-                  <path d="M12 2C8.5 2 6 4.5 6 8C6 10.5 7.5 12.5 9.5 13.5V16C9.5 17.1 10.4 18 11.5 18H12.5C13.6 18 14.5 17.1 14.5 16V13.5C16.5 12.5 18 10.5 18 8C18 4.5 15.5 2 12 2Z" fill="none" stroke="currentColor" stroke-width="2"/>
-                  <path d="M10 19H14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                  <path d="M10.5 21H13.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                  <circle cx="10" cy="8" r="1" fill="currentColor"/>
-                  <circle cx="14" cy="8" r="1" fill="currentColor"/>
-                  <circle cx="12" cy="10" r="0.8" fill="currentColor"/>
-                  <path d="M10 8L12 10L14 8" stroke="currentColor" stroke-width="1" opacity="0.6"/>
-                  <path d="M8 4L9 3M16 4L15 3M4 8H3M21 8H20M6 18L5 19M18 18L19 19" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-                <% when 'export' %>
-                  <!-- Professional Export/Share -->
-                  <rect x="3" y="3" width="12" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
-                  <path d="M8 3V1C8 0.4 8.4 0 9 0H21C21.6 0 22 0.4 22 1V15C22 15.6 21.6 16 21 16H19" stroke="currentColor" stroke-width="2" fill="none"/>
-                  <path d="M16 6L20 10L16 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-                  <path d="M12 10H20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                  <rect x="5" y="6" width="6" height="1" fill="currentColor" opacity="0.3"/>
-                  <rect x="5" y="8" width="4" height="1" fill="currentColor" opacity="0.3"/>
-                  <rect x="5" y="10" width="5" height="1" fill="currentColor" opacity="0.3"/>
-                  <rect x="5" y="12" width="3" height="1" fill="currentColor" opacity="0.3"/>
-                <% end %>
-              </svg>
-            </div>
-            <h3 class="feature-title"><%= feature[:title] %></h3>
-            <p class="feature-description"><%= feature[:description] %></p>
-          </div>
-        <% end %>
+<!-- Features Section -->
+<section class="features-section py-16 bg-light" data-animate="fade-in-up">
+  <div class="container">
+    <div class="row">
+      <div class="col-lg-12 text-center mb-12">
+        <h2 class="display-5 fw-bold mb-4">Powerful Features</h2>
+        <p class="lead text-muted">Everything you need to understand and grow your audience</p>
       </div>
     </div>
-  </section>
+    <div class="row g-4">
+      <div class="col-lg-4" data-animate="slide-up" data-delay="0.1s">
+        <div class="feature-card p-4 h-100 hover-lift">
+          <div class="feature-icon mb-3">
+            <i class="fas fa-chart-line fa-3x text-primary hover-pop"></i>
+          </div>
+          <h4>Real-Time Analytics</h4>
+          <p class="text-muted">Get instant updates on your content performance with live data from all connected platforms.</p>
+        </div>
+      </div>
+      <div class="col-lg-4" data-animate="slide-up" data-delay="0.2s">
+        <div class="feature-card p-4 h-100 hover-lift">
+          <div class="feature-icon mb-3">
+            <i class="fas fa-lightbulb fa-3x text-warning hover-pop"></i>
+          </div>
+          <h4>Smart Insights</h4>
+          <p class="text-muted">AI-powered recommendations to help you optimize your content strategy and grow your audience.</p>
+        </div>
+      </div>
+      <div class="col-lg-4" data-animate="slide-up" data-delay="0.3s">
+        <div class="feature-card p-4 h-100 hover-lift">
+          <div class="feature-icon mb-3">
+            <i class="fas fa-history fa-3x text-success hover-pop"></i>
+          </div>
+          <h4>Historical Tracking</h4>
+          <p class="text-muted">Track your growth over time with detailed historical data and trend analysis.</p>
+        </div>
+      </div>
+      <div class="col-lg-4" data-animate="slide-up" data-delay="0.4s">
+        <div class="feature-card p-4 h-100 hover-lift">
+          <div class="feature-icon mb-3">
+            <i class="fas fa-users fa-3x text-info hover-pop"></i>
+          </div>
+          <h4>Audience Demographics</h4>
+          <p class="text-muted">Understand your audience with detailed demographic insights and engagement patterns.</p>
+        </div>
+      </div>
+      <div class="col-lg-4" data-animate="slide-up" data-delay="0.5s">
+        <div class="feature-card p-4 h-100 hover-lift">
+          <div class="feature-icon mb-3">
+            <i class="fas fa-download fa-3x text-secondary hover-pop"></i>
+          </div>
+          <h4>Export & Reports</h4>
+          <p class="text-muted">Generate custom reports and export your data for deeper analysis and client presentations.</p>
+        </div>
+      </div>
+      <div class="col-lg-4" data-animate="slide-up" data-delay="0.6s">
+        <div class="feature-card p-4 h-100 hover-lift">
+          <div class="feature-icon mb-3">
+            <i class="fas fa-mobile-alt fa-3x text-purple hover-pop"></i>
+          </div>
+          <h4>Mobile Optimized</h4>
+          <p class="text-muted">Access your dashboard anywhere with our fully responsive design optimized for all devices.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 
+TODO: TESTIMONIALS SECTION TEMPORARILY REMOVED FOR LAUNCH
+Uncomment when we have real users and testimonials
+
+<section class="creator-stats-section py-16" data-animate="fade-in-up">
+  [STATS AND TESTIMONIALS CONTENT - See git history for full section]
+</section>
+-->
+
+<!-- Security & Trust Section -->
+<section class="security-section py-16 bg-light" data-animate="fade-in-up">
+  <div class="container">
+    <div class="row align-items-center">
+      <div class="col-lg-6">
+        <h2 class="display-5 fw-bold mb-4">Secure & Trustworthy</h2>
+        <p class="lead mb-4">Your data security and privacy are our top priorities</p>
+        <div class="security-features">
+          <div class="security-item d-flex mb-3" data-animate="slide-up" data-delay="0.1s">
+            <i class="fas fa-shield-alt fa-2x text-success me-3"></i>
+            <div>
+              <h5>Bank-Level Security</h5>
+              <p class="text-muted mb-0">All data encrypted in transit and at rest using industry-standard protocols.</p>
+            </div>
+          </div>
+          <div class="security-item d-flex mb-3" data-animate="slide-up" data-delay="0.2s">
+            <i class="fas fa-user-shield fa-2x text-success me-3"></i>
+            <div>
+              <h5>Privacy First</h5>
+              <p class="text-muted mb-0">We never sell your data. Your information is used solely to provide our service.</p>
+            </div>
+          </div>
+          <div class="security-item d-flex mb-3" data-animate="slide-up" data-delay="0.3s">
+            <i class="fas fa-certificate fa-2x text-success me-3"></i>
+            <div>
+              <h5>Certified APIs</h5>
+              <p class="text-muted mb-0">Official API integrations with all major platforms ensure reliable and secure access.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-6" data-animate="slide-up" data-delay="0.2s">
+        <div class="compliance-badges text-center">
+          <div class="badge-item mb-4">
+            <i class="fab fa-google fa-4x text-primary mb-2"></i>
+            <h6>Google Verified</h6>
+            <p class="text-muted small">Official YouTube API integration with verified app status</p>
+          </div>
+          <div class="row">
+            <div class="col-6">
+              <div class="compliance-item p-3 bg-white rounded shadow-sm">
+                <i class="fas fa-lock fa-2x text-warning mb-2"></i>
+                <h6>HTTPS Secure</h6>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="compliance-item p-3 bg-white rounded shadow-sm">
+                <i class="fas fa-database fa-2x text-info mb-2"></i>
+                <h6>Data Encrypted</h6>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
 
 <!-- CTA Section -->
-  <section class="cta-section" data-controller="reveal">
-    <div class="cta-container">
-      <div class="cta-content glass-panel glass-panel--cta">
-        <h2 class="cta-title" data-controller="reveal">
-          Ready to Grow Your <span class="title-accent">Audience</span>?
-        </h2>
-        <p class="cta-description" data-controller="reveal">
-          Join thousands of creators who trust CreatorHub Studio for their analytics needs.
-        </p>
-        <div class="cta-actions" data-controller="reveal">
-          <%= link_to new_user_registration_path, 
-              class: "btn btn--primary btn--large btn--magnetic", 
-              data: { 
-                controller: "magnetic-button",
-                action: "mousemove->magnetic-button#onMove mouseleave->magnetic-button#onLeave click->magnetic-button#onClick"
-              } do %>
-            <span class="btn-text">Start Free Today</span>
-            <span class="btn-icon">✨</span>
+<section class="cta-section py-16 animated-footer-bg text-white" data-animate="fade-in-up">
+  <div class="container">
+    <div class="row">
+      <div class="col-lg-12 text-center">
+        <h2 class="display-5 fw-bold mb-4">Ready to Grow Your Audience?</h2>
+        <p class="lead mb-5">Join thousands of creators who trust CreatorHub Studio for their analytics needs</p>
+        <% if user_signed_in? %>
+          <%= link_to dashboard_path, class: "btn btn-warning btn-lg animated-btn" do %>
+            <i class="fas fa-chart-line me-2"></i>
+            Go to Dashboard
           <% end %>
-        </div>
-        <div class="cta-features" data-controller="reveal">
-          <div class="cta-feature">
-            <span class="feature-check">✓</span>
-            <span>14-day free trial</span>
-          </div>
-          <div class="cta-feature">
-            <span class="feature-check">✓</span>
-            <span>No credit card required</span>
-          </div>
-          <div class="cta-feature">
-            <span class="feature-check">✓</span>
-            <span>Cancel anytime</span>
-          </div>
-        </div>
+        <% else %>
+          <%= link_to new_user_registration_path, class: "btn btn-warning btn-lg animated-btn" do %>
+            <i class="fas fa-rocket me-2"></i>
+            Start Free Today
+          <% end %>
+        <% end %>
+        <p class="mt-3 text-white-75">
+          <small>No credit card required • Free forever plan available</small>
+        </p>
       </div>
     </div>
-  </section>
-</main>
+  </div>
+</section>
+
+<!-- Footer with required links -->
+<footer class="footer-section py-12 bg-dark text-white">
+  <div class="container">
+    <div class="row">
+      <div class="col-lg-4 mb-4">
+        <h5 class="fw-bold mb-3">CreatorHub Studio</h5>
+        <p class="text-white-75 mb-3">
+          The ultimate multi-platform analytics dashboard for content creators. Track, analyze, and grow your audience across all major social media platforms.
+        </p>
+        <div class="social-links">
+          <a href="#" class="text-white me-3"><i class="fab fa-twitter fa-lg"></i></a>
+          <a href="#" class="text-white me-3"><i class="fab fa-linkedin fa-lg"></i></a>
+          <a href="#" class="text-white me-3"><i class="fab fa-github fa-lg"></i></a>
+        </div>
+      </div>
+      <div class="col-lg-2 mb-4">
+        <h6 class="fw-bold mb-3">Product</h6>
+        <ul class="list-unstyled">
+          <li><a href="#features" class="text-white-75 text-decoration-none">Features</a></li>
+          <li><a href="#platforms" class="text-white-75 text-decoration-none">Platforms</a></li>
+          <li><a href="#pricing" class="text-white-75 text-decoration-none">Pricing</a></li>
+          <li><a href="#analytics" class="text-white-75 text-decoration-none">Analytics</a></li>
+        </ul>
+      </div>
+      <div class="col-lg-2 mb-4">
+        <h6 class="fw-bold mb-3">Company</h6>
+        <ul class="list-unstyled">
+          <li><a href="#about" class="text-white-75 text-decoration-none">About</a></li>
+          <li><a href="#blog" class="text-white-75 text-decoration-none">Blog</a></li>
+          <li><a href="#careers" class="text-white-75 text-decoration-none">Careers</a></li>
+          <li><a href="mailto:support@creatorhubstudio.com" class="text-white-75 text-decoration-none">Contact</a></li>
+        </ul>
+      </div>
+      <div class="col-lg-2 mb-4">
+        <h6 class="fw-bold mb-3">Support</h6>
+        <ul class="list-unstyled">
+          <li><a href="#help" class="text-white-75 text-decoration-none">Help Center</a></li>
+          <li><a href="#docs" class="text-white-75 text-decoration-none">Documentation</a></li>
+          <li><a href="#api" class="text-white-75 text-decoration-none">API</a></li>
+          <li><a href="mailto:support@creatorhubstudio.com" class="text-white-75 text-decoration-none">Support</a></li>
+        </ul>
+      </div>
+      <div class="col-lg-2 mb-4">
+        <h6 class="fw-bold mb-3">Legal</h6>
+        <ul class="list-unstyled">
+          <%= content_tag :li do %>
+            <%= link_to "Privacy Policy", privacy_path, class: "text-white-75 text-decoration-none" %>
+          <% end %>
+          <%= content_tag :li do %>
+            <%= link_to "Terms of Service", terms_path, class: "text-white-75 text-decoration-none" %>
+          <% end %>
+          <li><a href="#security" class="text-white-75 text-decoration-none">Security</a></li>
+          <li><a href="#compliance" class="text-white-75 text-decoration-none">Compliance</a></li>
+        </ul>
+      </div>
+    </div>
+    <hr class="my-4 border-white-25">
+    <div class="row align-items-center">
+      <div class="col-lg-6">
+        <p class="text-white-50 mb-0">
+          &copy; <%= Date.current.year %> CreatorHub Studio. All rights reserved.
+        </p>
+      </div>
+      <div class="col-lg-6 text-lg-end">
+        <p class="text-white-50 mb-0">
+          Made with <i class="fas fa-heart text-danger"></i> for creators worldwide
+        </p>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<%= content_for :page_scripts do %>
+<script src="https://cdn.jsdelivr.net/npm/countup.js@2.3.2/dist/countUp.umd.js"></script>
+<script nonce="<%= content_security_policy_nonce %>">
+document.addEventListener('DOMContentLoaded', function() {
+  // Scroll-based animations with Intersection Observer
+  const animatedElements = document.querySelectorAll('[data-animate]');
+  
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const element = entry.target;
+        const animationType = element.getAttribute('data-animate');
+        const delay = element.getAttribute('data-delay') || '0s';
+        
+        element.style.animationDelay = delay;
+        element.classList.add('animate-' + animationType);
+        observer.unobserve(element);
+      }
+    });
+  }, { threshold: 0.1 });
+  
+  animatedElements.forEach(el => {
+    observer.observe(el);
+  });
+  
+  // Floating CTA button
+  const floatingCta = document.getElementById('floating-cta');
+  if (floatingCta) {
+    window.addEventListener('scroll', function() {
+      if (window.scrollY > 800) {
+        floatingCta.classList.add('show');
+      } else {
+        floatingCta.classList.remove('show');
+      }
+    });
+  }
+  
+  // Counter animations with fallback - Repeating on scroll
+  const counters = document.querySelectorAll('.counter-stat');
+  const counterAnimations = new Map(); // Track active animations
+  
+  const counterObserver = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      const counter = entry.target;
+      const target = parseInt(counter.getAttribute('data-count'));
+      const hasPlus = counter.getAttribute('data-count') !== counter.textContent.replace(/[^\d]/g, '');
+      const suffix = hasPlus || counter.textContent.includes('+') ? '+' : '';
+      
+      if (entry.isIntersecting) {
+        // Clear any existing animation
+        if (counterAnimations.has(counter)) {
+          const animation = counterAnimations.get(counter);
+          if (typeof animation === 'number') {
+            // It's a requestAnimationFrame ID
+            cancelAnimationFrame(animation);
+          } else {
+            // It's an interval ID (shouldn't happen with new code, but safety)
+            clearInterval(animation);
+          }
+          counterAnimations.delete(counter);
+        }
+        
+        // Reset counter to 0 before starting animation
+        counter.textContent = '0' + suffix;
+        
+        // Check if CountUp is available
+        if (typeof CountUp !== 'undefined') {
+          const countUp = new CountUp(counter, target, {
+            duration: 2.2,
+            separator: ',',
+            suffix: suffix,
+            startVal: 0,
+            easingFn: function(t, b, c, d) {
+              // Ease-out cubic: starts fast, slows down at the end
+              return c * ((t = t / d - 1) * t * t + 1) + b;
+            }
+          });
+          
+          if (!countUp.error) {
+            countUp.start();
+          } else {
+            // Fallback: eased animation
+            animateCounterWithEasing(counter, target, suffix);
+          }
+        } else {
+          // Fallback: eased animation
+          animateCounterWithEasing(counter, target, suffix);
+        }
+      } else {
+        // When out of view, reset to final value
+        counter.textContent = target.toLocaleString() + suffix;
+        
+        // Clear any running animation
+        if (counterAnimations.has(counter)) {
+          clearInterval(counterAnimations.get(counter));
+          counterAnimations.delete(counter);
+        }
+      }
+    });
+  }, { 
+    threshold: 0.3,
+    rootMargin: '-10% 0px -10% 0px' // Only trigger when well within view
+  });
+  
+  function animateCounterWithEasing(counter, target, suffix) {
+    const duration = 2200; // 2.2 seconds in milliseconds
+    const startTime = performance.now();
+    let animationFrame;
+    
+    function easeOutCubic(t) {
+      // Ease-out cubic: starts fast, slows down at the end
+      return 1 - Math.pow(1 - t, 3);
+    }
+    
+    function animate(currentTime) {
+      const elapsed = currentTime - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const easedProgress = easeOutCubic(progress);
+      const current = Math.floor(target * easedProgress);
+      
+      counter.textContent = current.toLocaleString() + suffix;
+      
+      if (progress < 1) {
+        animationFrame = requestAnimationFrame(animate);
+        counterAnimations.set(counter, animationFrame);
+      } else {
+        counter.textContent = target.toLocaleString() + suffix;
+        counterAnimations.delete(counter);
+      }
+    }
+    
+    animationFrame = requestAnimationFrame(animate);
+    counterAnimations.set(counter, animationFrame);
+  }
+  
+  counters.forEach(counter => {
+    // Store original values
+    const target = parseInt(counter.getAttribute('data-count'));
+    const suffix = counter.textContent.includes('+') ? '+' : '';
+    counter.setAttribute('data-original', counter.textContent);
+    
+    counterObserver.observe(counter);
+  });
+  
+  // Testimonials slider - Enhanced
+  let currentSlide = 0;
+  let sliderInterval;
+  const slides = document.querySelectorAll('.testimonial-slide');
+  const dots = document.querySelectorAll('.testimonial-dots .dot');
+  
+  console.log('Testimonial Slider initialized:', slides.length, 'slides found');
+  
+  function showSlide(index) {
+    if (slides.length === 0) return;
+    
+    // Ensure index is within bounds
+    currentSlide = Math.max(0, Math.min(index, slides.length - 1));
+    
+    slides.forEach((slide, i) => {
+      slide.classList.remove('active');
+      if (i === currentSlide) {
+        slide.classList.add('active');
+      }
+    });
+    
+    dots.forEach((dot, i) => {
+      dot.classList.remove('active');
+      if (i === currentSlide) {
+        dot.classList.add('active');
+      }
+    });
+    
+    console.log('Showing slide:', currentSlide);
+  }
+  
+  function nextSlide() {
+    if (slides.length > 0) {
+      currentSlide = (currentSlide + 1) % slides.length;
+      showSlide(currentSlide);
+    }
+  }
+  
+  function startSlider() {
+    if (sliderInterval) clearInterval(sliderInterval);
+    sliderInterval = setInterval(nextSlide, 5000);
+  }
+  
+  function stopSlider() {
+    if (sliderInterval) clearInterval(sliderInterval);
+  }
+  
+  // Initialize testimonials slider if we have slides
+  if (slides.length > 0) {
+    // Ensure first slide is active on load
+    showSlide(0);
+    
+    // Start auto-advance
+    startSlider();
+    
+    // Dot click handlers
+    dots.forEach((dot, index) => {
+      dot.addEventListener('click', (e) => {
+        e.preventDefault();
+        stopSlider();
+        showSlide(index);
+        // Restart auto-advance after manual navigation
+        setTimeout(startSlider, 1000);
+      });
+    });
+    
+    // Pause on hover
+    const sliderContainer = document.querySelector('.testimonials-slider');
+    if (sliderContainer) {
+      sliderContainer.addEventListener('mouseenter', stopSlider);
+      sliderContainer.addEventListener('mouseleave', startSlider);
+    }
+    
+    console.log('Testimonial slider fully initialized');
+  } else {
+    console.warn('No testimonial slides found');
+  }
+  
+  // Demo animation
+  setTimeout(() => {
+    const metrics = document.querySelectorAll('.animated-metric');
+    metrics.forEach((metric, index) => {
+      setTimeout(() => {
+        metric.classList.add('pulse-effect');
+        setTimeout(() => metric.classList.remove('pulse-effect'), 600);
+      }, index * 200);
+    });
+  }, 2000);
+  
+  // Repeat demo animation
+  setInterval(() => {
+    const metrics = document.querySelectorAll('.animated-metric');
+    metrics.forEach((metric, index) => {
+      setTimeout(() => {
+        metric.classList.add('pulse-effect');
+        setTimeout(() => metric.classList.remove('pulse-effect'), 600);
+      }, index * 200);
+    });
+  }, 8000);
+});
+</script>
+<% end %>

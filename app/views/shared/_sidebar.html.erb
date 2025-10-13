@@ -1,51 +1,39 @@
-<!-- Shared Sidebar Component -->
-<div class="bg-light sidebar" id="sidebar" data-controller="navigation">
-  <div class="sidebar-sticky">
+  <!-- Shared Sidebar Component -->
+  <div class="col-md-2 d-md-block bg-light sidebar" id="sidebar" data-controller="sidebar">
+    <div class="sidebar-sticky">
     <ul class="nav flex-column">
       <li class="nav-item">
-        <a class="nav-link <%= 'active' if current_page?(dashboard_path) || request.path == "/dashboard" || request.path == "/" %>" 
-           href="<%= dashboard_path %>" 
-           data-navigation-target="link">
+        <a class="nav-link <%= 'active' if current_page?(dashboard_path) || request.path == "/dashboard" || request.path == "/" %>" href="<%= dashboard_path %>">
           <i class="fas fa-tachometer-alt"></i>
           Dashboard
         </a>
       </li>
       <li class="nav-item">
-        <a class="nav-link <%= 'active' if current_page?(subscriptions_path) %>" 
-           href="<%= subscriptions_path %>" 
-           data-navigation-target="link">
+        <a class="nav-link <%= 'active' if current_page?(subscriptions_path) %>" href="<%= subscriptions_path %>">
           <i class="fas fa-link"></i>
           Linked Accounts
         </a>
       </li>
       <li class="nav-item">
-        <a class="nav-link <%= 'active' if request.path.start_with?('/videos') %>" 
-           href="<%= videos_path %>" 
-           data-navigation-target="link">
+        <a class="nav-link <%= 'active' if request.path.start_with?('/videos') %>" href="<%= videos_path %>">
           <i class="fas fa-video"></i>
           Videos
         </a>
       </li>
       <li class="nav-item">
-        <a class="nav-link <%= 'active' if request.path.start_with?('/analytics') %>" 
-           href="<%= analytics_demographics_path %>" 
-           data-navigation-target="link">
+        <a class="nav-link <%= 'active' if request.path.start_with?('/analytics') %>" href="<%= analytics_demographics_path %>">
           <i class="fas fa-chart-bar"></i>
           Analytics
         </a>
       </li>
-      <li class="nav-item">
-        <a class="nav-link <%= 'active' if request.path == '/revenue' %>" 
-           href="<%= revenue_path %>" 
-           data-navigation-target="link">
-          <i class="fas fa-dollar-sign"></i>
-          Revenue
+              <li class="nav-item">
+          <a class="nav-link" href="#" data-feature="Revenue" data-action="click->sidebar#showComingSoon">
+            <i class="fas fa-dollar-sign"></i>
+            Revenue
         </a>
       </li>
       <li class="nav-item">
-        <a class="nav-link <%= 'active' if current_page?(settings_path) %>" 
-           href="<%= settings_path %>" 
-           data-navigation-target="link">
+        <a class="nav-link <%= 'active' if current_page?(settings_path) %>" href="<%= settings_path %>">
           <i class="fas fa-cog"></i>
           Settings
         </a>
@@ -61,31 +49,28 @@
       <!-- All Platforms option -->
       <li class="nav-item">
         <% if current_page?(dashboard_path) || request.path == "/dashboard" || request.path == "/" %>
-          <!-- For dashboard: All Platforms redirects to plain dashboard -->
-          <a class="nav-link" 
-             href="<%= dashboard_path(platform: '', period: 'last_28') %>" 
+          <!-- Dashboard specific platform links with AJAX and time window support -->
+          <a class="nav-link <%= defined?(@selected_platform) && @selected_platform.blank? ? 'active' : '' %>" 
+             href="<%= dashboard_path(time_window: defined?(@selected_time_window) ? @selected_time_window : nil) %>" 
              data-platform="all" 
-             data-navigation-target="link">
+             data-action="click->button#switchPlatform">
             <i class="fas fa-globe"></i>
             All Platforms
           </a>
         <% elsif request.path.start_with?('/analytics') %>
           <a class="nav-link <%= defined?(@selected_platform) && @selected_platform == 'all' ? 'active' : '' %>" 
-             href="<%= analytics_demographics_path(platform: 'all') %>" 
-             data-navigation-target="link">
+             href="<%= analytics_demographics_path(platform: 'all') %>">
             <i class="fas fa-layer-group"></i>
             All Platforms
           </a>
         <% elsif request.path.start_with?('/videos') %>
           <a class="nav-link <%= defined?(@selected_platform) && @selected_platform == 'all' ? 'active' : '' %>" 
-             href="<%= videos_path(platform: 'all') %>" 
-             data-navigation-target="link">
+             href="<%= videos_path(platform: 'all') %>">
             <i class="fas fa-layer-group"></i>
             All Platforms
           </a>
         <% else %>
-          <a class="nav-link" href="<%= dashboard_path(platform: '', period: 'last_28') %>" 
-             data-navigation-target="link">
+          <a class="nav-link" href="<%= dashboard_path %>">
             <i class="fas fa-layer-group"></i>
             All Platforms
           </a>
@@ -98,7 +83,7 @@
         if defined?(@available_platforms) && @available_platforms.any?
           platforms = @available_platforms
         elsif user_signed_in?
-          platforms = current_user&.subscriptions&.active&.distinct&.pluck(:platform) || []
+          platforms = current_user.subscriptions.active.distinct.pluck(:platform)
         else
           platforms = []
         end
@@ -108,22 +93,19 @@
         <% platforms.each do |platform| %>
           <li class="nav-item">
             <% if current_page?(dashboard_path) || request.path == "/dashboard" || request.path == "/" %>
-              <!-- Dashboard specific platform links with instant navigation -->
+              <!-- Dashboard specific platform links with AJAX and time window support -->
               <a class="nav-link <%= defined?(@selected_platform) && @selected_platform == platform ? 'active' : '' %>" 
-                 href="<%= dashboard_path(platform: platform, period: 'last_28') %>" 
+                 href="<%= dashboard_path(platform: platform, time_window: defined?(@selected_time_window) ? @selected_time_window : nil) %>" 
                  data-platform="<%= platform %>" 
-                 data-navigation-target="link">
+                 data-action="click->button#switchPlatform">
             <% elsif request.path.start_with?('/analytics') %>
               <a class="nav-link <%= defined?(@selected_platform) && @selected_platform == platform ? 'active' : '' %>" 
-                 href="<%= analytics_demographics_path(platform: platform) %>" 
-                 data-navigation-target="link">
+                 href="<%= analytics_demographics_path(platform: platform) %>">
             <% elsif request.path.start_with?('/videos') %>
               <a class="nav-link <%= defined?(@selected_platform) && @selected_platform == platform ? 'active' : '' %>" 
-                 href="<%= videos_path(platform: platform) %>" 
-                 data-navigation-target="link">
+                 href="<%= videos_path(platform: platform) %>">
             <% else %>
-              <a class="nav-link" href="<%= dashboard_path(platform: platform, period: 'last_28') %>" 
-                 data-navigation-target="link">
+              <a class="nav-link" href="<%= dashboard_path(platform: platform) %>">
             <% end %>
               <% case platform %>
               <% when 'tiktok' %>
@@ -148,50 +130,142 @@
           </li>
         <% end %>
       <% else %>
-        <!-- Show placeholder platforms if no subscriptions -->
-        <li class="nav-item">
-          <a class="nav-link disabled text-muted" href="#" onclick="showConnectPrompt('TikTok'); return false;">
-            <i class="fab fa-tiktok"></i>
-            TikTok
+                  <!-- Show placeholder platforms if no subscriptions -->
+          <li class="nav-item">
+            <a class="nav-link disabled text-muted" href="#" data-platform="TikTok" data-action="click->sidebar#showConnectPrompt">
+              <i class="fab fa-tiktok"></i>
+              TikTok
             <small class="d-block">Not connected</small>
           </a>
         </li>
-        <li class="nav-item">
-          <a class="nav-link disabled text-muted" href="#" onclick="showConnectPrompt('YouTube'); return false;">
-            <i class="fab fa-youtube"></i>
-            YouTube
+                  <li class="nav-item">
+            <a class="nav-link disabled text-muted" href="#" data-platform="YouTube" data-action="click->sidebar#showConnectPrompt">
+              <i class="fab fa-youtube"></i>
+              YouTube
             <small class="d-block">Not connected</small>
           </a>
         </li>
-        <li class="nav-item">
-          <a class="nav-link disabled text-muted" href="#" onclick="showConnectPrompt('Instagram'); return false;">
-            <i class="fab fa-instagram"></i>
-            Instagram
+                  <li class="nav-item">
+            <a class="nav-link disabled text-muted" href="#" data-platform="Instagram" data-action="click->sidebar#showConnectPrompt">
+              <i class="fab fa-instagram"></i>
+              Instagram
             <small class="d-block">Not connected</small>
           </a>
         </li>
-        <li class="nav-item">
-          <a class="nav-link disabled text-muted" href="#" onclick="showConnectPrompt('Facebook'); return false;">
-            <i class="fab fa-facebook"></i>
-            Facebook
+                  <li class="nav-item">
+            <a class="nav-link disabled text-muted" href="#" data-platform="Facebook" data-action="click->sidebar#showConnectPrompt">
+              <i class="fab fa-facebook"></i>
+              Facebook
             <small class="d-block">Not connected</small>
           </a>
         </li>
-        <li class="nav-item">
-          <a class="nav-link disabled text-muted" href="#" onclick="showConnectPrompt('Twitter'); return false;">
-            <i class="fab fa-twitter"></i>
-            Twitter
+                  <li class="nav-item">
+            <a class="nav-link disabled text-muted" href="#" data-platform="Twitter" data-action="click->sidebar#showConnectPrompt">
+              <i class="fab fa-twitter"></i>
+              Twitter
             <small class="d-block">Not connected</small>
           </a>
         </li>
       <% end %>
     </ul>
     
+    <!-- Mobile-specific bottom section -->
+    <div class="mobile-sidebar-bottom d-lg-none mt-auto">
+      <!-- Real-time Connection Status for Mobile -->
+      <% if user_signed_in? %>
+        <div class="mobile-status-section">
+          <div class="mobile-connection-status mb-3">
+            <div class="d-flex align-items-center justify-content-center">
+              <div id="mobile-connection-status-indicator" class="connection-status me-2">
+                <span class="connection-dot"></span>
+              </div>
+              <span class="connection-label">Real-time Status</span>
+            </div>
+          </div>
+        </div>
+      <% end %>
+      
+      <!-- Theme Toggle for Mobile -->
+      <div class="mobile-theme-section mb-3" data-controller="theme">
+        <div class="d-flex align-items-center justify-content-center">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" id="mobileDarkModeSwitch" data-theme-target="toggle" data-action="change->theme#toggle">
+            <label class="form-check-label ms-2" for="mobileDarkModeSwitch">
+              <i class="fas fa-moon me-2"></i>Dark Mode
+            </label>
+          </div>
+        </div>
+      </div>
+      
+      <!-- User Account Section for Mobile -->
+      <% if user_signed_in? %>
+        <div class="mobile-user-section">
+          <div class="mobile-user-header d-flex align-items-center mb-2" data-bs-toggle="collapse" data-bs-target="#mobileUserDropdown" aria-expanded="false">
+            <div class="user-avatar me-3">
+              <i class="fas fa-user-circle fa-2x"></i>
+            </div>
+            <div class="user-info flex-grow-1">
+              <div class="user-email"><%= current_user.email %></div>
+              <div class="user-role text-muted small">
+                <%= current_user.admin? ? 'Admin' : 'User' %>
+              </div>
+            </div>
+            <div class="dropdown-arrow">
+              <i class="fas fa-chevron-down"></i>
+            </div>
+          </div>
+          
+          <!-- Mobile User Dropdown Menu -->
+          <div class="collapse mobile-user-dropdown" id="mobileUserDropdown">
+            <div class="mobile-dropdown-content">
+              <a class="mobile-dropdown-item" href="<%= edit_user_registration_path %>">
+                <i class="fas fa-user me-2"></i>Profile
+              </a>
+              <a class="mobile-dropdown-item" href="<%= settings_path %>">
+                <i class="fas fa-cog me-2"></i>Settings
+              </a>
+              <% if admin_user? %>
+                <a class="mobile-dropdown-item" href="<%= admin_analytics_path %>">
+                  <i class="fas fa-chart-line me-2"></i>Analytics
+                </a>
+                <a class="mobile-dropdown-item" href="<%= posthog_test_path %>">
+                  <i class="fas fa-flask me-2"></i>PostHog Testing
+                </a>
+              <% end %>
+              <div class="mobile-dropdown-divider"></div>
+              <% if current_user.stripe_subscribed? %>
+                <a class="mobile-dropdown-item d-flex justify-content-between align-items-center" href="<%= billing_path %>">
+                  <span><i class="fas fa-credit-card me-2"></i>Billing</span>
+                  <% if current_user.first_time_billing_viewer? %>
+                    <span class="badge bg-info rounded-pill">NEW</span>
+                  <% end %>
+                </a>
+              <% end %>
+              <a class="mobile-dropdown-item" href="<%= pricing_path %>">
+                <i class="fas fa-dollar-sign me-2"></i>Pricing
+              </a>
+              <div class="mobile-dropdown-divider"></div>
+              <%= button_to destroy_user_session_path, method: :delete, class: "mobile-dropdown-item sign-out-btn", local: true do %>
+                <i class="fas fa-sign-out-alt me-2"></i>Sign out
+              <% end %>
+            </div>
+          </div>
+        </div>
+      <% end %>
+    </div>
   </div>
-</div>
-
-<script>
-  // Helper functions for sidebar interactions
+  </div>
+  
+  <script nonce="<%= content_security_policy_nonce %>">
+    // Helper functions for sidebar interactions
+    function showComingSoon(feature) {
+    if (window.notificationController) {
+      window.notificationController.showNotification(`${feature} feature coming soon!`, 'info');
+    } else {
+      alert(`${feature} feature coming soon!`);
+    }
+  }
+  
   function showConnectPrompt(platform) {
     if (window.notificationController) {
       window.notificationController.showNotification(`Connect your ${platform} account to view platform-specific data.`, 'info');

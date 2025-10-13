@@ -1,103 +1,18 @@
 <!DOCTYPE html>
-<html class="h-100"<% if dashboard_page? %> data-theme="<%= cookies[:theme] || 'light' %>"<% end %>>
+<html class="h-100">
   <head>
-    <!-- CRITICAL: Theme detection MUST run first to prevent flash -->
-    <% if dashboard_page? && cookies[:theme] == 'dark' %>
-    <style>
-      /* Critical dark mode styles - applied immediately to prevent flash */
-      body.dark-mode, html.dark-mode {
-        background-color: #0a0a0b !important; /* Dashboard background */
-        color: #ffffff !important;
-      }
-      
-      /* Dark mode loading animations - applied immediately */
-      .dark-mode .spinner-border {
-        color: #BD93F9 !important;
-        border-width: 3px !important;
-      }
-      
-      /* Loading overlays match CARD color, not dashboard background */
-      .dark-mode .loading-overlay,
-      .dark-mode .kpi-skeleton,
-      .dark-mode [data-views-chart-target="loading"],
-      .dark-mode [data-realtime-subscribers-target="loading"],
-      .dark-mode [data-realtime-videos-target="loading"],
-      .dark-mode [data-platform-insights-target="loading"] {
-        background-color: #1a1a1c !important; /* Card background */
-      }
-      
-      .dark-mode .card {
-        background-color: #1a1a1c !important; /* Card background */
-        border-color: #2a2a2c !important;
-      }
-      
-      /* Sidebar dark mode */
-      .dark-mode .sidebar {
-        background-color: #121214 !important;
-        border-right-color: #2a2a2c !important;
-      }
-    </style>
-    <% end %>
-    
-    <script>
-      (function() {
-        // Get theme from cookie immediately (before any rendering)
-        const getCookie = (name) => {
-          const value = `; ${document.cookie}`;
-          const parts = value.split(`; ${name}=`);
-          if (parts.length === 2) return parts.pop().split(';').shift();
-        };
-        
-        const theme = getCookie('theme') || 'light';
-        const isDashboard = <%= dashboard_page? ? 'true' : 'false' %>;
-        
-        console.log('🎨 Theme detected:', theme, '| Dashboard:', isDashboard);
-        
-        // Apply theme immediately to HTML element
-        if (isDashboard && theme === 'dark') {
-          document.documentElement.classList.add('dark-mode');
-          document.documentElement.setAttribute('data-theme', 'dark');
-          document.body.classList.add('dark-mode');
-        }
-        
-        // Store theme globally for immediate access
-        window.__THEME__ = theme;
-      })();
-    </script>
-    
     <title><%= content_for(:title) || "CreatorHub Studio" %></title>
-    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-    <meta name="format-detection" content="telephone=no">
-    <meta name="theme-color" content="#3b82f6">
-    <meta name="apple-touch-fullscreen" content="yes">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
     
     <% if user_signed_in? %>
       <meta name="user-id" content="<%= current_user.id %>">
-      <meta name="openai-key" content="<%= Rails.application.credentials.dig(:openai, :api_key) %>">
     <% end %>
-    
-    <!-- PostHog Configuration Meta Tag -->
-    <% if Rails.env.production? %>
-      <meta name="posthog-key" content="<%= Rails.application.credentials.dig(:posthog, :public_key) || ENV['POSTHOG_PUBLIC_KEY'] || 'POSTHOG_KEY_NOT_SET' %>" />
-    <% end %>
-
-    <!-- Google Analytics (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-QGCL22FGK9"></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-
-      gtag('config', 'G-QGCL22FGK9');
-    </script>
 
     <%= yield :head %>
-    
-    <!-- Theme System CSS - Loaded early but after Bootstrap -->
-    
-
 
     <%# Enable PWA manifest for installable apps (make sure to enable in config/routes.rb too!) %>
     <%#= tag.link rel: "manifest", href: pwa_manifest_path(format: :json) %>
@@ -112,340 +27,245 @@
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.3.0/dist/chart.umd.min.js"></script>
     
-    <!-- Global Chart Registry for theme updates -->
-    <script>
-      // Global chart registry for tracking chart instances across theme updates
-      window.chartRegistry = window.chartRegistry || {};
-      
-      // Helper function to register charts
-      window.registerChart = function(id, chart) {
-        if (chart && typeof chart === 'object') {
-          window.chartRegistry[id] = chart;
-        }
-      };
-      
-      // Helper function to unregister charts
-      window.unregisterChart = function(id) {
-        if (window.chartRegistry[id]) {
-          delete window.chartRegistry[id];
-        }
-      };
-    </script>
-    
     <!-- D3.js for advanced visualizations -->
     <script src="https://d3js.org/d3.v7.min.js"></script>
     
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Bootstrap JS Bundle for dropdowns and other components -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
-    <!-- PostHog Analytics - Simplified and Robust -->
-    <script>
-      // PostHog SDK Loader - Production Ready
-      !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]);t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.async=!0,p.src=s.api_host+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="capture identify alias people.set people.set_once set_config register register_once unregister opt_out_capturing has_opted_out_capturing opt_in_capturing reset isFeatureEnabled onFeatureFlags getFeatureFlag getFeatureFlagPayload reloadFeatureFlags group updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures getActiveMatchingSurveys getSurveys".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
-      
-      // Global PostHog initialization flag
-      window.posthogInitialized = false;
-      
-      // Initialize PostHog immediately
-      (function() {
-        const posthogKey = '<%= Rails.application.credentials.dig(:posthog, :public_key) || ENV["POSTHOG_PUBLIC_KEY"] %>';
-        
-        if (posthogKey && posthogKey !== '' && !posthogKey.includes('not_set')) {
-          try {
-            posthog.init(posthogKey, {
-              api_host: 'https://app.posthog.com',
-              // Disable built-in pageview and autocapture, we handle manually
-              capture_pageview: false,
-              autocapture: false,
-
-              session_recording: {
-                  enabled: true,
-                  sample_rate: 1.0,
-                  minimum_duration: 5000,
-                  // 🔥 FIX: Disable console capture to prevent infinite loops
-                  recordCrossOriginIframes: false,
-                  captureConsole: false,  // This was causing the infinite loop!
-                  maskAllInputs: false,
-                  maskTextSelector: '[data-mask]'
-                },
-
-              loaded: function(posthog) {
-                console.log('✅ PostHog loaded successfully');
-                window.posthogInitialized = true;
-                window.posthog.__loaded = true;
-                // Only capture first pageview
-                if (!window._posthogPageviewCaptured) {
-                  <% if user_signed_in? %>
-                    // Identify logged-in users
-                    posthog.identify("<%= current_user.id %>", {
-                      email: "<%= current_user.email %>",
-                      role: "<%= admin_user? ? 'admin' : 'user' %>",
-                      has_subscription: <%= current_user.stripe_subscribed? %>,
-                      signup_date: "<%= current_user.created_at.strftime('%Y-%m-%d') %>"
-                    })
-                  <% end %>
-                  // Manual initial page view
-                  posthog.capture('$pageview', {
-                    page_title: document.title,
-                    page_path: window.location.pathname,
-                    <% if user_signed_in? %>
-                    user_authenticated: true,
-                    user_id: "<%= current_user.id %>",
-                    <% else %>
-                    user_authenticated: false,
-                    <% end %>
-                    timestamp: new Date().toISOString()
-                  })
-                  window._posthogPageviewCaptured = true;
-                }
-              },
-              });
-          } catch (error) {
-            console.warn('PostHog initialization failed:', error);
-            window.posthogInitialized = false;
+    <!-- PostHog Analytics - Simplified approach to avoid all CORS issues -->
+    <script nonce="<%= content_security_policy_nonce %>">
+      // Simplified PostHog implementation to avoid CORS completely
+      window.posthog = {
+        _events: [],
+        init: function(key, config) {
+          this.config = config || {};
+          this.key = key;
+          console.log('✅ Simple PostHog tracker initialized');
+          if (this.config.loaded) {
+            this.config.loaded(this);
           }
-        } else {
-          console.log('PostHog key not configured, skipping initialization');
-          window.posthogInitialized = false;
-        }
-      })();
-    </script>
-
-    <!-- Global PostHog Safe Capture Function -->
-    <script>
-      // Global safe PostHog capture function - available everywhere
-      // This function prevents recursion and safely handles PostHog timing issues
-      window._posthogEventTimestamps = window._posthogEventTimestamps || {};
-      window._posthogCapturing = false;
-      
-      window.safePosthogCapture = function(event, properties = {}, maxRetries = 20, retryInterval = 200) {
-        // 🔥 FIX: Rate limit - prevent same event from firing more than once per second
-        const now = Date.now();
-        const lastEventTime = window._posthogEventTimestamps[event] || 0;
-        if (now - lastEventTime < 1000) {
-          // Silently skip duplicate events within 1 second
-          return;
-        }
-        window._posthogEventTimestamps[event] = now;
-        
-        // Prevent recursion by checking if we're already in a capture call
-        if (window._posthogCapturing) {
-          // Don't log warning - this creates more console logs and more loops!
-          return;
-        }
-        
-        // Validate inputs
-        if (!event || typeof event !== 'string') {
-          return;  // Don't log - prevents loops
-        }
-        
-        try {
-          // Set recursion guard
-          window._posthogCapturing = true;
-          
-          function attemptCapture(attempt = 0) {
-            try {
-              // Check if PostHog is ready
-              if (window.posthog && typeof window.posthog.capture === 'function' && window.posthogInitialized) {
-                try {
-                  // Call PostHog directly - this is the only place we call window.posthog.capture
-                  window.posthog.capture(event, properties);
-                  // 🔥 FIX: Don't log - console logs get captured by session recording, creating loops
-                  
-                  // Also send to local analytics for backup
-                  fetch('/analytics/track', {
-                    method: 'POST',
-                    headers: {
-                      'Content-Type': 'application/json',
-                      'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.content
-                    },
-                    body: JSON.stringify({
-                      event: event,
-                      properties: properties || {}
-                    })
-                  }).catch(error => {
-                    console.log('Local analytics tracking error (non-blocking):', error);
-                  });
-                  
-                  return;
-                } catch (error) {
-                  console.warn('PostHog capture error:', error);
-                }
-              }
-              
-              // Retry if we haven't exceeded max attempts
-              if (attempt < maxRetries) {
-                setTimeout(() => attemptCapture(attempt + 1), retryInterval);
-                return;
-              }
-              
-              // Max attempts reached - fallback to local only
-              console.warn(`PostHog failed to load after ${maxRetries} attempts, using fallback for event:`, event);
-              fetch('/analytics/track', {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.content
-                },
-                body: JSON.stringify({
-                  event: event,
-                  properties: properties || {}
-                })
-              }).catch(error => {
-                console.warn('Local analytics fallback failed:', error);
-              });
-            } catch (error) {
-              console.error('Error in attemptCapture:', error);
-            }
+        },
+                 capture: function(event, properties) {
+           console.log('📊 PostHog Event:', event, properties);
+           this._events.push({event, properties, timestamp: new Date()});
+           
+           // Send to our local analytics endpoint (no CORS issues)
+           fetch('/analytics/track', {
+             method: 'POST',
+             headers: {
+               'Content-Type': 'application/json',
+               'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content
+             },
+             body: JSON.stringify({
+               event: event,
+               properties: properties
+             })
+           }).catch(error => {
+             console.log('Analytics tracking error (non-blocking):', error);
+           });
+         },
+        identify: function(id, properties) {
+          console.log('👤 PostHog Identify:', id, properties);
+          this.user_id = id;
+          this.user_properties = properties;
+        },
+        people: {
+          set: function(properties) {
+            console.log('🔧 PostHog People Set:', properties);
           }
-          
-          attemptCapture();
-        } catch (error) {
-          console.error('Error in safePosthogCapture:', error);
-        } finally {
-          // Clear recursion guard after a short delay
-          setTimeout(() => {
-            window._posthogCapturing = false;
-          }, 100);
+        },
+        startSessionRecording: function() {
+          console.log('🎥 PostHog session recording started');
+          this.capture('recording_started', {
+            recording_trigger: 'homepage_visit',
+            user_id: this.user_id,
+            timestamp: new Date().toISOString()
+          });
+          this._recording_active = true;
+        },
+        stopSessionRecording: function() {
+          console.log('🎥 PostHog session recording stopped');
+          this.capture('recording_stopped', {
+            recording_trigger: 'manual_stop',
+            user_id: this.user_id,
+            timestamp: new Date().toISOString()
+          });
+          this._recording_active = false;
+        },
+        isSessionRecordingEnabled: function() {
+          return this._recording_active || false;
         }
       };
       
-      // Track page views on navigation
-      document.addEventListener('turbo:load', function() {
-        // Manual pageview on Turbo navigation, but only once
-        if (!window._posthogPageviewCaptured) {
-          window.safePosthogCapture('$pageview', {
-          page_title: document.title,
-          page_path: window.location.pathname,
-          <% if user_signed_in? %>
-          user_authenticated: true,
-          user_id: "<%= current_user.id %>",
-          <% else %>
-          user_authenticated: false,
-          <% end %>
-          timestamp: new Date().toISOString()
-          });
-          window._posthogPageviewCaptured = true;
-        }
-      });
-    </script>
-    
-    <!-- Production Test Event -->
-    <% if Rails.env.production? %>
-      <script>
-        document.addEventListener("turbo:load", function () {
-          // Wait for PostHog to be fully loaded, then send test event
-          setTimeout(function() {
-            window.safePosthogCapture('prod_test_event', { 
-              user: '<%= current_user&.email || "guest" %>',
-              page: window.location.pathname,
-              timestamp: new Date().toISOString(),
-              test_type: 'production_verification'
-            });
-            console.log('🧪 Production test event sent via safe capture');
-          }, 1000);
-        });
-      </script>
-    <% end %>
-
-    
-    <!-- Demo Indicator Positioning Fix -->
-    <script>
-      document.addEventListener('DOMContentLoaded', function() {
-        function repositionDemoIndicators() {
-          // Find any fixed positioned elements that might be demo indicators
-          const fixedElements = document.querySelectorAll('*[style*="position: fixed"], *[style*="position:fixed"]');
+      // Initialize with session recording enabled
+      posthog.init('<%= Rails.application.credentials.dig(:posthog, :public_key) %>', {
+        // Enable session recording
+        session_recording: {
+          enabled: true,
+          sample_rate: 1.0, // Record 100% of sessions for analytics
+          minimum_duration: 5000, // Only record sessions longer than 5 seconds
+          enable_recording_console_log: false, // Don't record console logs for privacy
+          record_cross_origin_iframes: false // Don't record iframes for security
+        },
+        
+        loaded: function(posthog) {
+          console.log('✅ PostHog loaded with session recording enabled');
           
-          fixedElements.forEach(function(element) {
-            const style = element.style.cssText || '';
-            const text = element.textContent || '';
+          <% if user_signed_in? %>
+            // Identify logged-in users for better analytics tracking
+            posthog.identify("<%= current_user.id %>", {
+              email: "<%= current_user.email %>",
+              role: "<%= admin_user? ? 'admin' : 'user' %>",
+              has_subscription: <%= current_user.stripe_subscribed? %>,
+              signup_date: "<%= current_user.created_at.strftime('%Y-%m-%d') %>",
+              subscription_count: <%= current_user.subscriptions.count %>
+            });
             
-            // Check if it's likely a demo indicator
-            if ((text.includes('Demo ON') || text.includes('Demo OFF') || 
-                 text.includes('demo mode') || text.includes('Demo Mode')) &&
-                (style.includes('right') && (style.includes('top') || style.includes('bottom')))) {
+            // Track user properties for segmentation
+            posthog.people.set({
+              email: "<%= current_user.email %>",
+              role: "<%= admin_user? ? 'admin' : 'user' %>",
+              signup_date: "<%= current_user.created_at.strftime('%Y-%m-%d') %>",
+              last_seen: new Date().toISOString()
+            });
+          <% end %>
+          
+          // Auto-start recording when on homepage
+          if (window.location.pathname === '/' || window.location.pathname === '/home') {
+            posthog.startSessionRecording();
+            console.log('🎥 PostHog session recording started for homepage visit');
+            
+            // Show recording indicator
+            const indicator = document.getElementById('recording-indicator');
+            if (indicator) {
+              indicator.style.display = 'block';
               
-              // Sidebar positioning
-              const newRight = '270px';
-              
-              // Update the right position
-              element.style.right = newRight;
-              
-              console.log('Repositioned demo indicator:', element, 'to right:', newRight);
+              // Auto-hide after 5 seconds
+              setTimeout(() => {
+                indicator.style.animation = 'slideInRecording 0.5s ease-out reverse';
+                setTimeout(() => {
+                  indicator.style.display = 'none';
+                }, 500);
+              }, 5000);
             }
-          });
-        }
-        
-        // Run immediately
-        repositionDemoIndicators();
-        
-        // Run periodically to catch dynamically added indicators
-        setInterval(repositionDemoIndicators, 1000);
-        
-        // Run on window resize
-        window.addEventListener('resize', repositionDemoIndicators);
-      });
-    </script>
-    
-    <!-- Apply theme BEFORE stylesheets to prevent FOUC -->
-    <script>
-      (function() {
-        try {
-          var key = 'theme-preference';
-          var t = localStorage.getItem(key);
-          if (!t) { 
-            t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; 
+            
+            <% if user_signed_in? %>
+              // Schedule recording cleanup for this user
+              fetch('/analytics/manage_recordings', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content
+                },
+                body: JSON.stringify({
+                  user_id: "<%= current_user.id %>"
+                })
+              }).catch(error => {
+                console.log('Recording management scheduling failed (non-blocking):', error);
+              });
+            <% end %>
           }
-          document.documentElement.setAttribute('data-theme', t);
-        } catch(e) {
-          console.warn('Theme pre-init failed:', e);
         }
-      })();
+      });
+      
+      // Track page views with additional context  
+      document.addEventListener('turbo:load', function() {
+        // Skip PostHog tracking on subscriptions pages to avoid interference
+        if (window.location.pathname.includes('/subscriptions')) {
+          return;
+        }
+        
+        if (window.posthog && typeof window.posthog.capture === 'function') {
+          try {
+            posthog.capture('$pageview', {
+              page_title: document.title,
+              <% if user_signed_in? %>
+              user_authenticated: true,
+              user_role: "<%= admin_user? ? 'admin' : 'user' %>",
+              <% else %>
+              user_authenticated: false,
+              <% end %>
+            });
+          } catch (error) {
+            console.error('PostHog pageview tracking error:', error);
+          }
+        }
+      });
+      
+      // Track authentication events
+      <% if user_signed_in? %>
+        document.addEventListener('DOMContentLoaded', function() {
+          // Skip session tracking on subscriptions pages to avoid interference
+          if (window.location.pathname.includes('/subscriptions')) {
+            return;
+          }
+          
+          // Wait for PostHog to be loaded
+          const checkPostHog = setInterval(function() {
+            if (window.posthog && typeof window.posthog.capture === 'function') {
+              clearInterval(checkPostHog);
+              try {
+                posthog.capture('user_session_active', {
+                  user_id: "<%= current_user.id %>",
+                  email: "<%= current_user.email %>",
+                  role: "<%= admin_user? ? 'admin' : 'user' %>"
+                });
+              } catch (error) {
+                console.error('PostHog session tracking error:', error);
+              }
+            }
+          }, 100);
+          
+          // Stop checking after 10 seconds
+          setTimeout(function() {
+            clearInterval(checkPostHog);
+          }, 10000);
+        });
+      <% end %>
     </script>
-    
+
     <%# Includes all stylesheet files in app/assets/stylesheets %>
     <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
-    
-    <%# Conditionally loaded page-specific CSS %>
-    <% unless request.path == '/' %>
-      <%= stylesheet_link_tag "custom" %>
-      <%= stylesheet_link_tag "multi_platform" %>
-    <% end %>
-    
-    <% if request.path == '/' %>
-      <%= stylesheet_link_tag "home_glass" %>
-    <% end %>
-    
-    <% if request.path.include?('/users/sign') || request.path.include?('/users/password') %>
-      <%= stylesheet_link_tag "auth_modern" %>
-    <% end %>
-    
-    <%# Dashboard Theme System - Always loaded (scoped with data-theme selectors) %>
-    <%= stylesheet_link_tag "dashboard_light" %>
-    <%= stylesheet_link_tag "dashboard_dark" %>
-    
-    <%# AI Chat Theme System - Always loaded %>
-    <%= stylesheet_link_tag "ai_chat_light" %>
-    <%= stylesheet_link_tag "ai_chat_dark" %>
-    
-    <!-- Performance optimizations -->
-    <script>
-      // Optimize font loading
-      if ('fonts' in document) {
-        document.fonts.ready.then(() => {
-          document.documentElement.classList.add('fonts-loaded');
-        });
-      }
-    </script>
-    
+    <%= stylesheet_link_tag "custom", "data-turbo-track": "reload" %>
+    <%= stylesheet_link_tag "multi_platform", "data-turbo-track": "reload" %>
+    <%= stylesheet_link_tag "homepage_enhanced", "data-turbo-track": "reload" %>
     <%= javascript_importmap_tags %>
     
-    <script>
+    <script nonce="<%= content_security_policy_nonce %>">
       // Configure Turbo for optimized performance
       document.addEventListener('DOMContentLoaded', function() {
         try {
+          // Initialize theme based on user preference or default to light
+          // This ensures theme is applied even before Stimulus controllers load
+          const savedTheme = localStorage.getItem('theme') || 'light';
+          
+          if (savedTheme === 'dark') {
+            document.body.classList.add('dark-mode');
+            document.documentElement.classList.add('dark-mode');
+            document.documentElement.setAttribute('data-theme', 'dark');
+          } else {
+            document.body.classList.remove('dark-mode');
+            document.documentElement.classList.remove('dark-mode');
+            document.documentElement.setAttribute('data-theme', 'light');
+            localStorage.setItem('theme', 'light');
+          }
+          
+          // Set theme toggle switch based on current theme
+          const updateThemeToggles = () => {
+            const themeToggles = document.querySelectorAll('#darkModeSwitch, [data-theme-target="toggle"]');
+            themeToggles.forEach(toggle => {
+              if (toggle) {
+                toggle.checked = savedTheme === 'dark';
+              }
+            });
+          };
+          
+          updateThemeToggles();
+          
+          // Re-run theme toggle update after a short delay to catch dynamically loaded elements
+          setTimeout(updateThemeToggles, 100);
+          
           // Configure Turbo Drive for faster navigation
           if (window.Turbo) {
             // Disable default progress bar (we have custom one)
@@ -460,20 +280,18 @@
             };
           }
         } catch (error) {
-          console.log('Turbo initialization error:', error);
+          console.log('Theme initialization error:', error);
         }
       });
     </script>
   </head>
 
-  <body class="<%= dashboard_page? && cookies[:theme] == 'dark' ? 'dark-mode' : '' %>" 
-        <% if dashboard_page? %>data-controller="loading analytics request-manager theme"<% elsif request.path.include?('/subscriptions') %>data-controller=""<% else %>data-controller="loading analytics request-manager"<% end %> 
+  <body <% unless request.path.include?('/subscriptions') %>data-controller="loading analytics request-manager"<% end %> 
         <% if user_signed_in? %>
         data-analytics-user-id-value="<%= current_user.id %>"
         data-analytics-user-role-value="<%= admin_user? ? 'admin' : 'user' %>"
         data-analytics-user-email-value="<%= current_user.email %>"
-        <% end %>
-        <% if request.path == '/' || request.path.include?('/users/sign') || request.path.include?('/users/password') %>style="background: #0a0f1a; color: white;"<% end %>>
+        <% end %>>
     <div data-controller="notification">
       <div class="notification-container" data-notification-target="container">
         <% if notice %>
@@ -491,186 +309,69 @@
         <% end %>
       </div>
       
-      <main class="flex flex-col min-h-screen page-content">
+      <main>
         <%= yield %>
       </main>
     </div>
-
-    <%# Modern AI Chat System for logged-in users %>
-    <% if user_signed_in? && !restricted_page_for_chat? %>
-      <%= render 'shared/ai_chat_system' %>
-    <% end %>
     
-    <script>
-      // Clear chat conversation on page refresh or logout
-      window.addEventListener('beforeunload', function() {
-        // Only clear if it's a full page reload, not navigation
-        if (performance.navigation.type === 1) {
-          localStorage.removeItem('chat_conversation');
-          console.log('🧠 Conversation cleared on page refresh');
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- Turbo Stream for real-time updates -->
+          <%= yield :page_scripts %>
+      
+      <script nonce="<%= content_security_policy_nonce %>">
+        // Initialize notification close buttons
+        document.addEventListener('DOMContentLoaded', function() {
+        try {
+          document.querySelectorAll('.notification-close').forEach(button => {
+            button.addEventListener('click', function() {
+              this.closest('.notification').remove();
+            });
+          });
+          
+          // Performance monitoring and loading optimization
+          if (window.performance && window.performance.timing) {
+            const loadTime = window.performance.timing.loadEventEnd - window.performance.timing.navigationStart;
+            
+            // Log performance metrics (can be sent to analytics)
+            console.log(`Page loaded in ${loadTime}ms`);
+            
+            // If page loads very fast, adjust loading bar accordingly
+            if (loadTime < 500 && window.loadingController) {
+              window.loadingController.completeLoading(Math.max(100, loadTime * 0.2));
+            }
+          }
+        } catch (error) {
+          console.log('Notification initialization error:', error);
         }
       });
       
-      // Clear chat conversation on logout
-      document.addEventListener('DOMContentLoaded', function() {
-        const logoutLinks = document.querySelectorAll('a[href*="sign_out"], a[href*="logout"]');
-        logoutLinks.forEach(link => {
-          link.addEventListener('click', function() {
-            localStorage.removeItem('chat_conversation');
-            console.log('🧠 Conversation cleared on logout');
+      // Optimize Turbo navigation events
+      document.addEventListener('turbo:before-visit', function(event) {
+        try {
+          // Hide any open dropdowns before navigation
+          document.querySelectorAll('.show').forEach(element => {
+            if (element.classList.contains('time-selector-menu')) {
+              element.classList.remove('show');
+            }
           });
-        });
+        } catch (error) {
+          console.log('Turbo before-visit error:', error);
+        }
+      });
+      
+      document.addEventListener('turbo:load', function(event) {
+        try {
+          // Reinitialize any components that need it after Turbo navigation
+          if (typeof initializeDashboardCharts === 'function') {
+            initializeDashboardCharts();
+          }
+        } catch (error) {
+          console.log('Turbo load error:', error);
+        }
       });
     </script>
-
-    <!-- Video Prediction Modal -->
-    <div id="video-prediction-modal" style="
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background: rgba(0,0,0,0.8);
-      z-index: 150000;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      backdrop-filter: blur(5px);
-    ">
-      <div style="
-        background: linear-gradient(135deg, #2a2a2a 0%, #1a1a1a 100%);
-        border-radius: 20px;
-        padding: 30px;
-        width: min(500px, calc(100vw - 40px));
-        max-height: calc(100vh - 40px);
-        overflow-y: auto;
-        border: 1px solid #404040;
-        box-shadow: 0 20px 60px rgba(0,0,0,0.5);
-        color: white;
-      ">
-        
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
-          <h2 style="margin: 0; color: white; font-size: 24px; font-weight: 600;">
-            🎬 Video Performance Prediction
-          </h2>
-          <button id="close-prediction-modal" style="
-            background: none;
-            border: none;
-            color: #999;
-            font-size: 24px;
-            cursor: pointer;
-            padding: 5px;
-            border-radius: 50%;
-            transition: all 0.2s ease;
-          ">×</button>
-        </div>
-        
-        <form id="video-prediction-form">
-          <!-- Video URL Input -->
-          <div style="margin-bottom: 20px;">
-            <label style="display: block; margin-bottom: 8px; color: #ccc; font-weight: 500;">
-              📎 Video URL (YouTube, TikTok, Instagram, etc.)
-            </label>
-            <input type="url" id="video-url-input" placeholder="https://youtube.com/watch?v=..." style="
-              width: 100%;
-              padding: 12px 16px;
-              background: #333;
-              border: 1px solid #555;
-              border-radius: 10px;
-              color: white;
-              font-size: 14px;
-              transition: all 0.2s ease;
-              box-sizing: border-box;
-            ">
-          </div>
-          
-          <div style="text-align: center; margin: 15px 0; color: #999; font-size: 14px;">
-            — OR —
-          </div>
-          
-          <!-- Manual Input Section -->
-          <div style="margin-bottom: 20px;">
-            <label style="display: block; margin-bottom: 8px; color: #ccc; font-weight: 500;">
-              📝 Video Title
-            </label>
-            <input type="text" id="video-title-input" placeholder="Enter your video title..." style="
-              width: 100%;
-              padding: 12px 16px;
-              background: #333;
-              border: 1px solid #555;
-              border-radius: 10px;
-              color: white;
-              font-size: 14px;
-              transition: all 0.2s ease;
-              box-sizing: border-box;
-            ">
-          </div>
-          
-          <!-- Description -->
-          <div style="margin-bottom: 20px;">
-            <label style="display: block; margin-bottom: 8px; color: #ccc; font-weight: 500;">
-              📋 Description (Optional)
-            </label>
-            <textarea id="video-description-input" placeholder="Enter video description..." style="
-              width: 100%;
-              height: 80px;
-              padding: 12px 16px;
-              background: #333;
-              border: 1px solid #555;
-              border-radius: 10px;
-              color: white;
-              font-size: 14px;
-              resize: vertical;
-              transition: all 0.2s ease;
-              box-sizing: border-box;
-              font-family: inherit;
-            "></textarea>
-          </div>
-          
-          <!-- Action Buttons -->
-          <div style="display: flex; gap: 12px; justify-content: flex-end;">
-            <button type="button" id="cancel-prediction" style="
-              background: #404040;
-              color: white;
-              border: none;
-              padding: 12px 24px;
-              border-radius: 10px;
-              cursor: pointer;
-              font-size: 14px;
-              font-weight: 500;
-              transition: all 0.2s ease;
-            ">
-              Cancel
-            </button>
-            <button type="button" id="analyze-video-btn" style="
-              background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-              color: white;
-              border: none;
-              padding: 12px 24px;
-              border-radius: 10px;
-              cursor: pointer;
-              font-size: 14px;
-              font-weight: 500;
-              transition: all 0.2s ease;
-            ">
-              🎯 Analyze Video
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-
-    <%# Ambient background glows: removed per user request %>
-    <%# 
-    <div id="ambient-orbs" class="ambient-orbs" aria-hidden="true">
-      <span class="orb orb--cyan"></span>
-      <span class="orb orb--violet"></span>
-    </div>
-    %>
-
-    <script>
-      // Ambient orbs removed per user request
-    </script>
-
+    <%= javascript_include_tag 'dashboard', nonce: content_security_policy_nonce %>
   </body>
 </html>

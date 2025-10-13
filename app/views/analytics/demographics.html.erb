@@ -88,7 +88,7 @@
                         </p>
                       <% else %>
                         <div class="text-center py-4">
-                          <i class="fas fa-chart-line text-muted mb-3" style="font-size: 2rem;"></i>
+                          <i class="fas fa-chart-line text-muted mb-3 icon-size-2"></i>
                           <h6 class="text-muted">Advanced Analytics</h6>
                           <p class="text-muted small mb-0"><%= data&.dig(:error) %></p>
                         </div>
@@ -139,7 +139,7 @@
                       </div>
                       <div class="card-body">
                         <div class="text-center py-5">
-                          <i class="fas fa-chart-bar text-muted mb-3" style="font-size: 3rem;"></i>
+                          <i class="fas fa-chart-bar text-muted mb-3 icon-size-3"></i>
                           <h6 class="text-muted">Advanced Analytics</h6>
                           <p class="text-muted small"><%= platform_data&.dig(:error) %></p>
                         </div>
@@ -154,7 +154,7 @@
                       </div>
                       <div class="card-body">
                         <div class="text-center py-5">
-                          <i class="fas fa-chart-pie text-muted mb-3" style="font-size: 3rem;"></i>
+                          <i class="fas fa-chart-pie text-muted mb-3 icon-size-3"></i>
                           <h6 class="text-muted">Advanced Analytics</h6>
                           <p class="text-muted small"><%= platform_data&.dig(:error) %></p>
                         </div>
@@ -168,7 +168,7 @@
         <% else %>
           <!-- No platforms connected -->
           <div class="text-center py-5">
-            <i class="fas fa-chart-line text-muted mb-3" style="font-size: 4rem;"></i>
+            <i class="fas fa-chart-line text-muted mb-3 icon-size-4"></i>
             <h4 class="text-muted">No Analytics Available</h4>
             <p class="text-muted">Connect your social media accounts to see analytics data.</p>
             <a href="<%= subscriptions_path %>" class="btn btn-primary">Connect Accounts</a>
