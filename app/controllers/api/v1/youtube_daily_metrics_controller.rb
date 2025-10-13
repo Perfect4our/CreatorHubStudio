@@ -131,16 +131,6 @@ module Api
           Rails.logger.info "[YT::SingleChannelAPI] Filtering for specific channel: #{specific_channel_id}"
         end
         
-        # Get YouTube analytics data
-            metrics: metrics_array,
-            summary: {
-              views:     { total: total_views, change: calculate_change(total_views, prev_total_views) },
-              watch_time:{ total: total_watch_time, change: 0 },
-              subscribers:{ total: total_subscribers, change: subs_change },
-              revenue:   { total: total_revenue, change: 0 }
-            }
-          } and return
-        end
         Rails.logger.info "[YT::ChartAPI] Fetching real chart data for user #{current_user&.id}"
         begin
           days = 28
