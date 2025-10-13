@@ -6,7 +6,7 @@ redis_config = { url: ENV.fetch("REDIS_URL", "redis://localhost:6379/1") }
 # Handle SSL certificate issues in production
 if Rails.env.production? && ENV["REDIS_URL"]&.start_with?("rediss://")
   redis_config[:ssl_params] = { verify_mode: OpenSSL::SSL::VERIFY_NONE }
-  Rails.logger.info "🔧 Sidekiq: Configuring Redis SSL with certificate verification disabled for production"
+  Rails.logger.info "[Config] Sidekiq: Configuring Redis SSL with certificate verification disabled for production"
 end
 
 # Server-side configuration

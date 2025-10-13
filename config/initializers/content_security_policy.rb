@@ -63,6 +63,6 @@ Rails.application.configure do
 
     # CSP mode - Temporarily set to report-only for OAuth debugging
     config.content_security_policy_report_only = true
-    Rails.logger.info "📊 CSP in report-only mode for OAuth compatibility"
+    Rails.logger.info "[CSP] CSP in report-only mode for OAuth compatibility"
   end
 end

@@ -11,7 +11,7 @@ redis_options = {
 # For production with SSL Redis (like Heroku), skip SSL verification for self-signed certs
 if Rails.env.production? && redis_url.start_with?("rediss://")
   redis_options[:ssl_params] = { verify_mode: OpenSSL::SSL::VERIFY_NONE }
-  Rails.logger.info "🔧 Redis: Configuring SSL with certificate verification disabled for production"
+  Rails.logger.info "[Config] Redis: Configuring SSL with certificate verification disabled for production"
 end
 
 # Configure Redis with fallback for development environment
@@ -93,7 +93,7 @@ else
   # For backward compatibility, create a simple Redis connection
   $redis = Redis.new(redis_options)
 
-  Rails.logger.info "🔧 Redis: Configured with connection pool (size: #{pool_size})"
+  Rails.logger.info "[Config] Redis: Configured with connection pool (size: #{pool_size})"
 end
 
 # Configure Rails cache to use Redis with connection pool

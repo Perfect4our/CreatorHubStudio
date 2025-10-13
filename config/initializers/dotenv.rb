@@ -16,9 +16,9 @@ if Rails.env.development? || Rails.env.test?
 
   if existing_files.any?
     Dotenv.load(*existing_files)
-    Rails.logger.info "🔧 Loaded environment variables from: #{existing_files.map(&:basename).join(', ')}"
+    Rails.logger.info "[Config] Loaded environment variables from: #{existing_files.map(&:basename).join(', ')}"
   else
-    Rails.logger.warn "⚠️  No .env files found. Create .env from env.example template."
+    Rails.logger.warn "[Warning]  No .env files found. Create .env from env.example template."
   end
 end
 
