@@ -83,7 +83,7 @@ gem "stripe", "~> 12.0"
 gem "rack-cors"
 
 # For AI-powered YouTube spike insights
-gem "openai", "~> 0.12.0"
+gem "openai", "~> 0.31.0"
 
 gem "parallel"
 
