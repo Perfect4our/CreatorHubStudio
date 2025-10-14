@@ -78,7 +78,7 @@ gem "sidekiq-scheduler"
 gem "httparty", "~> 0.23.1"
 gem "chartkick", "~> 5.2"
 gem "redis", "~> 5.4"
-gem "connection_pool", "~> 2.4"
+gem "connection_pool", "~> 2.5"
 gem "stripe", "~> 12.0"
 gem "rack-cors"
 
