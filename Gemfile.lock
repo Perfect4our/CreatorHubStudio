@@ -114,7 +114,7 @@ GEM
       railties (>= 4.1.0)
       responders
       warden (~> 1.2.3)
-    dotenv (3.1.8)
+    dotenv (3.2.0)
     drb (2.2.3)
     ed25519 (1.4.0)
     erb (5.0.1)
@@ -468,7 +468,7 @@ DEPENDENCIES
   connection_pool (~> 2.4)
   debug
   devise (~> 4.9)
-  dotenv (~> 3.1)
+  dotenv (~> 3.2)
   google-api-client (~> 0.53.0)
   google-apis-youtube_analytics_v2 (~> 0.18.0)
   httparty (~> 0.23.1)
